@@ -1,0 +1,26 @@
+// 顶层构建文件，用于配置各子项目或模块共用的选项。
+
+buildscript {
+    repositories {
+        google()
+        jcenter()
+    }
+
+    dependencies {
+        classpath 'com.android.tools.build:gradle:3.4.0'
+
+        // 应用自身的依赖应写在对应模块的
+        // build.gradle 文件中。
+    }
+}
+
+allprojects {
+    repositories {
+        google()
+        jcenter()
+    }
+}
+
+task clean(type: Delete) {
+    delete rootProject.buildDir
+}

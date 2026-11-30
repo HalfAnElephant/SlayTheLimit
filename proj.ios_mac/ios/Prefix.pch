@@ -1,0 +1,12 @@
+//
+// 供 iOS 目标的所有源文件共用的前缀头文件。
+//
+
+#ifdef __OBJC__
+    #import <Foundation/Foundation.h>
+    #import <UIKit/UIKit.h>
+#endif
+
+#ifdef __cplusplus
+	#include "cocos2d.h"
+#endif

@@ -1,0 +1,42 @@
+# 本地构建目录与可执行产物
+/bin/
+/build/
+/mac-build/
+/win-build/
+/win32-build/
+/linux-build/
+/ios-build/
+/cmake-build-*/
+/out/
+CMakeCache.txt
+CMakeFiles/
+compile_commands.json
+CMakeUserPresets.json
+
+# IDE 与系统生成的本地文件
+.DS_Store
+Thumbs.db
+/.idea/
+/.vs/
+/.vscode/
+xcuserdata/
+*.xcuserstate
+*.suo
+*.user
+
+# Android 本地构建与设备配置
+/proj.android/.gradle/
+/proj.android/local.properties
+/proj.android/**/.cxx/
+/proj.android/**/.externalNativeBuild/
+*.apk
+*.aab
+
+# 本机环境变量与签名文件
+.env
+.env.*
+!.env.example
+*.jks
+*.keystore
+*.p12
+*.mobileprovision

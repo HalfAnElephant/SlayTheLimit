@@ -1,0 +1,11 @@
+//
+// 供 macOS 目标的所有源文件共用的前缀头文件。
+//
+
+#ifdef __OBJC__
+	#import <Cocoa/Cocoa.h>
+#endif
+
+#ifdef __cplusplus
+	#include "cocos2d.h"
+#endif
