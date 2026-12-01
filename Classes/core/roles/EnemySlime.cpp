@@ -3,12 +3,13 @@
 
 namespace core {
 
-SlimeRole::SlimeRole() : Role(RoleId::kSlime, u8"史莱姆", 30) {}
+SlimeRole::SlimeRole() : Role(RoleId::kSlime, "史莱姆", 30) {}
 
 bool SlimeRole::IsEnemy() const { return true; }
 
-const char* SlimeRole::SpritePath() const {
-  return "characters/enemies/slime.png";
+std::string SlimeRole::SpritePath() const {
+  // 等待 framesheet 资源就绪，暂时不指定立绘。
+  return "";
 }
 
 }  // namespace core

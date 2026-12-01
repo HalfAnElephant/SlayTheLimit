@@ -1,7 +1,8 @@
-// Classes/core/Role.h
+﻿// Classes/core/Role.h
 // 运算层的角色基类。本文件不允许 include 任何 cocos2d 头文件。
 
-#pragma once
+#ifndef SLAY_THE_LIMIT_CORE_ROLE_H_
+#define SLAY_THE_LIMIT_CORE_ROLE_H_
 
 #include <memory>
 #include <string>
@@ -45,7 +46,7 @@ class Role {
   virtual PlayerRole* AsPlayer() { return nullptr; }
 
   // 纯虚：每个具体角色必须说明自己的立绘路径。
-  virtual const char* SpritePath() const = 0;
+  virtual std::string SpritePath() const = 0;
 
  protected:
   // 只有派生类能调用。
@@ -94,3 +95,5 @@ class PlayerRole : public Role {
 std::unique_ptr<Role> CreateRole(RoleId id);
 
 }  // namespace core
+
+#endif  // SLAY_THE_LIMIT_CORE_ROLE_H_

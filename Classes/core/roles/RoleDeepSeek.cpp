@@ -1,12 +1,12 @@
-// Classes/core/roles/RoleDeepSeek.cpp
+﻿// Classes/core/roles/RoleDeepSeek.cpp
 #include "core/roles/RoleDeepSeek.h"
 
 namespace core {
 
 DeepSeekRole::DeepSeekRole()
-    : PlayerRole(RoleId::kDeepSeek, u8"DeepS 娘", 72) {}
+    : PlayerRole(RoleId::kDeepSeek, "DeepSeek 娘", 72) {}
 
-const char* DeepSeekRole::SpritePath() const {
+std::string DeepSeekRole::SpritePath() const {
   return "characters/DeepSeek/deepseek.png";
 }
 

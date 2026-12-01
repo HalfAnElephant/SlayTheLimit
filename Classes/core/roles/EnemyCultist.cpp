@@ -3,12 +3,13 @@
 
 namespace core {
 
-CultistRole::CultistRole() : Role(RoleId::kCultist, u8"邪教徒", 50) {}
+CultistRole::CultistRole() : Role(RoleId::kCultist, "邪教徒", 50) {}
 
 bool CultistRole::IsEnemy() const { return true; }
 
-const char* CultistRole::SpritePath() const {
-  return "characters/enemies/cultist.png";
+std::string CultistRole::SpritePath() const {
+  // 等待 framesheet 资源就绪，暂时不指定立绘。
+  return "";
 }
 
 }  // namespace core

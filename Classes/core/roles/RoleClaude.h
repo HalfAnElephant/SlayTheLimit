@@ -1,5 +1,6 @@
-// Classes/core/roles/RoleClaude.h
-#pragma once
+﻿// Classes/core/roles/RoleClaude.h
+#ifndef SLAY_THE_LIMIT_CORE_ROLES_ROLE_CLAUDE_H_
+#define SLAY_THE_LIMIT_CORE_ROLES_ROLE_CLAUDE_H_
 
 #include "core/Role.h"
 
@@ -9,7 +10,9 @@ namespace core {
 class ClaudeRole final : public PlayerRole {
  public:
   ClaudeRole();
-  const char* SpritePath() const override;
+  std::string SpritePath() const override;
 };
 
 }  // namespace core
+
+#endif  // SLAY_THE_LIMIT_CORE_ROLES_ROLE_CLAUDE_H_

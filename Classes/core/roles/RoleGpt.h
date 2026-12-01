@@ -1,5 +1,6 @@
-// Classes/core/roles/RoleGpt.h
-#pragma once
+﻿// Classes/core/roles/RoleGpt.h
+#ifndef SLAY_THE_LIMIT_CORE_ROLES_ROLE_GPT_H_
+#define SLAY_THE_LIMIT_CORE_ROLES_ROLE_GPT_H_
 
 #include "core/Role.h"
 
@@ -9,7 +10,9 @@ namespace core {
 class GptRole final : public PlayerRole {
  public:
   GptRole();
-  const char* SpritePath() const override;
+  std::string SpritePath() const override;
 };
 
 }  // namespace core
+
+#endif  // SLAY_THE_LIMIT_CORE_ROLES_ROLE_GPT_H_

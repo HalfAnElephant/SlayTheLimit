@@ -1,5 +1,6 @@
-// Classes/core/roles/RoleDeepSeek.h
-#pragma once
+﻿// Classes/core/roles/RoleDeepSeek.h
+#ifndef SLAY_THE_LIMIT_CORE_ROLES_ROLE_DEEP_SEEK_H_
+#define SLAY_THE_LIMIT_CORE_ROLES_ROLE_DEEP_SEEK_H_
 
 #include "core/Role.h"
 
@@ -9,7 +10,9 @@ namespace core {
 class DeepSeekRole final : public PlayerRole {
  public:
   DeepSeekRole();
-  const char* SpritePath() const override;
+  std::string SpritePath() const override;
 };
 
 }  // namespace core
+
+#endif  // SLAY_THE_LIMIT_CORE_ROLES_ROLE_DEEP_SEEK_H_

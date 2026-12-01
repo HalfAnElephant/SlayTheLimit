@@ -1,5 +1,6 @@
 ﻿// Classes/core/roles/EnemyCultist.h
-#pragma once
+#ifndef SLAY_THE_LIMIT_CORE_ROLES_ENEMY_CULTIST_H_
+#define SLAY_THE_LIMIT_CORE_ROLES_ENEMY_CULTIST_H_
 
 #include "core/Role.h"
 
@@ -10,7 +11,9 @@ class CultistRole final : public Role {
  public:
   CultistRole();
   bool IsEnemy() const override;
-  const char* SpritePath() const override;
+  std::string SpritePath() const override;
 };
 
 }  // namespace core
+
+#endif  // SLAY_THE_LIMIT_CORE_ROLES_ENEMY_CULTIST_H_
