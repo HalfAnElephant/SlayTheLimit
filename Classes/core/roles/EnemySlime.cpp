@@ -1,9 +1,9 @@
-﻿// Classes/core/roles/EnemySlime.cpp
+// Classes/core/roles/EnemySlime.cpp
 #include "core/roles/EnemySlime.h"
 
 namespace core {
 
-SlimeRole::SlimeRole() : Role(RoleId::kSlime, "史莱姆", 30) {}
+SlimeRole::SlimeRole() : Role(RoleId::kSlime, "请求噪声团", 30) {}
 
 bool SlimeRole::IsEnemy() const { return true; }
 

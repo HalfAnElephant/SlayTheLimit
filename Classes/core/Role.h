@@ -1,4 +1,4 @@
-﻿// Classes/core/Role.h
+// Classes/core/Role.h
 // 运算层的角色基类。本文件不允许 include 任何 cocos2d 头文件。
 
 #ifndef SLAY_THE_LIMIT_CORE_ROLE_H_
@@ -38,6 +38,11 @@ class Role {
   void TakeDamage(int amount);
   void Heal(int amount);
 
+  // 格挡：受伤时先扣格挡，扣完才扣血。回合开始时由战斗流程调用 ClearBlock()。
+  int Block() const { return block_; }
+  void AddBlock(int amount);        // amount <= 0 时忽略
+  void ClearBlock() { block_ = 0; }
+
   // 敌人重写它返回 true；基类给默认实现，所以不是纯虚函数。
   virtual bool IsEnemy() const { return false; }
 
@@ -57,6 +62,7 @@ class Role {
   std::string name_;
   int max_hp_;
   int hp_;
+  int block_;
 };
 
 /** @brief 我方角色：在 Role 之上增加“费用”这一战斗资源。

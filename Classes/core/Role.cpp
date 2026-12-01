@@ -1,6 +1,7 @@
-﻿// Classes/core/Role.cpp
+// Classes/core/Role.cpp
 #include "core/Role.h"
 
+#include <algorithm>
 #include <stdexcept>
 #include <utility>
 
@@ -14,12 +15,20 @@
 namespace core {
 
 Role::Role(RoleId id, std::string name, int max_hp)
-    : id_(id), name_(std::move(name)), max_hp_(max_hp), hp_(max_hp) {}
+    : id_(id), name_(std::move(name)), max_hp_(max_hp), hp_(max_hp), block_(0) {}
 
 void Role::TakeDamage(int amount) {
   if (amount <= 0) return;
-  hp_ -= amount;
+  // 先由格挡吸收，剩下的部分才扣血。
+  const int absorbed = std::min(block_, amount);
+  block_ -= absorbed;
+  hp_ -= amount - absorbed;
   if (hp_ < 0) hp_ = 0;  // 不允许负数血量
+}
+
+void Role::AddBlock(int amount) {
+  if (amount <= 0) return;
+  block_ += amount;
 }
 
 void Role::Heal(int amount) {

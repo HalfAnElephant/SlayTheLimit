@@ -1,9 +1,9 @@
-﻿// Classes/core/roles/EnemyCultist.cpp
+// Classes/core/roles/EnemyCultist.cpp
 #include "core/roles/EnemyCultist.h"
 
 namespace core {
 
-CultistRole::CultistRole() : Role(RoleId::kCultist, "邪教徒", 50) {}
+CultistRole::CultistRole() : Role(RoleId::kCultist, "Token 吸血虫", 50) {}
 
 bool CultistRole::IsEnemy() const { return true; }
 
