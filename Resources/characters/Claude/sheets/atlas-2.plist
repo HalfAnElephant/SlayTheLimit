@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>frames</key>
+	<dict>
+		<key>Claude/attack/01.png</key>
+		<dict>
+			<key>frame</key>
+			<string>{{266,1},{314,411}}</string>
+			<key>offset</key>
+			<string>{-12,-13.5}</string>
+			<key>sourceSize</key>
+			<string>{768,512}</string>
+			<key>rotated</key>
+			<false/>
+		</dict>
+		<key>Claude/die/02.png</key>
+		<dict>
+			<key>frame</key>
+			<string>{{582,1},{309,332}}</string>
+			<key>offset</key>
+			<string>{-2.5,-52}</string>
+			<key>sourceSize</key>
+			<string>{768,512}</string>
+			<key>rotated</key>
+			<false/>
+		</dict>
+		<key>Claude/hurt/03.png</key>
+		<dict>
+			<key>frame</key>
+			<string>{{1,1},{263,412}}</string>
+			<key>offset</key>
+			<string>{-13.5,-12}</string>
+			<key>sourceSize</key>
+			<string>{768,512}</string>
+			<key>rotated</key>
+			<false/>
+		</dict>
+	</dict>
+	<key>metadata</key>
+	<dict>
+		<key>format</key>
+		<integer>2</integer>
+		<key>textureFileName</key>
+		<string>atlas-2.png</string>
+		<key>size</key>
+		<string>{892,414}</string>
+	</dict>
+</dict>
+</plist>
