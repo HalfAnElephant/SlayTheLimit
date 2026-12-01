@@ -9,8 +9,7 @@ PlayerRole::PlayerRole(RoleId id, std::string name, int max_hp, int max_energy)
       energy_(max_energy) {}  // 开局满费用
 
 bool PlayerRole::SpendEnergy(int cost) {
-  if (cost < 0 || energy_ < cost) return false;
-  energy_ -= cost;
-  return true;
+    if (cost < 0 || energy_ < cost) return false;
+    energy_ -= cost;
+    return true;
 }
-
