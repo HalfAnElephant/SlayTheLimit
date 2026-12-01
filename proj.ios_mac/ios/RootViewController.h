@@ -27,6 +27,7 @@
 #import <UIKit/UIKit.h>
 
 
+/** @brief 创建并承载 iOS 游戏渲染视图，处理屏幕方向和状态栏显示。 */
 @interface RootViewController : UIViewController {
 
 }

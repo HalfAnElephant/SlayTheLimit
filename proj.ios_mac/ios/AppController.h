@@ -28,6 +28,7 @@
 
 @class RootViewController;
 
+/** @brief 负责 iOS 应用启动和生命周期衔接，并初始化 Cocos2d-x 运行环境。 */
 @interface AppController : NSObject <UIApplicationDelegate> {
 
 }
