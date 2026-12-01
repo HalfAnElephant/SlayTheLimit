@@ -6,8 +6,8 @@
 #include <utility>
 
 // 工厂是唯一需要认识所有具体角色的地方。
-#include "core/roles/EnemyCultist.h"
-#include "core/roles/EnemySlime.h"
+#include "core/roles/EnemyNoiseSwarm.h"
+#include "core/roles/EnemyTokenLeech.h"
 #include "core/roles/RoleClaude.h"
 #include "core/roles/RoleDeepSeek.h"
 #include "core/roles/RoleGpt.h"
@@ -42,8 +42,8 @@ std::unique_ptr<Role> CreateRole(RoleId id) {
     case RoleId::kDeepSeek: return std::make_unique<DeepSeekRole>();
     case RoleId::kGpt:      return std::make_unique<GptRole>();
     case RoleId::kClaude:   return std::make_unique<ClaudeRole>();
-    case RoleId::kSlime:    return std::make_unique<SlimeRole>();
-    case RoleId::kCultist:  return std::make_unique<CultistRole>();
+    case RoleId::kNoiseSwarm: return std::make_unique<NoiseSwarmRole>();
+    case RoleId::kTokenLeech: return std::make_unique<TokenLeechRole>();
   }
   throw std::invalid_argument("unknown RoleId");
 }

@@ -63,8 +63,8 @@ list(APPEND GAME_SOURCE
      Classes/core/roles/RoleDeepSeek.cpp
      Classes/core/roles/RoleGpt.cpp
      Classes/core/roles/RoleClaude.cpp
-     Classes/core/roles/EnemySlime.cpp
-     Classes/core/roles/EnemyCultist.cpp
+     Classes/core/roles/EnemyNoiseSwarm.cpp
+     Classes/core/roles/EnemyTokenLeech.cpp
      Classes/MySprite.cpp
      )
 list(APPEND GAME_HEADER
@@ -75,8 +75,8 @@ list(APPEND GAME_HEADER
      Classes/core/roles/RoleDeepSeek.h
      Classes/core/roles/RoleGpt.h
      Classes/core/roles/RoleClaude.h
-     Classes/core/roles/EnemySlime.h
-     Classes/core/roles/EnemyCultist.h
+     Classes/core/roles/EnemyNoiseSwarm.h
+     Classes/core/roles/EnemyTokenLeech.h
      Classes/MySprite.h
      Classes/view/BattleView.h
      )

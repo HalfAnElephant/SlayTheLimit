@@ -14,8 +14,8 @@ enum class RoleId {
   kDeepSeek = 0,
   kGpt = 1,
   kClaude = 2,
-  kSlime = 100,
-  kCultist = 101,
+  kNoiseSwarm = 100,
+  kTokenLeech = 101,
 };
 
 // 前向声明：这里只需要指针，不需要完整定义，避免头文件互相 include。
