@@ -30,6 +30,7 @@ import android.os.Build;
 import android.view.WindowManager;
 import android.view.WindowManager.LayoutParams;
 
+/** Android 游戏入口，负责初始化 Cocos2d-x 界面并配置设备显示区域。 */
 public class AppActivity extends Cocos2dxActivity {
 
     @Override

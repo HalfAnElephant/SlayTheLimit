@@ -57,11 +57,29 @@ endif()
 # 添加各平台共用的源文件和头文件。
 list(APPEND GAME_SOURCE
      Classes/AppDelegate.cpp
-     Classes/HelloWorldScene.cpp
+     Classes/content/Cards.cpp
+     Classes/content/Chapters.cpp
+     Classes/content/Encounters.cpp
+     Classes/game/Battle.cpp
+     Classes/game/RunState.cpp
+     Classes/game/roles/RoleDeepSeek.cpp
+     Classes/game/roles/Role.cpp
+     Classes/scenes/BattleScene.cpp
+     Classes/scenes/RunScene.cpp
+     Classes/scenes/StartScene.cpp
      )
 list(APPEND GAME_HEADER
      Classes/AppDelegate.h
-     Classes/HelloWorldScene.h
+     Classes/content/Content.h
+     Classes/game/Battle.h
+     Classes/game/Card.h
+     Classes/game/Combatant.h
+     Classes/game/RunState.h
+     Classes/game/roles/RoleDeepSeek.h
+     Classes/game/roles/Role.h
+     Classes/scenes/BattleScene.h
+     Classes/scenes/RunScene.h
+     Classes/scenes/StartScene.h
      )
 
 if(ANDROID)
@@ -127,6 +145,10 @@ else()
     add_library(${APP_NAME} SHARED ${all_code_files})
     add_subdirectory(${COCOS2DX_ROOT_PATH}/cocos/platform/android ${ENGINE_BINARY_PATH}/cocos/platform)
     target_link_libraries(${APP_NAME} -Wl,--whole-archive cpp_android_spec -Wl,--no-whole-archive)
+endif()
+
+if(MSVC)
+    target_compile_options(${APP_NAME} PRIVATE /utf-8)
 endif()
 
 target_link_libraries(${APP_NAME} cocos2d)
