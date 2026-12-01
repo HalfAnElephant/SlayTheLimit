@@ -1,13 +1,13 @@
 ﻿#pragma once
 
-#include "MySprite.h"
-#include "core/Role.h"
+#include "AnimatedRoleSprite.h"
+#include "core/Battle.h"
 #include "ui/CocosGUI.h"
+#include "view/CardButton.h"
 
 #include <algorithm>
-#include <functional>
+#include <cstddef>
 #include <memory>
-#include <new>
 #include <string>
 
 class BattleTopBar : public cocos2d::Node {
@@ -15,36 +15,36 @@ class BattleTopBar : public cocos2d::Node {
     /**
      * 用于创建一个 BattleTopBar 实例。
      * @param width 顶部栏的宽度。
-     * @param heart 生命数量。
+     * @param health 生命数量。
      */
-    static BattleTopBar* create(float width, int heart) {
+    static BattleTopBar* create(float width, int health) {
         std::unique_ptr<BattleTopBar> bar(new BattleTopBar);
-        if (!bar || !bar->Init(width, heart)) {
+        if (!bar || !bar->initialize(width, health)) {
             return nullptr;
         }
         bar->autorelease();
         return bar.release();
     }
 
-    void SetHeart(int heart) { heart_label_->setString(std::to_string(heart)); }
+    void setHealth(int health) { healthLabel->setString(std::to_string(health)); }
 
    private:
-    bool Init(float width, int heart) {
+    bool initialize(float width, int health) {
         if (!Node::init()) {
             return false;
         }
 
-        constexpr float height = 48.0f;
-        setContentSize(cocos2d::Size(width, height));
+        constexpr float TOP_BAR_HEIGHT = 48.0f;
+        setContentSize(cocos2d::Size(width, TOP_BAR_HEIGHT));
         auto background = cocos2d::LayerColor::create(
-            cocos2d::Color4B(18, 28, 42, 210), width, height);
+            cocos2d::Color4B(18, 28, 42, 210), width, TOP_BAR_HEIGHT);
         if (!background) {
             return false;
         }
         addChild(background, -1);
 
-        heart_label_ = AddStat("hud/heart.png", 31.0f, heart);
-        return heart_label_ && AddStat("hud/money.png", 151.0f, 0);
+        healthLabel = addStat("hud/heart.png", 31.0f, health);
+        return healthLabel && addStat("hud/money.png", 151.0f, 0);
     }
 
     /**
@@ -54,7 +54,7 @@ class BattleTopBar : public cocos2d::Node {
      * @param value 初始数值。
      * @return 返回创建的数值标签。
      */
-    cocos2d::Label* AddStat(const char* iconFile, float x, int value) {
+    cocos2d::Label* addStat(const char* iconFile, float x, int value) {
         const float centerY = getContentSize().height / 2.0f;
         if (auto icon = cocos2d::Sprite::create(iconFile)) {
             icon->setScale(30.0f / icon->getContentSize().width);
@@ -71,45 +71,34 @@ class BattleTopBar : public cocos2d::Node {
         return label;
     }
 
-    cocos2d::Label* heart_label_ = nullptr;
+    cocos2d::Label* healthLabel = nullptr;
 };
 
 class BattleView : public cocos2d::Node {
    public:
-    using HitCallback = std::function<void(BattleView&)>;
-
-    static BattleView* create(const Role& role,
-                              const cocos2d::Rect& visible,
-                              const HitCallback& onHit) {
+    static BattleView* create(Battle& battle, const cocos2d::Rect& visible) {
         std::unique_ptr<BattleView> view(new BattleView);
-        if (!view || !view->Init(role, visible, onHit)) {
+        if (!view->initialize(battle, visible)) {
             return nullptr;
         }
         view->autorelease();
         return view.release();
     }
 
-    /**
-     * 显示角色受到攻击的动画效果，并更新生命值。
-     * @param heart 更新后的生命值。
-     */
-    void ShowHit(int heart) {
-        top_bar_->SetHeart(heart);
-        sprite_->playAnimation(heart > 0 ? "attack" : "die",
-                               MySprite::Playback::Once);
-    }
-
    private:
+    BattleTopBar* topBar = nullptr;
+    AnimatedRoleSprite* roleSprite = nullptr;
+    cocos2d::Label* statusLabel = nullptr;
+    cocos2d::ui::Button* endTurnButton = nullptr;
+    cocos2d::Node* handNode = nullptr;
+
     /**
-     * @brief 初始化 BattleView 实例。
-     * @param role 角色对象，用于获取角色的属性和状态。
-     * @param visible 可见区域的矩形，用于设置 BattleView 的位置和大小。
-     * @param onHit 当角色受到攻击时的回调函数。
+     * @brief 初始化 BattleView。
+     * @param battle 当前的战斗对象。
+     * @param visible 可见区域的矩形。
      * @return 如果初始化成功，返回 true；否则返回 false。
      */
-    bool Init(const Role& role,
-              const cocos2d::Rect& visible,
-              const HitCallback& onHit) {
+    bool initialize(Battle& battle, const cocos2d::Rect& visible) {
         if (!Node::init()) {
             return false;
         }
@@ -131,35 +120,102 @@ class BattleView : public cocos2d::Node {
         background->setPosition(width / 2.0f, centerY);
         addChild(background, -1);
 
-        // 添加 top_bar
-        top_bar_ = BattleTopBar::create(width, role.Hp());
-        sprite_ =
-            MySprite::create(role.SpritePath(), role.AnimationFile(), 0.5f);
-        auto button = cocos2d::ui::Button::create();
-        if (!top_bar_ || !sprite_ || !button) {
+        const BasePlayerRole& player = battle.getPlayer();
+        topBar = BattleTopBar::create(width, player.getHealth());
+        roleSprite =
+            AnimatedRoleSprite::create(player.getSpritePath(), player.getAnimationFile(), 1.5f);
+        statusLabel = cocos2d::Label::createWithSystemFont("", "Arial", 22);
+        endTurnButton = cocos2d::ui::Button::create();
+        handNode = cocos2d::Node::create();
+        if (!topBar || !roleSprite || !statusLabel || !endTurnButton || !handNode) {
             return false;
         }
-        top_bar_->setPosition(0.0f, height - top_bar_->getContentSize().height);
-        addChild(top_bar_, 10);
+        topBar->setPosition(0.0f, height - topBar->getContentSize().height);
+        addChild(topBar, 10);
 
         // 管理角色
-        sprite_->setScale(0.5f);
-        const float leftExtent = sprite_->getAnchorPointInPoints().x -
-                                 sprite_->getOffsetPosition().x;
-        sprite_->setPosition(16.0f + leftExtent * sprite_->getScaleX(),
+        roleSprite->setScale(0.8f);
+        const float leftExtent = roleSprite->getAnchorPointInPoints().x -
+                                 roleSprite->getOffsetPosition().x;
+        roleSprite->setPosition(16.0f + leftExtent * roleSprite->getScaleX(),
                              centerY);
-        addChild(sprite_, 1);
+        addChild(roleSprite, 1);
 
-        button->setTitleText("打她");
-        button->setTitleColor(cocos2d::Color3B::WHITE);
-        button->setTitleFontSize(30);
-        button->setPosition(cocos2d::Vec2(width - 100.0f, centerY));
-        button->addClickEventListener(
-            [this, onHit](cocos2d::Ref*) { onHit(*this); });
-        addChild(button);
+        statusLabel->setPosition(width * 0.72f, centerY);
+        addChild(statusLabel, 2);
+
+        endTurnButton->setTitleFontSize(20);
+        endTurnButton->setTitleText("结束回合");
+        endTurnButton->setPosition(cocos2d::Vec2(width - 74.0f, 72.0f));
+        endTurnButton->addClickEventListener([this, &battle](cocos2d::Ref*) {
+            const int previousHealth = battle.getPlayer().getHealth();
+            battle.endTurn();
+            if (battle.getPlayer().getHealth() < previousHealth) {
+                roleSprite->playAnimation(
+                    battle.getPlayer().isAlive() ? "hurt" : "die",
+                    AnimatedRoleSprite::PlaybackModeEnum::ONCE);
+            }
+            refresh(battle);
+        });
+        addChild(endTurnButton, 2);
+        addChild(handNode, 2);
+        refresh(battle);
         return true;
     }
 
-    BattleTopBar* top_bar_ = nullptr;
-    MySprite* sprite_ = nullptr;
+    /**
+     * @brief 刷新 BattleView 的显示内容。
+     * @param battle 当前的战斗对象。
+     */
+    void refresh(Battle& battle) {
+        const auto& player = battle.getPlayer();
+        const auto& enemy = battle.getEnemy();
+        const bool battleOver = battle.isOver();
+        topBar->setHealth(player.getHealth());
+        endTurnButton->setEnabled(!battleOver);
+
+        std::string status =
+            "算力 " + std::to_string(player.getEnergy()) + "    格挡 " +
+            std::to_string(player.getBlock()) + "\n" + enemy.getName() + "  " +
+            std::to_string(enemy.getHealth()) + "/" + std::to_string(enemy.getMaxHealth());
+        if (battleOver) {
+            status += player.isAlive() ? "\n战斗胜利" : "\n战斗失败";
+        } else {
+            status += "\n敌方攻击 " + std::to_string(Battle::ENEMY_ATTACK_DAMAGE);
+        }
+        statusLabel->setString(status);
+
+        handNode->removeAllChildren();
+        const auto& cards = battle.getHand();
+        const float handWidth = getContentSize().width - 148.0f;
+        const float spacing =
+            std::min(96.0f, handWidth / Battle::CARDS_PER_TURN);
+        const float handSpan =
+            spacing * (static_cast<float>(cards.size()) - 1.0f);
+        const float firstCardX = (handWidth - handSpan) / 2.0f;
+        for (std::size_t index = 0; index < cards.size(); ++index) {
+            const Card& card = getCard(cards[index]);
+            if (auto button = CardButton::create(card)) {
+                const float x = firstCardX + spacing * static_cast<float>(index);
+                button->setPosition(cocos2d::Vec2(x, 72.0f));
+                button->setScale(spacing / 96.0f);
+                button->setEnabled(!battleOver && player.canAfford(card.cost));
+                button->addClickEventListener(
+                    [this, &battle, index, effect = card.effect](cocos2d::Ref*) {
+                        if (battle.tryPlayCard(index)) {
+                            if (effect == CardEffectEnum::DAMAGE) {
+                                this->roleSprite->playAnimation(
+                                    "attack", AnimatedRoleSprite::PlaybackModeEnum::ONCE);
+                            } else {
+                                this->roleSprite->playAnimation(
+                                    "skill", AnimatedRoleSprite::PlaybackModeEnum::ONCE);
+                            }
+
+                            refresh(battle);
+                        }
+                    });
+                handNode->addChild(button);
+            }
+        }
+    }
 };

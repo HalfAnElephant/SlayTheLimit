@@ -1,4 +1,4 @@
-﻿#include "MySprite.h"
+﻿#include "AnimatedRoleSprite.h"
 
 #include "2d/CCActionInterval.h"
 #include "2d/CCAnimation.h"
@@ -16,7 +16,7 @@
 
 USING_NS_CC;
 
-constexpr int AnimationActionTag = 0x4D53414E;
+constexpr int ANIMATION_ACTION_TAG = 0x4D53414E;
 
 /**
  * @brief
@@ -27,7 +27,7 @@ constexpr int AnimationActionTag = 0x4D53414E;
  * 该函数会从指定的动画文件中读取动画数据，并将每个动画的名称加上前缀后存入全局的
  * AnimationCache 中，以便在不同动画文件中使用相同名称的动画时不会发生冲突。
  */
-void LoadAnimations(const std::string& animationFile,
+void loadAnimations(const std::string& animationFile,
                     const std::string& prefix) {
     auto data = FileUtils::getInstance()->getValueMapFromFile(animationFile);
     auto entry = data.find("animations");
@@ -45,19 +45,19 @@ void LoadAnimations(const std::string& animationFile,
                                                                animationFile);
 }
 
-MySprite* MySprite::create(const std::string& imageFile,
+AnimatedRoleSprite* AnimatedRoleSprite::create(const std::string& imageFile,
                            const std::string& animationFile,
                            float idleSpeed) {
-    std::unique_ptr<MySprite> sprite(new MySprite);
+    std::unique_ptr<AnimatedRoleSprite> sprite(new AnimatedRoleSprite);
     if (!sprite || !sprite->init()) {
         return nullptr;
     }
 
     if (!animationFile.empty()) {
-        sprite->animation_prefix_ = animationFile + ':';
-        LoadAnimations(animationFile, sprite->animation_prefix_);
+        sprite->animationPrefix = animationFile + ':';
+        loadAnimations(animationFile, sprite->animationPrefix);
     }
-    if (!sprite->playAnimation("idle", Playback::Loop, idleSpeed) &&
+    if (!sprite->playAnimation("idle", PlaybackModeEnum::LOOP, idleSpeed) &&
         !sprite->setImage(imageFile)) {
         cocos2d::log("Could not load sprite from image '%s' or animation '%s'",
                      imageFile.c_str(), animationFile.c_str());
@@ -68,7 +68,7 @@ MySprite* MySprite::create(const std::string& imageFile,
     return sprite.release();
 }
 
-bool MySprite::setImage(const std::string& filename) {
+bool AnimatedRoleSprite::setImage(const std::string& filename) {
     if (filename.empty()) {
         return false;
     }
@@ -88,14 +88,14 @@ bool MySprite::setImage(const std::string& filename) {
     return true;
 }
 
-bool MySprite::playAnimation(const std::string& name,
-                             Playback playback,
+bool AnimatedRoleSprite::playAnimation(const std::string& name,
+                             PlaybackModeEnum playback,
                              float speed) {
-    if (animation_prefix_.empty()) {
+    if (animationPrefix.empty()) {
         return false;
     }
     auto animation =
-        AnimationCache::getInstance()->getAnimation(animation_prefix_ + name);
+        AnimationCache::getInstance()->getAnimation(animationPrefix + name);
     if (!animation || animation->getFrames().empty() || !std::isfinite(speed) ||
         speed <= 0.0f) {
         return false;
@@ -115,7 +115,7 @@ bool MySprite::playAnimation(const std::string& name,
 
     auto animate = Animate::create(animation);
     Action* action = animate;
-    if (animate && playback == Playback::Loop) {
+    if (animate && playback == PlaybackModeEnum::LOOP) {
         action = RepeatForever::create(animate);
     }
     if (!action) {
@@ -124,17 +124,17 @@ bool MySprite::playAnimation(const std::string& name,
 
     stopAnimation();
     setSpriteFrame(animation->getFrames().front()->getSpriteFrame());
-    action->setTag(AnimationActionTag);
+    action->setTag(ANIMATION_ACTION_TAG);
     runAction(action);
-    CCASSERT(getActionByTag(AnimationActionTag) == action,
+    CCASSERT(getActionByTag(ANIMATION_ACTION_TAG) == action,
              "Animation must be registered on this sprite");
     return true;
 }
 
-void MySprite::stopAnimation() {
-    stopActionByTag(AnimationActionTag);
+void AnimatedRoleSprite::stopAnimation() {
+    stopActionByTag(ANIMATION_ACTION_TAG);
 }
 
-bool MySprite::isAnimationPlaying() {
-    return getActionByTag(AnimationActionTag) != nullptr;
+bool AnimatedRoleSprite::isAnimationPlaying() {
+    return getActionByTag(ANIMATION_ACTION_TAG) != nullptr;
 }

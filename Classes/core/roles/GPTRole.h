@@ -1,0 +1,17 @@
+﻿// Classes/core/roles/GPTRole.h
+#ifndef SLAY_THE_LIMIT_CORE_ROLES_GPT_ROLE_H
+#define SLAY_THE_LIMIT_CORE_ROLES_GPT_ROLE_H
+
+#include "core/BaseRole.h"
+
+/** @brief GPT 娘：72 血，玩家角色。 */
+class GPTRole final : public BasePlayerRole {
+   public:
+    GPTRole();
+    std::string getSpritePath() const override;
+    const char* getAnimationFile() const override {
+        return "characters/GPT/sheets/animations.plist";
+    }
+};
+
+#endif  // SLAY_THE_LIMIT_CORE_ROLES_GPT_ROLE_H

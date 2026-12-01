@@ -2,7 +2,7 @@
 
 ## Project Structure
 
-SlayTheLimit is a C++20 game built with Cocos2d-x. `Classes/` contains shared game code. `Classes/core/` holds gameplay rules and role implementations, while `Classes/view/` and `HelloWorldScene.cpp` handle presentation. Keep gameplay rules independent of Cocos2d-x headers. Put platform entry points in the matching `proj.*` directory and leave the bundled engine in `cocos2d/` unless an engine change is required.
+SlayTheLimit is a C++20 game built with Cocos2d-x. `Classes/` contains shared game code. `Classes/core/` holds gameplay rules and role implementations, while `Classes/view/` and `BattleScene.cpp` handle presentation. Keep gameplay rules independent of Cocos2d-x headers. Put platform entry points in the matching `proj.*` directory and leave the bundled engine in `cocos2d/` unless an engine change is required.
 
 Put assets in `Resources/` and refer to them by case-sensitive relative paths such as `hud/heart.png`. Register new `.cpp` and `.h` files in `GAME_SOURCE` and `GAME_HEADER` in the root `CMakeLists.txt`. See `docs/` for role-system references.
 
@@ -26,7 +26,7 @@ open mac-build/bin/SlayTheLimit/Debug/SlayTheLimit.app
 
 ## Coding Style
 
-Use four spaces for indentation and match nearby C++ naming. Core classes and public methods use PascalCase (`PlayerRole`, `SpendEnergy`), and private fields use trailing underscores (`max_energy_`). Save `.h` and `.cpp` files as UTF-8 with BOM and `CMakeLists.txt` as UTF-8 without BOM.
+Follow the [repository naming conventions](CONTRIBUTING.md#命名规范) for all project-owned code. Use four spaces for indentation. Save `.h` and `.cpp` files as UTF-8 with BOM and `CMakeLists.txt` as UTF-8 without BOM.
 
 ## Testing
 
