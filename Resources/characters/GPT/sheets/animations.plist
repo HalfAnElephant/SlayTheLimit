@@ -14,7 +14,7 @@
 	</dict>
 	<key>animations</key>
 	<dict>
-		<key>GPT/attack</key>
+		<key>attack</key>
 		<dict>
 			<key>delayPerUnit</key>
 			<real>0.01</real>
@@ -68,7 +68,7 @@
 				</dict>
 			</array>
 		</dict>
-		<key>GPT/die</key>
+		<key>die</key>
 		<dict>
 			<key>delayPerUnit</key>
 			<real>0.01</real>
@@ -164,7 +164,7 @@
 				</dict>
 			</array>
 		</dict>
-		<key>GPT/hurt</key>
+		<key>hurt</key>
 		<dict>
 			<key>delayPerUnit</key>
 			<real>0.01</real>
@@ -218,7 +218,7 @@
 				</dict>
 			</array>
 		</dict>
-		<key>GPT/idle</key>
+		<key>idle</key>
 		<dict>
 			<key>delayPerUnit</key>
 			<real>0.01</real>
@@ -272,7 +272,7 @@
 				</dict>
 			</array>
 		</dict>
-		<key>GPT/skill</key>
+		<key>skill</key>
 		<dict>
 			<key>delayPerUnit</key>
 			<real>0.01</real>

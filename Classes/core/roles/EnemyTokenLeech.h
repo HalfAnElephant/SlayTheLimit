@@ -6,10 +6,10 @@
 
 /** @brief Token 吸血虫：50 血，敌人。 */
 class TokenLeechRole final : public Role {
- public:
-  TokenLeechRole();
-  bool IsEnemy() const override;
-  std::string SpritePath() const override;
+   public:
+    TokenLeechRole();
+    bool IsEnemy() const override;
+    std::string SpritePath() const override;
 };
 
 #endif  // SLAY_THE_LIMIT_CORE_ROLES_ENEMY_TOKEN_LEECH_H_

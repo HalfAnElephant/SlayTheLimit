@@ -80,7 +80,10 @@ class BattleView {
     }
 
    public:
-    BattleView(Node* rootNode, int initialHeart = 0, int initialMoney = 0)
+    BattleView(Node* rootNode,
+               RoleId roleId,
+               int initialHeart = 0,
+               int initialMoney = 0)
         : root(rootNode), heart(initialHeart), money(initialMoney) {
         visibleSize = Director::getInstance()->getVisibleSize();
 
@@ -106,7 +109,7 @@ class BattleView {
             root->addChild(topBar, 10);
         }
 
-        sprite = MySprite::create();
+        sprite = MySprite::create(roleId);
         if (sprite) {
             root->addChild(sprite, 1);
         }

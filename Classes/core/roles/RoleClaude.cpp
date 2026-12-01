@@ -4,7 +4,6 @@
 ClaudeRole::ClaudeRole() : PlayerRole(RoleId::kClaude, "Claude 娘", 72) {}
 
 std::string ClaudeRole::SpritePath() const {
-  // 等待 framesheet 资源就绪，暂时不指定立绘。
-  return "";
+    // 等待 framesheet 资源就绪，暂时不指定立绘。
+    return "";
 }
-

@@ -61,7 +61,7 @@ list(APPEND GAME_SOURCE
      Classes/core/Role.cpp
      Classes/core/PlayerRole.cpp
      Classes/core/roles/RoleDeepSeek.cpp
-     Classes/core/roles/RoleGpt.cpp
+     Classes/core/roles/RoleGPT.cpp
      Classes/core/roles/RoleClaude.cpp
      Classes/core/roles/EnemyNoiseSwarm.cpp
      Classes/core/roles/EnemyTokenLeech.cpp
@@ -73,7 +73,7 @@ list(APPEND GAME_HEADER
      Classes/core/Role.h
      Classes/core/PlayerRole.h
      Classes/core/roles/RoleDeepSeek.h
-     Classes/core/roles/RoleGpt.h
+     Classes/core/roles/RoleGPT.h
      Classes/core/roles/RoleClaude.h
      Classes/core/roles/EnemyNoiseSwarm.h
      Classes/core/roles/EnemyTokenLeech.h

@@ -1,4 +1,4 @@
-/****************************************************************************
+﻿/****************************************************************************
  Copyright (c) 2017-2018 Xiamen Yaji Software Co., Ltd.
 
  http://www.cocos2d-x.org
@@ -23,8 +23,8 @@
  ****************************************************************************/
 
 #include "HelloWorldScene.h"
-#include <iostream>
 #include "MySprite.h"
+#include "core/Role.h"
 #include "ui/CocosGUI.h"
 #include "view/BattleView.h"
 
@@ -33,14 +33,6 @@ using namespace cocos2d::ui;
 
 Scene* HelloWorld::createScene() {
     return HelloWorld::create();
-}
-
-// 资源文件找不到时，输出错误信息，避免因访问空指针而崩溃。
-static void problemLoading(const char* filename) {
-    printf("Error while loading: %s\n", filename);
-    printf(
-        "Depending on how you compiled you might have to add 'Resources/' in "
-        "front of filenames in HelloWorldScene.cpp\n");
 }
 
 // 在 init() 中初始化这个场景实例。
@@ -56,20 +48,13 @@ bool HelloWorld::init() {
     Vec2 origin = Director::getInstance()
                       ->getVisibleOrigin();  // 获取可见区域的原点坐标。
 
-    BattleView battleView(this, 100, 0);
+    BattleView battleView(this, RoleId::kDeepSeek, 100, 0);
 
-    const char* animationFile = "characters/DeepSeek/sheets/animations.plist";
-    const char* idleAnimation = "DeepSeek/idle";
-    auto animations = AnimationCache::getInstance();
-    if (!animations->getAnimation(idleAnimation)) {
-        animations->addAnimationsWithFile(animationFile);
-    }
     auto sprite = battleView.getSprite();
 
-    if (sprite == nullptr) {
-        problemLoading(animationFile);
+    if (!sprite) {
+        cocos2d::log("Could not play the DeepSeek idle animation");
     } else {
-        sprite->playAnimation(idleAnimation, MySprite::Playback::Loop, 2.0f);
         sprite->setScale(0.5f);
         const float leftExtent =
             sprite->getAnchorPointInPoints().x - sprite->getOffsetPosition().x;
@@ -77,6 +62,8 @@ bool HelloWorld::init() {
             Vec2(origin.x + 16.0f + leftExtent * sprite->getScaleX(),
                  origin.y + visibleSize.height / 2));
     }
+
+    sprite->playAnimation("idle", MySprite::Playback::Loop, 0.5f);
 
     auto button = Button::create();
     button->setTitleText("打她");
@@ -93,7 +80,7 @@ bool HelloWorld::init() {
         }
 
         hp -= 30;
-        sprite->playAnimation(hp > 0 ? "DeepSeek/attack" : "DeepSeek/die",
+        sprite->playAnimation(hp > 0 ? "attack" : "die",
                               MySprite::Playback::Once);
         battleView.updateHeart(hp);
     });
