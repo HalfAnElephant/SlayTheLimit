@@ -16,10 +16,19 @@
 
 USING_NS_CC;
 
-namespace {
 constexpr int AnimationActionTag = 0x4D53414E;
 
-void LoadAnimations(const std::string& animationFile, const std::string& prefix) {
+/**
+ * @brief
+ * 从动画文件中加载动画，并将动画名称加上前缀后存入 AnimationCache。
+ * @param animationFile 动画文件路径。
+ * @param prefix 前缀字符串，用于区分不同动画文件中的同名动画。
+ * @note
+ * 该函数会从指定的动画文件中读取动画数据，并将每个动画的名称加上前缀后存入全局的
+ * AnimationCache 中，以便在不同动画文件中使用相同名称的动画时不会发生冲突。
+ */
+void LoadAnimations(const std::string& animationFile,
+                    const std::string& prefix) {
     auto data = FileUtils::getInstance()->getValueMapFromFile(animationFile);
     auto entry = data.find("animations");
     if (entry == data.end() || entry->second.getType() != Value::Type::MAP) {
@@ -35,12 +44,11 @@ void LoadAnimations(const std::string& animationFile, const std::string& prefix)
     AnimationCache::getInstance()->addAnimationsWithDictionary(data,
                                                                animationFile);
 }
-}  // namespace
 
 MySprite* MySprite::create(const std::string& imageFile,
                            const std::string& animationFile,
                            float idleSpeed) {
-    std::unique_ptr<MySprite> sprite(new (std::nothrow) MySprite);
+    std::unique_ptr<MySprite> sprite(new MySprite);
     if (!sprite || !sprite->init()) {
         return nullptr;
     }
@@ -86,8 +94,8 @@ bool MySprite::playAnimation(const std::string& name,
     if (animation_prefix_.empty()) {
         return false;
     }
-    auto animation = AnimationCache::getInstance()->getAnimation(
-        animation_prefix_ + name);
+    auto animation =
+        AnimationCache::getInstance()->getAnimation(animation_prefix_ + name);
     if (!animation || animation->getFrames().empty() || !std::isfinite(speed) ||
         speed <= 0.0f) {
         return false;
