@@ -58,11 +58,14 @@ endif()
 list(APPEND GAME_SOURCE
      Classes/AppDelegate.cpp
      Classes/HelloWorldScene.cpp
+     Classes/card/Card.cpp
      Classes/MySprite.cpp
      )
 list(APPEND GAME_HEADER
      Classes/AppDelegate.h
      Classes/HelloWorldScene.h
+     Classes/card/Card.h
+     Classes/card/subCard.h
      Classes/MySprite.h
      Classes/view/BattleView.h
      )
