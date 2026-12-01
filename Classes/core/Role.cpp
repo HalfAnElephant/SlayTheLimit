@@ -12,8 +12,6 @@
 #include "core/roles/RoleDeepSeek.h"
 #include "core/roles/RoleGpt.h"
 
-namespace core {
-
 Role::Role(RoleId id, std::string name, int max_hp)
     : id_(id), name_(std::move(name)), max_hp_(max_hp), hp_(max_hp), block_(0) {}
 
@@ -47,5 +45,3 @@ std::unique_ptr<Role> CreateRole(RoleId id) {
   }
   throw std::invalid_argument("unknown RoleId");
 }
-
-}  // namespace core

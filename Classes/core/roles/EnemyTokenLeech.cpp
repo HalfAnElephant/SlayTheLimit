@@ -1,8 +1,6 @@
 ﻿// Classes/core/roles/EnemyTokenLeech.cpp
 #include "core/roles/EnemyTokenLeech.h"
 
-namespace core {
-
 TokenLeechRole::TokenLeechRole() : Role(RoleId::kTokenLeech, "Token 吸血虫", 50) {}
 
 bool TokenLeechRole::IsEnemy() const { return true; }
@@ -12,4 +10,3 @@ std::string TokenLeechRole::SpritePath() const {
   return "";
 }
 
-}  // namespace core

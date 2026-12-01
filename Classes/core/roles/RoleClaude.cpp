@@ -1,8 +1,6 @@
 ﻿// Classes/core/roles/RoleClaude.cpp
 #include "core/roles/RoleClaude.h"
 
-namespace core {
-
 ClaudeRole::ClaudeRole() : PlayerRole(RoleId::kClaude, "Claude 娘", 72) {}
 
 std::string ClaudeRole::SpritePath() const {
@@ -10,4 +8,3 @@ std::string ClaudeRole::SpritePath() const {
   return "";
 }
 
-}  // namespace core

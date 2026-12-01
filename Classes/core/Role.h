@@ -1,4 +1,4 @@
-// Classes/core/Role.h
+﻿// Classes/core/Role.h
 // 运算层的角色基类。本文件不允许 include 任何 cocos2d 头文件。
 
 #ifndef SLAY_THE_LIMIT_CORE_ROLE_H_
@@ -6,8 +6,6 @@
 
 #include <memory>
 #include <string>
-
-namespace core {
 
 // 玩家角色 0~99，敌人 100+，方便一眼看出阵营。
 enum class RoleId {
@@ -99,7 +97,5 @@ class PlayerRole : public Role {
 
 // 工厂：每次调用都返回一个全新的对象，调用方负责持有。
 std::unique_ptr<Role> CreateRole(RoleId id);
-
-}  // namespace core
 
 #endif  // SLAY_THE_LIMIT_CORE_ROLE_H_

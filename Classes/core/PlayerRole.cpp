@@ -1,9 +1,7 @@
-// Classes/core/PlayerRole.cpp
+﻿// Classes/core/PlayerRole.cpp
 #include "core/PlayerRole.h"
 
 #include <utility>
-
-namespace core {
 
 PlayerRole::PlayerRole(RoleId id, std::string name, int max_hp, int max_energy)
     : Role(id, std::move(name), max_hp),
@@ -16,4 +14,3 @@ bool PlayerRole::SpendEnergy(int cost) {
   return true;
 }
 
-}  // namespace core

@@ -1,7 +1,5 @@
-// Classes/core/roles/RoleGpt.cpp
+﻿// Classes/core/roles/RoleGpt.cpp
 #include "core/roles/RoleGpt.h"
-
-namespace core {
 
 GptRole::GptRole() : PlayerRole(RoleId::kGpt, "ChatGPT 娘", 72) {}
 
@@ -10,4 +8,3 @@ std::string GptRole::SpritePath() const {
   return "";
 }
 
-}  // namespace core
