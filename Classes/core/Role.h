@@ -11,11 +11,11 @@ namespace core {
 
 // 玩家角色 0~99，敌人 100+，方便一眼看出阵营。
 enum class RoleId {
-  kDeepSeek = 0,
-  kGpt = 1,
-  kClaude = 2,
-  kNoiseSwarm = 100,
-  kTokenLeech = 101,
+  kDeepSeek = 0,      // DeepSeek 娘（玩家）
+  kGpt = 1,           // ChatGPT 娘（玩家）
+  kClaude = 2,        // Claude 娘（玩家）
+  kNoiseSwarm = 100,  // 请求噪声团（第一章普通敌人）
+  kTokenLeech = 101,  // Token 吸血虫（第一章普通敌人）
 };
 
 // 前向声明：这里只需要指针，不需要完整定义，避免头文件互相 include。
