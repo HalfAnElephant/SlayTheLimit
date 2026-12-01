@@ -23,68 +23,31 @@
  ****************************************************************************/
 
 #include "HelloWorldScene.h"
-#include "MySprite.h"
-#include "core/Role.h"
-#include "ui/CocosGUI.h"
 #include "view/BattleView.h"
 
 USING_NS_CC;
-using namespace cocos2d::ui;
 
 Scene* HelloWorld::createScene() {
     return HelloWorld::create();
 }
 
-// 在 init() 中初始化这个场景实例。
 bool HelloWorld::init() {
-    //////////////////////////////
-    // 1. 先调用基类 Scene 的 init()，初始化失败就返回 false。
     if (!Scene::init()) {
         return false;
     }
 
-    auto visibleSize =
-        Director::getInstance()->getVisibleSize();  // 获取可见区域的大小。
-    Vec2 origin = Director::getInstance()
-                      ->getVisibleOrigin();  // 获取可见区域的原点坐标。
-
-    BattleView battleView(this, RoleId::kDeepSeek, 100, 0);
-
-    auto sprite = battleView.getSprite();
-
-    if (!sprite) {
-        cocos2d::log("Could not play the DeepSeek idle animation");
-    } else {
-        sprite->setScale(0.5f);
-        const float leftExtent =
-            sprite->getAnchorPointInPoints().x - sprite->getOffsetPosition().x;
-        sprite->setPosition(
-            Vec2(origin.x + 16.0f + leftExtent * sprite->getScaleX(),
-                 origin.y + visibleSize.height / 2));
-    }
-
-    sprite->playAnimation("idle", MySprite::Playback::Loop, 0.5f);
-
-    auto button = Button::create();
-    button->setTitleText("打她");
-    button->setTitleColor(Color3B::WHITE);
-    button->setTitleFontSize(30);
-    button->setPosition(Vec2(origin.x + visibleSize.width - 100,
-                             origin.y + visibleSize.height / 2));
-
-    int hp = 100;
-
-    button->addClickEventListener([sprite, hp, battleView](Ref*) mutable {
-        if (!sprite || hp <= 0) {
-            return;
+    role_ = CreateRole(RoleId::kDeepSeek);
+    const auto visible = Director::getInstance()->getOpenGLView()->getVisibleRect();
+    auto view = BattleView::create(*role_, visible, [this](BattleView& battleView) {
+        if (role_->IsAlive()) {
+            role_->TakeDamage(30);
+            battleView.ShowHit(role_->Hp());
         }
-
-        hp -= 30;
-        sprite->playAnimation(hp > 0 ? "attack" : "die",
-                              MySprite::Playback::Once);
-        battleView.updateHeart(hp);
     });
-    this->addChild(button);
+    if (!view) {
+        return false;
+    }
+    addChild(view);
     return true;
 }
 

@@ -1,4 +1,4 @@
-/****************************************************************************
+﻿/****************************************************************************
  Copyright (c) 2017-2018 Xiamen Yaji Software Co., Ltd.
 
  http://www.cocos2d-x.org
@@ -113,6 +113,10 @@ bool AppDelegate::applicationDidFinishLaunching() {
 
     // 创建首个场景。引擎通过自动释放池管理这个对象。
     auto scene = HelloWorld::createScene();
+    if (!scene) {
+        cocos2d::log("Could not initialize the battle scene");
+        return false;
+    }
 
     // 让 Director 开始运行首个场景。
     director->runWithScene(scene);
