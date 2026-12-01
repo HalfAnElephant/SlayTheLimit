@@ -36,14 +36,14 @@ bool HelloWorld::init() {
         return false;
     }
 
-    role_ = CreateRole(RoleId::kDeepSeek);
+    role_ = createRole(RoleIdEnum::DEEP_SEEK);
     const auto visible =
         Director::getInstance()->getOpenGLView()->getVisibleRect();
     auto view =
         BattleView::create(*role_, visible, [this](BattleView& battleView) {
-            if (role_->IsAlive()) {
-                role_->TakeDamage(30);
-                battleView.ShowHit(role_->Hp());
+            if (role_->isAlive()) {
+                role_->takeDamage(30);
+                battleView.ShowHit(role_->getHealth());
             }
         });
     if (!view) {

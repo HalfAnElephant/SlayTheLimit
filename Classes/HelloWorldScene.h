@@ -26,7 +26,7 @@
 #define __HELLOWORLD_SCENE_H__
 
 #include "cocos2d.h"
-#include "core/Role.h"
+#include "core/BaseRole.h"
 
 #include <memory>
 
@@ -44,7 +44,7 @@ public:
     CREATE_FUNC(HelloWorld);
 
 private:
-    std::unique_ptr<Role> role_;
+    std::unique_ptr<BaseRole> role_;
 };
 
 #endif // __HELLOWORLD_SCENE_H__

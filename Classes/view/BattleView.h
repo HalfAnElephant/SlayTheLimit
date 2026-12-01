@@ -1,7 +1,7 @@
 ﻿#pragma once
 
 #include "MySprite.h"
-#include "core/Role.h"
+#include "core/BaseRole.h"
 #include "ui/CocosGUI.h"
 
 #include <algorithm>
@@ -78,7 +78,7 @@ class BattleView : public cocos2d::Node {
    public:
     using HitCallback = std::function<void(BattleView&)>;
 
-    static BattleView* create(const Role& role,
+    static BattleView* create(const BaseRole& role,
                               const cocos2d::Rect& visible,
                               const HitCallback& onHit) {
         std::unique_ptr<BattleView> view(new BattleView);
@@ -107,7 +107,7 @@ class BattleView : public cocos2d::Node {
      * @param onHit 当角色受到攻击时的回调函数。
      * @return 如果初始化成功，返回 true；否则返回 false。
      */
-    bool Init(const Role& role,
+    bool Init(const BaseRole& role,
               const cocos2d::Rect& visible,
               const HitCallback& onHit) {
         if (!Node::init()) {
@@ -132,9 +132,9 @@ class BattleView : public cocos2d::Node {
         addChild(background, -1);
 
         // 添加 top_bar
-        top_bar_ = BattleTopBar::create(width, role.Hp());
+        top_bar_ = BattleTopBar::create(width, role.getHealth());
         sprite_ =
-            MySprite::create(role.SpritePath(), role.AnimationFile(), 0.5f);
+            MySprite::create(role.getSpritePath(), role.getAnimationFile(), 0.5f);
         auto button = cocos2d::ui::Button::create();
         if (!top_bar_ || !sprite_ || !button) {
             return false;

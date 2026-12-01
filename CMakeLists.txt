@@ -58,26 +58,27 @@ endif()
 list(APPEND GAME_SOURCE
      Classes/AppDelegate.cpp
      Classes/HelloWorldScene.cpp
-     Classes/core/Role.cpp
-     Classes/core/PlayerRole.cpp
+     Classes/core/BaseRole.cpp
+     Classes/core/BasePlayerRole.cpp
      Classes/core/Enemy.cpp
-     Classes/core/roles/RoleDeepSeek.cpp
-     Classes/core/roles/RoleGPT.cpp
-     Classes/core/roles/RoleClaude.cpp
-     Classes/core/roles/EnemyNoiseSwarm.cpp
-     Classes/core/roles/EnemyTokenLeech.cpp
+     Classes/core/roles/DeepSeekRole.cpp
+     Classes/core/roles/GPTRole.cpp
+     Classes/core/roles/ClaudeRole.cpp
+     Classes/core/roles/NoiseSwarmRole.cpp
+     Classes/core/roles/TokenLeechRole.cpp
      Classes/MySprite.cpp
      )
 list(APPEND GAME_HEADER
      Classes/AppDelegate.h
      Classes/HelloWorldScene.h
-     Classes/core/Role.h
-     Classes/core/PlayerRole.h
-     Classes/core/roles/RoleDeepSeek.h
-     Classes/core/roles/RoleGPT.h
-     Classes/core/roles/RoleClaude.h
-     Classes/core/roles/EnemyNoiseSwarm.h
-     Classes/core/roles/EnemyTokenLeech.h
+     Classes/core/BaseRole.h
+     Classes/core/BasePlayerRole.h
+     Classes/core/Enemy.h
+     Classes/core/roles/DeepSeekRole.h
+     Classes/core/roles/GPTRole.h
+     Classes/core/roles/ClaudeRole.h
+     Classes/core/roles/NoiseSwarmRole.h
+     Classes/core/roles/TokenLeechRole.h
      Classes/MySprite.h
      Classes/view/BattleView.h
      )
