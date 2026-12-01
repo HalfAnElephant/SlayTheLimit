@@ -60,6 +60,7 @@ list(APPEND GAME_SOURCE
      Classes/HelloWorldScene.cpp
      Classes/core/Role.cpp
      Classes/core/PlayerRole.cpp
+     Classes/core/Enemy.cpp
      Classes/core/roles/RoleDeepSeek.cpp
      Classes/core/roles/RoleGPT.cpp
      Classes/core/roles/RoleClaude.cpp
