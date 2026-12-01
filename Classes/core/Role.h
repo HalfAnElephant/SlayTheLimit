@@ -16,7 +16,7 @@ enum class RoleId {
   kTokenLeech = 101,  // Token 吸血虫（第一章普通敌人）
 };
 
-// 前向声明：这里只需要指针，不需要完整定义，避免头文件互相 include。
+// 玩家角色专用的子类，实现在后面
 class PlayerRole;
 
 /** @brief 战斗单位（玩家角色与敌人）的抽象基类。 */
