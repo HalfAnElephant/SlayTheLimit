@@ -1,4 +1,4 @@
-// Classes/core/Role.cpp
+﻿// Classes/core/Role.cpp
 #include "core/Role.h"
 
 #include <algorithm>
