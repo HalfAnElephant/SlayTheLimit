@@ -71,5 +71,17 @@ int main() {
     }
     require(battle.isOver() && !battle.getPlayer().isAlive(), "battle defeat");
     require(!battle.tryPlayCard(0), "cannot play after battle");
+
+    Battle victory;
+    for (int turn = 0; turn < 12 && !victory.isOver(); ++turn) {
+        for (std::size_t index = 0; index < victory.getHand().size() && !victory.isOver();) {
+            if (victory.getCardEffect(index) != CardEffectEnum::DAMAGE || !victory.tryPlayCard(index)) {
+                ++index;
+            }
+        }
+        victory.endTurn();
+    }
+    require(victory.isOver() && !victory.getEnemy().isAlive(), "battle victory");
+    require(!victory.tryPlayCard(0), "cannot play after victory");
 #endif
 }
