@@ -1,4 +1,4 @@
-/****************************************************************************
+﻿/****************************************************************************
  Copyright (c) 2017-2018 Xiamen Yaji Software Co., Ltd.
  
  http://www.cocos2d-x.org
@@ -26,6 +26,9 @@
 #define __HELLOWORLD_SCENE_H__
 
 #include "cocos2d.h"
+#include "core/Role.h"
+
+#include <memory>
 
 class HelloWorld : public cocos2d::Scene
 {
@@ -39,6 +42,9 @@ public:
     
     // 此宏生成静态 create() 方法，用于创建并初始化场景。
     CREATE_FUNC(HelloWorld);
+
+private:
+    std::unique_ptr<Role> role_;
 };
 
 #endif // __HELLOWORLD_SCENE_H__
