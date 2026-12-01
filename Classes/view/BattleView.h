@@ -1,4 +1,4 @@
-#ifndef __BATTLE_VIEW_H__
+﻿#ifndef __BATTLE_VIEW_H__
 #define __BATTLE_VIEW_H__
 
 #include "../MySprite.h"
