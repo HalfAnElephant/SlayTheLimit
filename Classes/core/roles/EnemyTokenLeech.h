@@ -8,6 +8,7 @@
 class TokenLeechRole final : public Enemy {
    public:
     TokenLeechRole();
+    void RollIntent(int turn) override;
     std::string SpritePath() const override;
 };
 
