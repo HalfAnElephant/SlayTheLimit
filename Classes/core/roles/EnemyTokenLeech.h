@@ -5,10 +5,9 @@
 #include "core/Role.h"
 
 /** @brief Token 吸血虫：50 血，敌人。 */
-class TokenLeechRole final : public Role {
+class TokenLeechRole final : public Enemy {
    public:
     TokenLeechRole();
-    bool IsEnemy() const override;
     std::string SpritePath() const override;
 };
 

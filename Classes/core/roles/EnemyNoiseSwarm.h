@@ -5,10 +5,9 @@
 #include "core/Role.h"
 
 /** @brief 请求噪声团：30 血，敌人。 */
-class NoiseSwarmRole final : public Role {
+class NoiseSwarmRole final : public Enemy {
    public:
     NoiseSwarmRole();
-    bool IsEnemy() const override;
     std::string SpritePath() const override;
 };
 

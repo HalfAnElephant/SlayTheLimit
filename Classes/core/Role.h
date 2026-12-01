@@ -21,6 +21,9 @@ enum class AniType { idle, attack, skill, hurt, die };
 // 玩家角色专用的子类，实现在后面
 class PlayerRole;
 
+// 敌方单位专用的子类，实现在后面
+class Enemy;
+
 /** @brief 战斗单位（玩家角色与敌人）的抽象基类。 */
 class Role {
    public:
@@ -49,6 +52,10 @@ class Role {
     // 如果这是玩家角色，返回自身；否则返回 nullptr。
     // 基类默认“我不是玩家”，PlayerRole 把它重写成返回 this。
     virtual PlayerRole* AsPlayer() { return nullptr; }
+
+    // 如果这是敌人，返回自身；否则返回 nullptr。
+    // 基类默认“我不是敌人”，Enemy 把它重写成返回 this。
+    virtual Enemy* AsEnemy() { return nullptr; }
 
     // 纯虚：每个具体角色必须说明自己的立绘路径。
     virtual std::string SpritePath() const = 0;
@@ -96,6 +103,36 @@ class PlayerRole : public Role {
    private:
     int max_energy_;
     int energy_;
+};
+
+/** @brief 敌方单位：在 Role 之上增加“站位”和“回合计数”。
+ *
+ *  和 PlayerRole 一样放在这个头文件里，外部只 #include "core/Role.h"
+ *  就能拿到全部角色接口。实现在 Enemy.cpp。
+ */
+class Enemy : public Role {
+   public:
+    // 所有敌人都是敌人，派生类不用再各自重写一遍。
+    bool IsEnemy() const override { return true; }
+
+    // 让基类指针能认出“我是敌人”，对应 PlayerRole 的 AsPlayer()。
+    Enemy* AsEnemy() override { return this; }
+
+    // 站位：0 表示最左边，战斗流程按站位从左到右依次行动。
+    int Slot() const { return slot_; }
+    void SetSlot(int slot) { slot_ = slot; }
+
+    // 已经行动过的回合数，多阶段敌人用它判断第几回合该做什么。
+    int TurnCount() const { return turn_; }
+
+    // TODO: 意图（Intent）暂未实现，等战斗流程接入后再补。
+
+   protected:
+    Enemy(RoleId id, std::string name, int max_hp, int slot);
+
+   private:
+    int slot_;  // 站位序号：0 表示最左边，数字越大越靠右
+    int turn_;  // 已经行动过的回合数：从 0 开始，每行动一次加 1
 };
 
 std::unique_ptr<Role> CreateRole(RoleId id);
