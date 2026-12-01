@@ -35,7 +35,7 @@ if(XCODE)
     endif()
 endif()
 
-if(NOT DEFINED BUILD_ENGINE_DONE) #       ĸ      й    SlayTheLimit ʱ   ɸ        õ     Ŀ ꡣ
+if(NOT DEFINED BUILD_ENGINE_DONE)  # 引擎只构建一次，已构建过就跳过
     set(COCOS2DX_ROOT_PATH ${CMAKE_CURRENT_SOURCE_DIR}/cocos2d)
     set(CMAKE_MODULE_PATH ${COCOS2DX_ROOT_PATH}/cmake/Modules/)
 
@@ -43,7 +43,7 @@ if(NOT DEFINED BUILD_ENGINE_DONE) #       ĸ      й    SlayTheLimit ʱ   ɸ    
     add_subdirectory(${COCOS2DX_ROOT_PATH}/cocos ${ENGINE_BINARY_PATH}/cocos/core)
 endif()
 
-#   ¼Դ ļ   ͷ ļ     Դ  
+# 游戏源码与头文件列表，新增 .cpp/.h 时在这里登记
 set(GAME_SOURCE)
 set(GAME_HEADER)
 
@@ -54,7 +54,7 @@ if(APPLE OR WINDOWS)
     cocos_mark_multi_resources(common_res_files RES_TO "Resources" FOLDERS ${GAME_RES_FOLDER})
 endif()
 
-#   Ӹ ƽ̨   õ Դ ļ   ͷ ļ   
+# 按平台追加各端特有的源码与头文件
 list(APPEND GAME_SOURCE
      Classes/AppDelegate.cpp
      Classes/HelloWorldScene.cpp
@@ -65,6 +65,7 @@ list(APPEND GAME_SOURCE
      Classes/core/roles/RoleClaude.cpp
      Classes/core/roles/EnemySlime.cpp
      Classes/core/roles/EnemyCultist.cpp
+     Classes/MySprite.cpp
      )
 list(APPEND GAME_HEADER
      Classes/AppDelegate.h
@@ -76,10 +77,12 @@ list(APPEND GAME_HEADER
      Classes/core/roles/RoleClaude.h
      Classes/core/roles/EnemySlime.h
      Classes/core/roles/EnemyCultist.h
+     Classes/MySprite.h
+     Classes/view/BattleView.h
      )
 
 if(ANDROID)
-    # Android  Ͻ  APP_NAME   Ϊ                  AndroidManifest.xml һ ¡ 
+    # Android 下 APP_NAME 要与 AndroidManifest.xml 中的名称一致
     set(APP_NAME MyGame)
     list(APPEND GAME_SOURCE
          proj.android/app/jni/hellocpp/main.cpp
@@ -130,7 +133,7 @@ elseif(APPLE)
     list(APPEND GAME_SOURCE ${common_res_files})
 endif()
 
-#     Ӧ õı   Ŀ             
+# 汇总所有代码文件，供 add_executable / add_library 使用
 set(all_code_files
     ${GAME_HEADER}
     ${GAME_SOURCE}
@@ -143,6 +146,10 @@ else()
     target_link_libraries(${APP_NAME} -Wl,--whole-archive cpp_android_spec -Wl,--no-whole-archive)
 endif()
 
+set_target_properties(${APP_NAME} PROPERTIES
+    CXX_STANDARD 20
+    CXX_STANDARD_REQUIRED ON
+)
 target_link_libraries(${APP_NAME} cocos2d)
 target_include_directories(${APP_NAME}
         PRIVATE Classes
@@ -154,7 +161,7 @@ if(MSVC)
     target_compile_options(${APP_NAME} PRIVATE /utf-8)
 endif()
 
-#     Ӧ    Դ  
+# 生成引擎所需的工程配置
 setup_cocos_app_config(${APP_NAME})
 if(APPLE)
     set_target_properties(${APP_NAME} PROPERTIES RESOURCE "${APP_UI_RES}")
@@ -167,7 +174,7 @@ if(APPLE)
         set_xcode_property(${APP_NAME} ASSETCATALOG_COMPILER_APPICON_NAME "AppIcon")
     endif()
 
-    #   Ҫ    ǩ  ʱ       DEVELOPMENT_TEAM  
+    # 需要真机签名时填写 DEVELOPMENT_TEAM
     #set_xcode_property(${APP_NAME} DEVELOPMENT_TEAM "GRLXXXX2K9")
 elseif(WINDOWS)
     cocos_copy_target_dll(${APP_NAME})
