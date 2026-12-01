@@ -6,6 +6,7 @@
 
 #include <memory>
 #include <string>
+#include <vector>
 
 // 玩家角色 0~99，敌人 100+，方便一眼看出阵营。
 enum class RoleId {
@@ -105,8 +106,52 @@ class PlayerRole : public Role {
     int energy_;
 };
 
-/** @brief 敌方单位：在 Role 之上增加“站位”和“回合计数”。
+// ===== 意图：敌人这一回合要做什么 =====
+
+/** @brief 战场：一次战斗中所有参战单位。下标即站位，0 表示最左。 */
+struct BattleField {
+    std::vector<PlayerRole*> players;  // 全体玩家：下标即站位
+    std::vector<Enemy*> enemies;       // 全体敌人：下标即站位
+    int turn = 1;                      // 当前第几回合：从 1 开始
+};
+
+/** @brief 敌人这一回合要做的事。所有意图都收在这一个类里。 */
+class Intent {
+   public:
+    /** @brief 意图种类。加新意图时在这里加一项。 */
+    enum class Kind {
+        kNone,    // 还没决定
+        kAttack,  // 攻击：对全体玩家，不选目标
+        kDefend,  // 格挡：给指定站位的敌人
+    };
+
+    Intent() = default;  // 默认 kNone，表示“还没决定”
+
+    // ---- 造意图：敌人按需调用 ----
+    static Intent Attack(int damage);           // 攻击全体玩家
+    static Intent Defend(int block, int slot);  // 给 slot 号位的敌人加格挡
+
+    // ---- 查询 ----
+    Kind GetKind() const { return kind_; }
+    bool IsNone() const { return kind_ == Kind::kNone; }
+    int Value() const { return value_; }  // 伤害值或格挡值
+    int Slot() const { return slot_; }    // 格挡目标站位，攻击时无意义
+    std::string Describe() const;         // 日志用，如“攻击 5 点”
+
+    // ---- 执行：只负责“做”，不负责“记账” ----
+    void Execute(Enemy& self, BattleField& field) const;
+
+   private:
+    Intent(Kind kind, int value, int slot);
+
+    Kind kind_ = Kind::kNone;  // 意图种类：默认还没决定
+    int value_ = 0;            // 数值：攻击伤害或格挡点数
+    int slot_ = 0;             // 格挡目标站位：只有 kDefend 用
+};
+
+/** @brief 敌方单位：在 Role 之上增加“意图”和每回合的行动。
  *
+ *  站位不在对象里存，统一由 BattleField 的下标表达，避免两份真相。
  *  和 PlayerRole 一样放在这个头文件里，外部只 #include "core/Role.h"
  *  就能拿到全部角色接口。实现在 Enemy.cpp。
  */
@@ -118,21 +163,24 @@ class Enemy : public Role {
     // 让基类指针能认出“我是敌人”，对应 PlayerRole 的 AsPlayer()。
     Enemy* AsEnemy() override { return this; }
 
-    // 站位：0 表示最左边，战斗流程按站位从左到右依次行动。
-    int Slot() const { return slot_; }
-    void SetSlot(int slot) { slot_ = slot; }
+    // 本回合意图，永远是有效对象；IsNone() 表示还没决定。
+    const Intent& CurrentIntent() const { return intent_; }
 
-    // 已经行动过的回合数，多阶段敌人用它判断第几回合该做什么。
-    int TurnCount() const { return turn_; }
+    // 回合开始时由 Battle 调用，turn 是本场第几回合（从 1 开始）。
+    // 每个敌人按回合数决定自己出什么意图。
+    virtual void RollIntent(int turn) = 0;
 
-    // TODO: 意图（Intent）暂未实现，等战斗流程接入后再补。
+    // 执行当前意图。
+    virtual void TakeTurn(BattleField& field);
 
    protected:
-    Enemy(RoleId id, std::string name, int max_hp, int slot);
+    Enemy(RoleId id, std::string name, int max_hp);
+
+    // 派生类在 RollIntent() 里用它公布意图。
+    void SetIntent(Intent intent) { intent_ = intent; }
 
    private:
-    int slot_;  // 站位序号：0 表示最左边，数字越大越靠右
-    int turn_;  // 已经行动过的回合数：从 0 开始，每行动一次加 1
+    Intent intent_;  // 本回合意图：默认 kNone
 };
 
 std::unique_ptr<Role> CreateRole(RoleId id);

@@ -8,6 +8,7 @@
 class NoiseSwarmRole final : public Enemy {
    public:
     NoiseSwarmRole();
+    void RollIntent(int turn) override;
     std::string SpritePath() const override;
 };
 
