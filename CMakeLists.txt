@@ -35,7 +35,7 @@ if(XCODE)
     endif()
 endif()
 
-if(NOT DEFINED BUILD_ENGINE_DONE) # 在引擎的根工程中构建 SlayTheLimit 时，可复用已配置的引擎目标。
+if(NOT DEFINED BUILD_ENGINE_DONE) #       ĸ      й    SlayTheLimit ʱ   ɸ        õ     Ŀ ꡣ
     set(COCOS2DX_ROOT_PATH ${CMAKE_CURRENT_SOURCE_DIR}/cocos2d)
     set(CMAKE_MODULE_PATH ${COCOS2DX_ROOT_PATH}/cmake/Modules/)
 
@@ -43,7 +43,7 @@ if(NOT DEFINED BUILD_ENGINE_DONE) # 在引擎的根工程中构建 SlayTheLimit 
     add_subdirectory(${COCOS2DX_ROOT_PATH}/cocos ${ENGINE_BINARY_PATH}/cocos/core)
 endif()
 
-# 记录源文件、头文件和资源。
+#   ¼Դ ļ   ͷ ļ     Դ  
 set(GAME_SOURCE)
 set(GAME_HEADER)
 
@@ -54,18 +54,32 @@ if(APPLE OR WINDOWS)
     cocos_mark_multi_resources(common_res_files RES_TO "Resources" FOLDERS ${GAME_RES_FOLDER})
 endif()
 
-# 添加各平台共用的源文件和头文件。
+#   Ӹ ƽ̨   õ Դ ļ   ͷ ļ   
 list(APPEND GAME_SOURCE
      Classes/AppDelegate.cpp
      Classes/HelloWorldScene.cpp
+     Classes/core/Role.cpp
+     Classes/core/PlayerRole.cpp
+     Classes/core/roles/RoleDeepSeek.cpp
+     Classes/core/roles/RoleGpt.cpp
+     Classes/core/roles/RoleClaude.cpp
+     Classes/core/roles/EnemySlime.cpp
+     Classes/core/roles/EnemyCultist.cpp
      )
 list(APPEND GAME_HEADER
      Classes/AppDelegate.h
      Classes/HelloWorldScene.h
+     Classes/core/Role.h
+     Classes/core/PlayerRole.h
+     Classes/core/roles/RoleDeepSeek.h
+     Classes/core/roles/RoleGpt.h
+     Classes/core/roles/RoleClaude.h
+     Classes/core/roles/EnemySlime.h
+     Classes/core/roles/EnemyCultist.h
      )
 
 if(ANDROID)
-    # Android 上将 APP_NAME 改为共享库名，名称需与 AndroidManifest.xml 一致。
+    # Android  Ͻ  APP_NAME   Ϊ                  AndroidManifest.xml һ ¡ 
     set(APP_NAME MyGame)
     list(APPEND GAME_SOURCE
          proj.android/app/jni/hellocpp/main.cpp
@@ -116,7 +130,7 @@ elseif(APPLE)
     list(APPEND GAME_SOURCE ${common_res_files})
 endif()
 
-# 配置应用的编译目标和链接依赖。
+#     Ӧ õı   Ŀ             
 set(all_code_files
     ${GAME_HEADER}
     ${GAME_SOURCE}
@@ -135,7 +149,12 @@ target_include_directories(${APP_NAME}
         PRIVATE ${COCOS2DX_ROOT_PATH}/cocos/audio/include/
 )
 
-# 配置应用资源。
+if(MSVC)
+    # 让 MSVC 按 UTF-8 解析源码，中文注释和 u8"..." 字面量才不会乱码。
+    target_compile_options(${APP_NAME} PRIVATE /utf-8)
+endif()
+
+#     Ӧ    Դ  
 setup_cocos_app_config(${APP_NAME})
 if(APPLE)
     set_target_properties(${APP_NAME} PROPERTIES RESOURCE "${APP_UI_RES}")
@@ -148,7 +167,7 @@ if(APPLE)
         set_xcode_property(${APP_NAME} ASSETCATALOG_COMPILER_APPICON_NAME "AppIcon")
     endif()
 
-    # 需要代码签名时，设置 DEVELOPMENT_TEAM。
+    #   Ҫ    ǩ  ʱ       DEVELOPMENT_TEAM  
     #set_xcode_property(${APP_NAME} DEVELOPMENT_TEAM "GRLXXXX2K9")
 elseif(WINDOWS)
     cocos_copy_target_dll(${APP_NAME})

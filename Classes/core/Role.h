@@ -1,0 +1,96 @@
+// Classes/core/Role.h
+// 运算层的角色基类。本文件不允许 include 任何 cocos2d 头文件。
+
+#pragma once
+
+#include <memory>
+#include <string>
+
+namespace core {
+
+// 玩家角色 0~99，敌人 100+，方便一眼看出阵营。
+enum class RoleId {
+  kDeepSeek = 0,
+  kGpt = 1,
+  kClaude = 2,
+  kSlime = 100,
+  kCultist = 101,
+};
+
+// 前向声明：这里只需要指针，不需要完整定义，避免头文件互相 include。
+class PlayerRole;
+
+/** @brief 战斗单位（玩家角色与敌人）的抽象基类。 */
+class Role {
+ public:
+  virtual ~Role() = default;
+
+  RoleId Id() const { return id_; }
+  const std::string& Name() const { return name_; }
+
+  // 上限是模板数据，Hp 是这一局的状态。
+  int MaxHp() const { return max_hp_; }
+  int Hp() const { return hp_; }
+  bool IsAlive() const { return hp_ > 0; }
+
+  // 这两个会修改 hp_，所以不能加 const。
+  void TakeDamage(int amount);
+  void Heal(int amount);
+
+  // 敌人重写它返回 true；基类给默认实现，所以不是纯虚函数。
+  virtual bool IsEnemy() const { return false; }
+
+  // 如果这是玩家角色，返回自身；否则返回 nullptr。
+  // 基类默认“我不是玩家”，PlayerRole 把它重写成返回 this。
+  virtual PlayerRole* AsPlayer() { return nullptr; }
+
+  // 纯虚：每个具体角色必须说明自己的立绘路径。
+  virtual const char* SpritePath() const = 0;
+
+ protected:
+  // 只有派生类能调用。
+  Role(RoleId id, std::string name, int max_hp);
+
+ private:
+  RoleId id_;
+  std::string name_;
+  int max_hp_;
+  int hp_;
+};
+
+/** @brief 我方角色：在 Role 之上增加“费用”这一战斗资源。
+ *
+ *  和 Role 放在同一个头文件里，是为了让外部只 #include "core/Role.h"
+ *  就能同时拿到血量接口和费用接口。实现在 PlayerRole.cpp。
+ */
+class PlayerRole : public Role {
+ public:
+  // 上限是模板数据，Energy 是这一回合的状态。
+  int MaxEnergy() const { return max_energy_; }
+  int Energy() const { return energy_; }
+
+  // 够不够付得起，只看不扣。
+  bool CanAfford(int cost) const { return cost >= 0 && energy_ >= cost; }
+
+  // 成功扣除返回 true；费用不够返回 false，并且一点不扣。
+  bool SpendEnergy(int cost);
+
+  // 每回合开始时恢复满。
+  void ResetEnergy() { energy_ = max_energy_; }
+
+  // 让基类指针能认出“我是玩家角色”，避免 dynamic_cast。
+  PlayerRole* AsPlayer() override { return this; }
+
+ protected:
+  // max_energy 默认 3，只有特殊角色才需要传别的值。
+  PlayerRole(RoleId id, std::string name, int max_hp, int max_energy = 3);
+
+ private:
+  int max_energy_;
+  int energy_;
+};
+
+// 工厂：每次调用都返回一个全新的对象，调用方负责持有。
+std::unique_ptr<Role> CreateRole(RoleId id);
+
+}  // namespace core
