@@ -1,0 +1,127 @@
+name: CI
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  merge_group:
+  workflow_dispatch:
+  schedule:
+    - cron: '37 19 * * 0'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.event.merge_group.head_sha || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  repository:
+    name: Repository checks
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    outputs:
+      windows: ${{ steps.scope.outputs.windows }}
+      macos: ${{ steps.scope.outputs.macos }}
+      core: ${{ steps.scope.outputs.core }}
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - name: Determine verification scope
+        id: scope
+        env:
+          EVENT: ${{ github.event_name }}
+          BASE: ${{ github.event.pull_request.base.sha }}
+        run: python3 .github/scripts/repository_checks.py
+      - name: Lint workflows
+        if: steps.scope.outputs.workflow == 'true'
+        run: go run github.com/rhysd/actionlint/cmd/actionlint@v1.7.7 -shellcheck=
+
+  windows:
+    name: Windows Win32 Debug
+    needs: repository
+    if: needs.repository.outputs.windows == 'true'
+    runs-on: windows-2022
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+      - name: Configure Win32
+        run: cmake -S . -B build -G "Visual Studio 17 2022" -A Win32 -DCMAKE_POLICY_VERSION_MINIMUM=3.5
+      - name: Build game
+        run: cmake --build build --config Debug --target SlayTheLimit --parallel 2
+
+  core:
+    name: Core tests
+    needs: repository
+    if: needs.repository.outputs.core == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+      - run: cmake -S tests -B build-core -DCMAKE_BUILD_TYPE=Debug
+      - run: cmake --build build-core --parallel 2
+      - run: ctest --test-dir build-core --output-on-failure --no-tests=error
+
+  macos:
+    name: macOS arm64 Debug
+    needs: repository
+    if: needs.repository.outputs.macos == 'true'
+    runs-on: macos-15
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+      - name: Record toolchain
+        run: xcodebuild -version
+      - name: Configure arm64
+        run: cmake -S . -B build -G Xcode -DCMAKE_OSX_ARCHITECTURES=arm64 -DCMAKE_POLICY_VERSION_MINIMUM=3.5
+      - name: Build game
+        run: cmake --build build --config Debug --target SlayTheLimit --parallel 2
+      - name: Verify app bundle and packaged assets
+        run: |
+          app=build/bin/SlayTheLimit/Debug/SlayTheLimit.app/Contents
+          test -x "$app/MacOS/SlayTheLimit"
+          test -f "$app/Resources/hud/heart.png"
+          test -f "$app/Resources/characters/DeepSeek/sheets/animations.plist"
+
+  gate:
+    name: CI Gate
+    needs: [repository, windows, core, macos]
+    if: always()
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    env:
+      REPOSITORY: ${{ needs.repository.result }}
+      WINDOWS: ${{ needs.windows.result }}
+      CORE: ${{ needs.core.result }}
+      MACOS: ${{ needs.macos.result }}
+      EXPECT_WINDOWS: ${{ needs.repository.outputs.windows }}
+      EXPECT_CORE: ${{ needs.repository.outputs.core }}
+      EXPECT_MACOS: ${{ needs.repository.outputs.macos }}
+    steps:
+      - name: Report and enforce expected results
+        run: |
+          python3 - <<'PY'
+          import os
+
+          checks = {"REPOSITORY": "true", "WINDOWS": os.environ["EXPECT_WINDOWS"],
+                    "CORE": os.environ["EXPECT_CORE"], "MACOS": os.environ["EXPECT_MACOS"]}
+          passed = True
+          with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as summary:
+              print("| Check | Expected | Result |\n|---|---|---|", file=summary)
+              for name, required in checks.items():
+                  expected = {"true": "success", "false": "skipped"}.get(required)
+                  result = os.environ[name]
+                  print(f"| {name} | {expected or 'scope unavailable'} | {result} |", file=summary)
+                  passed &= result == expected
+          raise SystemExit(0 if passed else 1)
+          PY
