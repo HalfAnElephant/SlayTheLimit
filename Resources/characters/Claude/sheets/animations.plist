@@ -14,7 +14,7 @@
 	</dict>
 	<key>animations</key>
 	<dict>
-		<key>Claude/attack</key>
+		<key>attack</key>
 		<dict>
 			<key>delayPerUnit</key>
 			<real>0.01</real>
@@ -62,7 +62,7 @@
 				</dict>
 			</array>
 		</dict>
-		<key>Claude/die</key>
+		<key>die</key>
 		<dict>
 			<key>delayPerUnit</key>
 			<real>0.01</real>
@@ -104,7 +104,7 @@
 				</dict>
 			</array>
 		</dict>
-		<key>Claude/hurt</key>
+		<key>hurt</key>
 		<dict>
 			<key>delayPerUnit</key>
 			<real>0.01</real>
@@ -152,7 +152,7 @@
 				</dict>
 			</array>
 		</dict>
-		<key>Claude/idle</key>
+		<key>idle</key>
 		<dict>
 			<key>delayPerUnit</key>
 			<real>0.01</real>
@@ -254,7 +254,7 @@
 				</dict>
 			</array>
 		</dict>
-		<key>Claude/skill</key>
+		<key>skill</key>
 		<dict>
 			<key>delayPerUnit</key>
 			<real>0.01</real>

@@ -13,7 +13,7 @@
 	</dict>
 	<key>animations</key>
 	<dict>
-		<key>DeepSeek/attack</key>
+		<key>attack</key>
 		<dict>
 			<key>delayPerUnit</key>
 			<real>0.01</real>
@@ -61,7 +61,7 @@
 				</dict>
 			</array>
 		</dict>
-		<key>DeepSeek/die</key>
+		<key>die</key>
 		<dict>
 			<key>delayPerUnit</key>
 			<real>0.01</real>
@@ -103,7 +103,7 @@
 				</dict>
 			</array>
 		</dict>
-		<key>DeepSeek/hurt</key>
+		<key>hurt</key>
 		<dict>
 			<key>delayPerUnit</key>
 			<real>0.01</real>
@@ -151,7 +151,7 @@
 				</dict>
 			</array>
 		</dict>
-		<key>DeepSeek/idle</key>
+		<key>idle</key>
 		<dict>
 			<key>delayPerUnit</key>
 			<real>0.01</real>
@@ -193,7 +193,7 @@
 				</dict>
 			</array>
 		</dict>
-		<key>DeepSeek/skill</key>
+		<key>skill</key>
 		<dict>
 			<key>delayPerUnit</key>
 			<real>0.01</real>
