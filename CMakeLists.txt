@@ -92,6 +92,7 @@ list(APPEND GAME_HEADER
      Classes/view/BattleView.h
      Classes/view/SceneSwitch.h
      Classes/components/BaseTopbar.h
+     Classes/components/HoverListener.h
      Classes/components/BattleHand.h
      Classes/components/BattleTopbar.h
      Classes/components/RouteTopbar.h
