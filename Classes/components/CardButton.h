@@ -1,23 +1,14 @@
 ﻿#pragma once
 
-#include "ToolKits.h"
+#include "2d/CCLayer.h"
 #include "core/cards/Card.h"
 #include "ui/CocosGUI.h"
 
 #include <memory>
-#include <string>
 
-using namespace TOOLKITS;
-/**
- * @brief CardButton 类，继承自 cocos2d::ui::Button，用于显示卡牌信息。
- * 该类提供了一个静态创建方法 create()，用于创建 CardButton
- * 实例，并在按钮上显示卡牌的名称和费用。
- * @note 该类使用了 std::unique_ptr
- * 来管理内存，确保在创建失败时不会发生内存泄漏。
- */
 class CardButton : public cocos2d::ui::Button {
    public:
-    static CardButton* create(const Card& card) {
+    static CardButton* create(const Card& card, bool playable) {
         std::unique_ptr<CardButton> button(new CardButton);
         if (!button->init(card.imagePath, "", "", TextureResType::LOCAL)) {
             return nullptr;
@@ -26,12 +17,18 @@ class CardButton : public cocos2d::ui::Button {
         button->ignoreContentAdaptWithSize(false);
         button->setContentSize(cocos2d::Size(126.0f, 177.0f));
         button->setAnchorPoint(cocos2d::Vec2(0.5f, 0.5f));
-        auto caption =
-            addLabel(*button, std::to_string(card.cost) + "  " + card.name, 14,
-                     cocos2d::Vec2(42.0f, -8.0f), TEXT_COLOR, false);
-        if (!caption) {
+        // shortcut:
+        // 按当前牌面模板遮住印在图片里的名称，更换模板时更新覆盖区域。
+        const auto titleColor = playable ? cocos2d::Color4B(21, 46, 64, 255)
+                                         : cocos2d::Color4B(42, 42, 42, 255);
+        auto titleCover = cocos2d::LayerColor::create(titleColor, 92.0f, 14.0f);
+        if (!titleCover) {
             return nullptr;
         }
+        titleCover->setPosition(23.0f, 155.0f);
+        button->addChild(titleCover);
+        // 让不可出的牌仍能截住点击，避免误出下方被遮住的牌。
+        button->setBright(playable);
 
         button->autorelease();
         return button.release();

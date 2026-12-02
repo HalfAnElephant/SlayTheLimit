@@ -2,12 +2,12 @@
 
 #include "2d/CCLayer.h"
 #include "components/AnimatedRoleSprite.h"
+#include "components/BattleHand.h"
 #include "components/BattleTopbar.h"
-#include "components/CardButton.h"
+#include "components/ToolKits.h"
 #include "core/battle/Battle.h"
 #include "ui/CocosGUI.h"
 
-#include <algorithm>
 #include <cstddef>
 #include <functional>
 #include <memory>
@@ -38,7 +38,7 @@ class BattleView : public cocos2d::Node {
     AnimatedRoleSprite* enemySprite = nullptr;
     cocos2d::Label* statusLabel = nullptr;
     cocos2d::ui::Button* endTurnButton = nullptr;
-    cocos2d::Node* handNode = nullptr;
+    BattleHand* hand = nullptr;
     bool canReturnToMap = false;
 
     /**
@@ -62,18 +62,7 @@ class BattleView : public cocos2d::Node {
         const auto [width, height] = visible.size;
         const float centerY = height / 2.0f;
 
-        // 添加背景
-        // auto background = cocos2d::Sprite::create(backgroundFile);
-        // if (!background) {
-        //     return false;
-        // }
-        // const auto backgroundSize = background->getContentSize();
-        // background->setScale(std::max(width / backgroundSize.width,
-        //                               height / backgroundSize.height));
-        // background->setPosition(width / 2.0f, centerY);
-        // addChild(background, -1);
-
-        addBackground(*this, backgroundFile);
+        TOOLKITS::addBackground(*this, backgroundFile);
 
         const auto& player = battle.getPlayer();
         const auto& enemy = battle.getEnemy();
@@ -83,9 +72,8 @@ class BattleView : public cocos2d::Node {
         enemySprite = AnimatedRoleSprite::create(enemy.getSpritePath(),
                                                  enemy.getAnimationFile());
         statusLabel = cocos2d::Label::createWithSystemFont("", "Arial", 22);
-        handNode = cocos2d::Node::create();
-        if (!topBar || !roleSprite || !enemySprite || !statusLabel ||
-            !handNode) {
+        hand = BattleHand::create(visible.size);
+        if (!topBar || !roleSprite || !enemySprite || !statusLabel || !hand) {
             return false;
         }
         topBar->setAnchorPoint({0.0f, 1.0f});
@@ -96,8 +84,9 @@ class BattleView : public cocos2d::Node {
             const auto openMap = [&battle, showMap] {
                 showMap(battle.getPlayer().getHealth());
             };
-            if (!addTextButton(*this, "路线图 [M]",
-                               {width - 69.0f, height - 24.0f}, 17, openMap, 11)) {
+            if (!TOOLKITS::addTextButton(*this, "路线图 [M]",
+                                         {width - 69.0f, height - 24.0f}, 17,
+                                         openMap, 11)) {
                 return false;
             }
             auto keyboard = cocos2d::EventListenerKeyboard::create();
@@ -129,7 +118,7 @@ class BattleView : public cocos2d::Node {
         addChild(statusLabel, 2);
 
         canReturnToMap = static_cast<bool>(onBattleFinished);
-        endTurnButton = addTextButton(
+        endTurnButton = TOOLKITS::addTextButton(
             *this, "结束回合", {width - 74.0f, 72.0f}, 20,
             [this, &battle, onBattleFinished] {
                 if (battle.isOver()) {
@@ -157,11 +146,12 @@ class BattleView : public cocos2d::Node {
                         alive ? Playback::ONCE_THEN_IDLE : Playback::ONCE);
                 }
                 refresh(battle);
-            }, 2);
+            },
+            2);
         if (!endTurnButton) {
             return false;
         }
-        addChild(handNode, 2);
+        addChild(hand, 2);
         refresh(battle);
         return true;
     }
@@ -195,43 +185,23 @@ class BattleView : public cocos2d::Node {
         }
         statusLabel->setString(status);
 
-        handNode->removeAllChildren();
-        const auto& cards = battle.getHand();
-        const float handWidth = getContentSize().width - 148.0f;
-        const float spacing =
-            std::min(96.0f, handWidth / Battle::CARDS_PER_TURN);
-        const float handSpan =
-            spacing * (static_cast<float>(cards.size()) - 1.0f);
-        const float firstCardX = (handWidth - handSpan) / 2.0f;
-        for (std::size_t index = 0; index < cards.size(); ++index) {
-            const Card& card = getCard(cards[index]);
-            if (auto button = CardButton::create(card)) {
-                const float x =
-                    firstCardX + spacing * static_cast<float>(index);
-                button->setPosition(cocos2d::Vec2(x, 72.0f));
-                button->setScale(spacing / 96.0f);
-                button->setEnabled(!battleOver && player.canAfford(card.cost));
-                button->addClickEventListener([this, &battle, index,
-                                               effect =
-                                                   card.effect](cocos2d::Ref*) {
-                    const int previousHealth = battle.getEnemy().getHealth();
-                    if (!battle.tryPlayCard(index)) {
-                        return;
-                    }
-                    using Playback = AnimatedRoleSprite::PlaybackModeEnum;
-                    roleSprite->playAnimation(
-                        effect == CardEffectEnum::DAMAGE ? "attack" : "skill",
-                        Playback::ONCE_THEN_IDLE);
-                    if (battle.getEnemy().getHealth() < previousHealth) {
-                        const bool alive = battle.getEnemy().isAlive();
-                        enemySprite->playAnimation(
-                            alive ? "hurt" : "die",
-                            alive ? Playback::ONCE_THEN_IDLE : Playback::ONCE);
-                    }
-                    refresh(battle);
-                });
-                handNode->addChild(button);
+        hand->refresh(battle, [this, &battle](std::size_t handIndex,
+                                              CardEffectEnum effect) {
+            const int previousHealth = battle.getEnemy().getHealth();
+            if (!battle.tryPlayCard(handIndex)) {
+                return;
             }
-        }
+            using Playback = AnimatedRoleSprite::PlaybackModeEnum;
+            roleSprite->playAnimation(
+                effect == CardEffectEnum::DAMAGE ? "attack" : "skill",
+                Playback::ONCE_THEN_IDLE);
+            if (battle.getEnemy().getHealth() < previousHealth) {
+                const bool alive = battle.getEnemy().isAlive();
+                enemySprite->playAnimation(
+                    alive ? "hurt" : "die",
+                    alive ? Playback::ONCE_THEN_IDLE : Playback::ONCE);
+            }
+            refresh(battle);
+        });
     }
 };

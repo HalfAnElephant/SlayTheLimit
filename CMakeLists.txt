@@ -90,6 +90,7 @@ list(APPEND GAME_HEADER
      Classes/components/AnimatedRoleSprite.h
      Classes/view/BattleView.h
      Classes/components/BaseTopbar.h
+     Classes/components/BattleHand.h
      Classes/components/BattleTopbar.h
      Classes/components/RouteTopbar.h
      Classes/components/CardButton.h
