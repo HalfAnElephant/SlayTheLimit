@@ -28,7 +28,7 @@ class CardButton : public cocos2d::ui::Button {
         button->setAnchorPoint(cocos2d::Vec2(0.5f, 0.5f));
         auto caption =
             addLabel(*button, std::to_string(card.cost) + "  " + card.name, 14,
-                     cocos2d::Vec2(42.0f, -8.0f), TEXT, false);
+                     cocos2d::Vec2(42.0f, -8.0f), TEXT_COLOR, false);
         if (!caption) {
             return nullptr;
         }

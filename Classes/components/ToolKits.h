@@ -18,7 +18,7 @@ inline const Color4F LINE(0.28f, 0.50f, 0.56f, 0.64f);
 inline const Color4F DIM(0.30f, 0.56f, 0.64f, 0.54f);
 inline const Color4F REACHABLE(0.42f, 0.98f, 0.84f, 1.0f);
 inline const Color4F VISITED(0.99f, 0.72f, 0.38f, 1.0f);
-inline const Color4B TEXT(231, 247, 249, 255);
+inline const Color4B TEXT_COLOR(231, 247, 249, 255);
 inline const Color4B SUBTLE(159, 193, 203, 255);
 inline const Color4B ACCENT(136, 243, 222, 255);
 inline constexpr float TOPBAR_HEIGHT = 48.0f;
@@ -56,7 +56,7 @@ inline Label* addLabel(Node& parent,
                        const std::string& text,
                        float size,
                        Vec2 position,
-                       Color4B color = TEXT,
+                       Color4B color = TEXT_COLOR,
                        bool centered = false) {
     auto label = Label::createWithSystemFont(text, "Arial", size);
     label->setPosition(position);
@@ -167,7 +167,7 @@ inline cocos2d::Label* addStat(Node& parent,
     }
 
     auto label = addLabel(parent, std::to_string(value), 20,
-                          Vec2(x + 19.0f, centerY), TEXT, false);
+                          Vec2(x + 19.0f, centerY), TEXT_COLOR, false);
 
     return label;
 }

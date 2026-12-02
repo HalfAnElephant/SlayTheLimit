@@ -59,7 +59,7 @@ class BaseTopbar : public cocos2d::Node {
     };
 
     struct EdgeGroup {
-        std::initializer_list<Item> items{};
+        std::initializer_list<Item> items;
         // inset 表示左组或右组到顶栏对应边缘的距离。
         float inset = 0.0f;
     };
