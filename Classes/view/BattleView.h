@@ -143,8 +143,13 @@ class BattleView : public cocos2d::Node {
                 }
                 using Playback = AnimatedRoleSprite::PlaybackModeEnum;
                 const int previousHealth = battle.getPlayer().getHealth();
+                const auto intent = battle.getEnemyIntent().getKind();
                 battle.endTurn();
-                enemySprite->playAnimation("attack", Playback::ONCE_THEN_IDLE);
+                if (intent != Intent::IntentTypeEnum::NONE) {
+                    enemySprite->playAnimation(
+                        intent == Intent::IntentTypeEnum::ATTACK ? "attack" : "skill",
+                        Playback::ONCE_THEN_IDLE);
+                }
                 if (battle.getPlayer().getHealth() < previousHealth) {
                     const bool alive = battle.getPlayer().isAlive();
                     roleSprite->playAnimation(
@@ -180,11 +185,13 @@ class BattleView : public cocos2d::Node {
                              "\n" + enemy.getName() + "  " +
                              std::to_string(enemy.getHealth()) + "/" +
                              std::to_string(enemy.getMaxHealth());
+        if (enemy.getBlock() > 0) {
+            status += "    格挡 " + std::to_string(enemy.getBlock());
+        }
         if (battleOver) {
             status += player.isAlive() ? "\n战斗胜利" : "\n战斗失败";
         } else {
-            status +=
-                "\n敌方攻击 " + std::to_string(Battle::ENEMY_ATTACK_DAMAGE);
+            status += "\n敌方意图：" + battle.getEnemyIntent().describe();
         }
         statusLabel->setString(status);
 

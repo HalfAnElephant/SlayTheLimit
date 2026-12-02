@@ -59,6 +59,7 @@ list(APPEND GAME_SOURCE
      Classes/AppDelegate.cpp
      Classes/scenes/BattleScene.cpp
      Classes/scenes/RouteMapScene.cpp
+     Classes/core/Enemy.cpp
      Classes/core/battle/Battle.cpp
      Classes/core/route/RouteMap.cpp
      Classes/core/cards/Card.cpp
@@ -75,6 +76,7 @@ list(APPEND GAME_HEADER
      Classes/AppDelegate.h
      Classes/scenes/BattleScene.h
      Classes/scenes/RouteMapScene.h
+     Classes/core/Enemy.h
      Classes/core/battle/Battle.h
      Classes/core/route/RouteMap.h
      Classes/core/cards/Card.h
@@ -92,6 +94,7 @@ list(APPEND GAME_HEADER
      Classes/components/RouteTopbar.h
      Classes/components/CardButton.h
      Classes/components/ToolKits.h
+     Classes/contents/RouteMapContent.h
      )
 
 if(ANDROID)

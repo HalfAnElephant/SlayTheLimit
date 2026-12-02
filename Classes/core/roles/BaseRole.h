@@ -18,8 +18,9 @@ enum class RoleIdEnum {
 
 enum class AnimationTypeEnum { IDLE, ATTACK, SKILL, HURT, DIE };
 
-// 玩家角色专用的子类，实现在后面
+// 玩家和敌方角色的基类。
 class BasePlayerRole;
+class Enemy;
 
 /** @brief 战斗单位（玩家角色与敌人）的抽象基类。 */
 class BaseRole {
@@ -49,6 +50,7 @@ class BaseRole {
     // 如果这是玩家角色，返回自身；否则返回 nullptr。
     // 基类默认“我不是玩家”，BasePlayerRole 把它重写成返回 this。
     virtual BasePlayerRole* asPlayer() { return nullptr; }
+    virtual Enemy* asEnemy() { return nullptr; }
 
     // 纯虚：每个具体角色必须说明自己的立绘路径。
     virtual std::string getSpritePath() const = 0;

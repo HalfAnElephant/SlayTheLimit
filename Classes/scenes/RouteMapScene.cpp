@@ -195,7 +195,7 @@ void RouteMapScene::buildMap() {
             roomButtons[row][lane] = button;
             if (kind == RoomKind::BOSS) {
                 addLabel(*scroll, CHAPTERS[chapter].boss, 17,
-                         {button->getPositionX() + 51, y}, TEXT);
+                         {button->getPositionX() + 51, y}, TEXT_COLOR);
             } else if (kind == RoomKind::REWARD) {
                 addLabel(*scroll, "章节奖励", 15,
                          {button->getPositionX() + 32, y}, SUBTLE);
@@ -602,7 +602,7 @@ void RouteMapScene::showRoom(const char* title,
     drawPanel(*shade, {173, 52}, {787, 488}, PANEL, LINE);
     shade->drawSolidRect({173, 484}, {301, 488}, REACHABLE);
     overlay->addChild(shade);
-    addLabel(*overlay, title, 27, {480, 453}, TEXT, true);
+    addLabel(*overlay, title, 27, {480, 453}, TEXT_COLOR, true);
     addArt(*overlay, art, {480, 330}, {390, 187});
     auto body = addLabel(*overlay, description, 17,
                          {480, art ? 214.0f : 359.0f}, SUBTLE, true);

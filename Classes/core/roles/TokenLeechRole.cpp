@@ -2,10 +2,14 @@
 #include "core/roles/TokenLeechRole.h"
 
 TokenLeechRole::TokenLeechRole()
-    : BaseRole(RoleIdEnum::TOKEN_LEECH, "Token 吸血虫", 50) {}
+    : Enemy(RoleIdEnum::TOKEN_LEECH, "Token 吸血虫", 50) {}
 
-bool TokenLeechRole::isEnemy() const {
-    return true;
+void TokenLeechRole::rollIntent(int turn) {
+    if (turn % 3 == 0) {
+        setIntent(Intent::defend(6, 0));
+    } else {
+        setIntent(Intent::attack(7));
+    }
 }
 
 std::string TokenLeechRole::getSpritePath() const {

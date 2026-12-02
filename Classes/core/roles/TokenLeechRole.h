@@ -2,13 +2,13 @@
 #ifndef SLAY_THE_LIMIT_CORE_ROLES_TOKEN_LEECH_ROLE_H
 #define SLAY_THE_LIMIT_CORE_ROLES_TOKEN_LEECH_ROLE_H
 
-#include "core/roles/BaseRole.h"
+#include "core/Enemy.h"
 
 /** @brief Token 吸血虫：50 血，敌人。 */
-class TokenLeechRole final : public BaseRole {
+class TokenLeechRole final : public Enemy {
    public:
     TokenLeechRole();
-    bool isEnemy() const override;
+    void rollIntent(int turn) override;
     std::string getSpritePath() const override;
     const char* getAnimationFile() const override {
         return "characters/TokenLeech/sheets/animations.plist";

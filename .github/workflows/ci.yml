@@ -89,6 +89,7 @@ jobs:
       - name: Verify app bundle and packaged assets
         run: |
           app=build/bin/SlayTheLimit/Debug/SlayTheLimit.app/Contents
+          test "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleExecutable' "$app/Info.plist")" = SlayTheLimit
           test -x "$app/MacOS/SlayTheLimit"
           test -f "$app/Resources/hud/heart.png"
           test -f "$app/Resources/characters/DeepSeek/sheets/animations.plist"

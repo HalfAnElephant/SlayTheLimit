@@ -2,13 +2,13 @@
 #ifndef SLAY_THE_LIMIT_CORE_ROLES_NOISE_SWARM_ROLE_H
 #define SLAY_THE_LIMIT_CORE_ROLES_NOISE_SWARM_ROLE_H
 
-#include "core/roles/BaseRole.h"
+#include "core/Enemy.h"
 
 /** @brief 请求噪声团：30 血，敌人。 */
-class NoiseSwarmRole final : public BaseRole {
+class NoiseSwarmRole final : public Enemy {
    public:
     NoiseSwarmRole();
-    bool isEnemy() const override;
+    void rollIntent(int turn) override;
     std::string getSpritePath() const override;
     const char* getAnimationFile() const override {
         return "characters/NoiseSwarm/sheets/animations.plist";

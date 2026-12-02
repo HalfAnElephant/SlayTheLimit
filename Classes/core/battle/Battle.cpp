@@ -18,7 +18,7 @@ std::vector<CardIdEnum> Battle::createStarterDeck() {
 
 Battle::Battle(RoleIdEnum enemyId, const std::vector<CardIdEnum>& deck, int startingHealth)
     : enemy(createRole(enemyId)), drawPile(deck) {
-    if (!enemy->isEnemy() || deck.empty() || startingHealth <= 0) {
+    if (!enemyRole || deck.empty() || startingHealth <= 0) {
         throw std::invalid_argument("Battle requires an enemy, a deck and positive health");
     }
     playerRole.takeDamage(playerRole.getMaxHealth() - startingHealth);
@@ -58,7 +58,7 @@ bool Battle::tryPlayCard(std::size_t handIndex) {
 
 /**
  * @brief 结束当前回合。
- * @details 弃掉剩余手牌，结算敌人攻击。玩家存活时进入下一回合。
+ * @details 弃掉剩余手牌，结算敌人意图。玩家存活时进入下一回合。
  * @note 战斗结束后调用此函数无效。
  */
 void Battle::endTurn() {
@@ -68,8 +68,11 @@ void Battle::endTurn() {
 
     discardPile.insert(discardPile.end(), hand.begin(), hand.end());
     hand.clear();
-    playerRole.takeDamage(ENEMY_ATTACK_DAMAGE);
+    // 敌人的格挡保留到下一次敌方行动。
+    enemyRole->clearBlock();
+    enemyRole->takeTurn(field);
     if (playerRole.isAlive()) {
+        ++field.turn;
         startTurn();
     }
 }
@@ -82,6 +85,7 @@ void Battle::endTurn() {
 void Battle::startTurn() {
     playerRole.clearBlock();
     playerRole.resetEnergy();
+    enemyRole->rollIntent(field.turn);
     for (int drawn = 0; drawn < CARDS_PER_TURN; ++drawn) {
         if (drawPile.empty()) {
             drawPile.swap(discardPile);

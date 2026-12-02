@@ -1,6 +1,6 @@
 ﻿#pragma once
 
-#include "core/roles/BaseRole.h"
+#include "core/Enemy.h"
 #include "core/cards/Card.h"
 
 #include <cstddef>
@@ -19,7 +19,6 @@
 class Battle {
    public:
     static constexpr int CARDS_PER_TURN = 5;
-    static constexpr int ENEMY_ATTACK_DAMAGE = 8;
 
     explicit Battle(RoleIdEnum enemyId = RoleIdEnum::NOISE_SWARM);
     Battle(RoleIdEnum enemyId, const std::vector<CardIdEnum>& deck, int startingHealth);
@@ -27,6 +26,7 @@ class Battle {
 
     const BasePlayerRole& getPlayer() const { return playerRole; }
     const BaseRole& getEnemy() const { return *enemy; }
+    const Intent& getEnemyIntent() const { return enemyRole->getCurrentIntent(); }
     const std::vector<CardIdEnum>& getHand() const { return hand; }
     bool isOver() const {
         return !getPlayer().isAlive() || !getEnemy().isAlive();
@@ -46,9 +46,11 @@ class Battle {
 
     std::unique_ptr<BaseRole> player = createRole(RoleIdEnum::DEEP_SEEK);
     std::unique_ptr<BaseRole> enemy;
+    Enemy* enemyRole = enemy->asEnemy();
     BasePlayerRole& playerRole = *player->asPlayer();
     std::mt19937 randomEngine{std::random_device{}()};
     std::vector<CardIdEnum> drawPile;
     std::vector<CardIdEnum> hand;
     std::vector<CardIdEnum> discardPile;
+    BattleField field{{&playerRole}, {enemyRole}};
 };
