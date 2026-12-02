@@ -118,7 +118,6 @@ class BattleHand : public cocos2d::Node {
     }
 
     void onExit() override {
-        hoverListener.reset();
         setHoveredCard(nullptr, false);
         Node::onExit();
     }
