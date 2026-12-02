@@ -25,6 +25,8 @@ class RouteMapScene : public cocos2d::Scene {
    public:
     CREATE_FUNC(RouteMapScene);
     bool init() override;
+    void onEnter() override;
+
 
    private:
     using RoomOption = std::pair<std::string, std::function<void()>>;

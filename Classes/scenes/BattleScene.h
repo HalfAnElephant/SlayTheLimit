@@ -32,6 +32,7 @@ class BattleScene : public cocos2d::Scene {
                                        std::function<void(int)> showMap);
 
     bool init() override;
+    void onEnter() override;
 
     // 点击关闭菜单项时调用的回调函数。
     void menuCloseCallback(cocos2d::Ref* sender);

@@ -5,6 +5,7 @@
 #include "components/ToolKits.h"
 #include "contents/RouteMapContent.h"
 #include "ui/CocosGUI.h"
+#include "view/SceneSwitch.h"
 
 #include <algorithm>
 #include <cassert>
@@ -61,16 +62,14 @@ bool RouteMapScene::init() {
     canvas->addChild(panel);
 
     topbar = RouteTopbar::create(
-        health, credits, preview ? "返回战斗" : "新旅程",
+        health, credits, preview ? "返回战斗" : "返回主菜单",
         [this] { focusCurrentFloor(true); },
         [this] {
             if (preview) {
                 Director::getInstance()->popScene();
                 return;
             }
-            showRoom("开始新旅程", "重新生成地图，并从请求入口开始。", nullptr,
-                     {{"继续当前旅程", [] {}},
-                      {"开始新旅程", [this] { startRun(); }}});
+            Director::getInstance()->replaceScene(SceneSwitch::createScene());
         });
     if (!topbar) {
         return false;
@@ -109,7 +108,7 @@ bool RouteMapScene::init() {
             return;
         }
         const float position = scroll->getInnerContainerPosition().y;
-        const float delta = std::clamp(event->getScrollY(), -12.0f, 12.0f) * 27;
+        const float delta = -std::clamp(event->getScrollY(), -12.0f, 12.0f) * 27;
         scroll->jumpToPercentVertical(
             std::clamp(100 + 100 * (position - delta) / range, 0.0f, 100.0f));
     };
@@ -138,6 +137,11 @@ bool RouteMapScene::init() {
         startRun();
     }
     return true;
+}
+
+void RouteMapScene::onEnter() {
+    Scene::onEnter();
+    TOOLKITS::fadeIn(this);
 }
 
 void RouteMapScene::startRun() {
