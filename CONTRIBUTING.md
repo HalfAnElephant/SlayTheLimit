@@ -53,3 +53,5 @@ cmake -S . -B mac-build -G Xcode
 cmake --build mac-build --config Debug --target SlayTheLimit
 open mac-build/bin/SlayTheLimit/Debug/SlayTheLimit.app
 ```
+
+切换分支或拉取改动后，如果 `CMakeLists.txt` 的源文件列表有变化，先执行第一条命令重新生成 Xcode 工程，再构建或在 Xcode 中运行。旧工程会漏编新增的源文件，导致链接时报 `Undefined symbols`。
