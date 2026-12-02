@@ -91,8 +91,9 @@ bool AnimatedRoleSprite::setImage(const std::string& filename) {
 }
 
 bool AnimatedRoleSprite::playAnimation(const std::string& name,
-                             PlaybackModeEnum playback,
-                             float speed) {
+                                      PlaybackModeEnum playback,
+                                      float speed,
+                                      const std::function<void()>& onComplete) {
     if (animationPrefix.empty()) {
         return false;
     }
@@ -119,11 +120,17 @@ bool AnimatedRoleSprite::playAnimation(const std::string& name,
     Action* action = animate;
     if (animate && playback == PlaybackModeEnum::LOOP) {
         action = RepeatForever::create(animate);
-    } else if (animate && playback == PlaybackModeEnum::ONCE_THEN_IDLE) {
-        auto resumeIdle = CallFunc::create([this] {
-            playAnimation("idle", PlaybackModeEnum::LOOP, idleSpeed);
+    } else if (animate &&
+               (playback == PlaybackModeEnum::ONCE_THEN_IDLE || onComplete)) {
+        auto finish = CallFunc::create([this, playback, onComplete] {
+            if (playback == PlaybackModeEnum::ONCE_THEN_IDLE) {
+                playAnimation("idle", PlaybackModeEnum::LOOP, idleSpeed);
+            }
+            if (onComplete) {
+                onComplete();
+            }
         });
-        action = Sequence::create(animate, resumeIdle, nullptr);
+        action = Sequence::createWithTwoActions(animate, finish);
     }
     if (!action) {
         return false;

@@ -33,7 +33,7 @@
 
 USING_NS_CC;
 
-static const cocos2d::Size DESIGN_RESOLUTION_SIZE = cocos2d::Size(960, 540);
+static const cocos2d::Size DESIGN_RESOLUTION_SIZE = cocos2d::Size(1280, 720);
 static const cocos2d::Size SMALL_RESOLUTION_SIZE = cocos2d::Size(480, 320);
 static const cocos2d::Size MEDIUM_RESOLUTION_SIZE = cocos2d::Size(1024, 768);
 static const cocos2d::Size LARGE_RESOLUTION_SIZE = cocos2d::Size(2048, 1536);

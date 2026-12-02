@@ -9,6 +9,7 @@
 #include "ui/CocosGUI.h"
 
 #include <cstddef>
+#include <deque>
 #include <functional>
 #include <memory>
 #include <string>
@@ -40,6 +41,14 @@ class BattleView : public cocos2d::Node {
     cocos2d::ui::Button* endTurnButton = nullptr;
     BattleHand* hand = nullptr;
     bool canReturnToMap = false;
+
+    using Playback = AnimatedRoleSprite::PlaybackModeEnum;
+    struct RoleAnimation {
+        AnimatedRoleSprite* sprite;
+        const char* name;
+        Playback playback;
+    };
+    std::deque<RoleAnimation> animations;
 
     /**
      * @brief 初始化 BattleView。
@@ -122,7 +131,7 @@ class BattleView : public cocos2d::Node {
             *this, "结束回合", {width - 74.0f, 72.0f}, 20,
             [this, &battle, onBattleFinished] {
                 if (battle.isOver()) {
-                    if (canReturnToMap) {
+                    if (canReturnToMap && animations.empty()) {
                         canReturnToMap = false;
                         endTurnButton->setEnabled(false);
                         onBattleFinished(battle.getPlayer().isAlive(),
@@ -130,21 +139,19 @@ class BattleView : public cocos2d::Node {
                     }
                     return;
                 }
-                using Playback = AnimatedRoleSprite::PlaybackModeEnum;
                 const int previousHealth = battle.getPlayer().getHealth();
                 const auto intent = battle.getEnemyIntent().getKind();
                 battle.endTurn();
+                const char* action = nullptr;
                 if (intent != Intent::IntentTypeEnum::NONE) {
-                    enemySprite->playAnimation(
-                        intent == Intent::IntentTypeEnum::ATTACK ? "attack" : "skill",
-                        Playback::ONCE_THEN_IDLE);
+                    action = intent == Intent::IntentTypeEnum::ATTACK ? "attack"
+                                                                      : "skill";
                 }
-                if (battle.getPlayer().getHealth() < previousHealth) {
-                    const bool alive = battle.getPlayer().isAlive();
-                    roleSprite->playAnimation(
-                        alive ? "hurt" : "die",
-                        alive ? Playback::ONCE_THEN_IDLE : Playback::ONCE);
-                }
+                const auto& player = battle.getPlayer();
+                queueAnimations(
+                    battle, enemySprite, action,
+                    player.getHealth() < previousHealth ? roleSprite : nullptr,
+                    player.isAlive());
                 refresh(battle);
             },
             2);
@@ -165,7 +172,8 @@ class BattleView : public cocos2d::Node {
         const auto& enemy = battle.getEnemy();
         const bool battleOver = battle.isOver();
         topBar->setHealth(player.getHealth());
-        endTurnButton->setEnabled(!battleOver || canReturnToMap);
+        endTurnButton->setEnabled(!battleOver ||
+                                  (canReturnToMap && animations.empty()));
         if (battleOver && canReturnToMap) {
             endTurnButton->setTitleText(player.isAlive() ? "战斗奖励" : "继续");
         }
@@ -187,21 +195,52 @@ class BattleView : public cocos2d::Node {
 
         hand->refresh(battle, [this, &battle](std::size_t handIndex,
                                               CardEffectEnum effect) {
-            const int previousHealth = battle.getEnemy().getHealth();
+            const auto& enemy = battle.getEnemy();
+            const int previousHealth = enemy.getHealth();
             if (!battle.tryPlayCard(handIndex)) {
                 return;
             }
-            using Playback = AnimatedRoleSprite::PlaybackModeEnum;
-            roleSprite->playAnimation(
+            queueAnimations(
+                battle, roleSprite,
                 effect == CardEffectEnum::DAMAGE ? "attack" : "skill",
-                Playback::ONCE_THEN_IDLE);
-            if (battle.getEnemy().getHealth() < previousHealth) {
-                const bool alive = battle.getEnemy().isAlive();
-                enemySprite->playAnimation(
-                    alive ? "hurt" : "die",
-                    alive ? Playback::ONCE_THEN_IDLE : Playback::ONCE);
-            }
+                enemy.getHealth() < previousHealth ? enemySprite : nullptr,
+                enemy.isAlive());
             refresh(battle);
         });
+    }
+
+    void queueAnimations(Battle& battle,
+                         AnimatedRoleSprite* actor,
+                         const char* action,
+                         AnimatedRoleSprite* target,
+                         bool targetAlive) {
+        const bool wasIdle = animations.empty();
+        if (action) {
+            animations.push_back({actor, action, Playback::ONCE_THEN_IDLE});
+        }
+        if (target) {
+            animations.push_back(
+                {target, targetAlive ? "hurt" : "die",
+                 targetAlive ? Playback::ONCE_THEN_IDLE : Playback::ONCE});
+        }
+        if (wasIdle) {
+            playNextAnimation(battle);
+        }
+    }
+
+    void playNextAnimation(Battle& battle) {
+        while (!animations.empty()) {
+            const auto& [sprite, name, playback] = animations.front();
+            if (sprite->playAnimation(name, playback, 1.0f, [this, &battle] {
+                    animations.pop_front();
+                    playNextAnimation(battle);
+                })) {
+                return;
+            }
+            animations.pop_front();
+        }
+        if (battle.isOver()) {
+            endTurnButton->setEnabled(canReturnToMap);
+        }
     }
 };
