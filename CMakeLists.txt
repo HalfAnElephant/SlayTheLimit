@@ -57,33 +57,41 @@ endif()
 # 按平台追加各端特有的源码与头文件
 list(APPEND GAME_SOURCE
      Classes/AppDelegate.cpp
-     Classes/BattleScene.cpp
-     Classes/core/Battle.cpp
-     Classes/core/Card.cpp
-     Classes/core/BaseRole.cpp
-     Classes/core/BasePlayerRole.cpp
+     Classes/scenes/BattleScene.cpp
+     Classes/scenes/RouteMapScene.cpp
+     Classes/core/battle/Battle.cpp
+     Classes/core/route/RouteMap.cpp
+     Classes/core/cards/Card.cpp
+     Classes/core/roles/BaseRole.cpp
+     Classes/core/roles/BasePlayerRole.cpp
      Classes/core/roles/DeepSeekRole.cpp
      Classes/core/roles/GPTRole.cpp
      Classes/core/roles/ClaudeRole.cpp
      Classes/core/roles/NoiseSwarmRole.cpp
      Classes/core/roles/TokenLeechRole.cpp
-     Classes/AnimatedRoleSprite.cpp
+     Classes/components/AnimatedRoleSprite.cpp
      )
 list(APPEND GAME_HEADER
      Classes/AppDelegate.h
-     Classes/BattleScene.h
-     Classes/core/Battle.h
-     Classes/core/Card.h
-     Classes/core/BaseRole.h
-     Classes/core/BasePlayerRole.h
+     Classes/scenes/BattleScene.h
+     Classes/scenes/RouteMapScene.h
+     Classes/core/battle/Battle.h
+     Classes/core/route/RouteMap.h
+     Classes/core/cards/Card.h
+     Classes/core/roles/BaseRole.h
+     Classes/core/roles/BasePlayerRole.h
      Classes/core/roles/DeepSeekRole.h
      Classes/core/roles/GPTRole.h
      Classes/core/roles/ClaudeRole.h
      Classes/core/roles/NoiseSwarmRole.h
      Classes/core/roles/TokenLeechRole.h
-     Classes/AnimatedRoleSprite.h
+     Classes/components/AnimatedRoleSprite.h
      Classes/view/BattleView.h
-     Classes/view/CardButton.h
+     Classes/components/BaseTopbar.h
+     Classes/components/BattleTopbar.h
+     Classes/components/RouteTopbar.h
+     Classes/components/CardButton.h
+     Classes/components/ToolKits.h
      )
 
 if(ANDROID)

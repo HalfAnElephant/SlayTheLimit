@@ -2,7 +2,7 @@
 #ifndef SLAY_THE_LIMIT_CORE_ROLES_CLAUDE_ROLE_H
 #define SLAY_THE_LIMIT_CORE_ROLES_CLAUDE_ROLE_H
 
-#include "core/BaseRole.h"
+#include "core/roles/BaseRole.h"
 
 /** @brief Claude 娘：72 血，玩家角色。 */
 class ClaudeRole final : public BasePlayerRole {

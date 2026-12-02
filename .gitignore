@@ -8,6 +8,7 @@
 /ios-build/
 /cmake-build-*/
 /out/
+/.codegraph/
 CMakeCache.txt
 CMakeFiles/
 compile_commands.json

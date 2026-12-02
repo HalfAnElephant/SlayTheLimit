@@ -23,7 +23,7 @@
  ****************************************************************************/
 
 #include "AppDelegate.h"
-#include "BattleScene.h"
+#include "scenes/RouteMapScene.h"
 
 // #define USE_AUDIO_ENGINE 1
 
@@ -79,8 +79,7 @@ bool AppDelegate::applicationDidFinishLaunching() {
         director->setOpenGLView(glView);
     }
 
-    // 显示帧率统计。
-    director->setDisplayStats(true);
+    director->setDisplayStats(false);
 
     // 将每帧间隔设为 1/60 秒，这是默认值。
     director->setAnimationInterval(1.0f / 60);
@@ -112,9 +111,9 @@ bool AppDelegate::applicationDidFinishLaunching() {
     registerAllPackages();
 
     // 创建首个场景。引擎通过自动释放池管理这个对象。
-    auto scene = BattleScene::createScene();
+    auto scene = RouteMapScene::create();
     if (!scene) {
-        cocos2d::log("Could not initialize the battle scene");
+        cocos2d::log("Could not initialize the route map");
         return false;
     }
 

@@ -9,6 +9,5 @@ bool NoiseSwarmRole::isEnemy() const {
 }
 
 std::string NoiseSwarmRole::getSpritePath() const {
-    // 等待 framesheet 资源就绪，暂时不指定立绘。
-    return "";
+    return "characters/NoiseSwarm/portrait.png";
 }
