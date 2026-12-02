@@ -47,9 +47,9 @@ public class AppActivity extends Cocos2dxActivity {
         // Android 9（Pie）及以上版本才支持设置屏幕刘海区域模式。
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
             // 允许在屏幕刘海所在区域绘制内容。
-            WindowManager.LayoutParams lp = getWindow().getAttributes();
-            lp.layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES;
-            getWindow().setAttributes(lp);
+            WindowManager.LayoutParams layoutParams = getWindow().getAttributes();
+            layoutParams.layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES;
+            getWindow().setAttributes(layoutParams);
         }
         // 在下方添加其他初始化代码。
         

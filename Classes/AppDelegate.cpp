@@ -23,7 +23,7 @@
  ****************************************************************************/
 
 #include "AppDelegate.h"
-#include "HelloWorldScene.h"
+#include "scenes/RouteMapScene.h"
 
 // #define USE_AUDIO_ENGINE 1
 
@@ -33,10 +33,10 @@
 
 USING_NS_CC;
 
-static cocos2d::Size designResolutionSize = cocos2d::Size(960, 540);
-static cocos2d::Size smallResolutionSize = cocos2d::Size(480, 320);
-static cocos2d::Size mediumResolutionSize = cocos2d::Size(1024, 768);
-static cocos2d::Size largeResolutionSize = cocos2d::Size(2048, 1536);
+static const cocos2d::Size DESIGN_RESOLUTION_SIZE = cocos2d::Size(960, 540);
+static const cocos2d::Size SMALL_RESOLUTION_SIZE = cocos2d::Size(480, 320);
+static const cocos2d::Size MEDIUM_RESOLUTION_SIZE = cocos2d::Size(1024, 768);
+static const cocos2d::Size LARGE_RESOLUTION_SIZE = cocos2d::Size(2048, 1536);
 
 AppDelegate::AppDelegate() {}
 
@@ -58,63 +58,62 @@ void AppDelegate::initGLContextAttrs() {
 
 // 如果要用包管理器安装更多扩展包，
 // 请保留此函数及其实现。
-static int register_all_packages() {
+static int registerAllPackages() {
     return 0;  // 供包管理器使用的返回值。
 }
 
 bool AppDelegate::applicationDidFinishLaunching() {
     // 获取 Director，并在需要时创建游戏窗口。
     auto director = Director::getInstance();
-    auto glview = director->getOpenGLView();
-    if (!glview) {
+    auto glView = director->getOpenGLView();
+    if (!glView) {
 #if (CC_TARGET_PLATFORM == CC_PLATFORM_WIN32) || \
     (CC_TARGET_PLATFORM == CC_PLATFORM_MAC) ||   \
     (CC_TARGET_PLATFORM == CC_PLATFORM_LINUX)
-        glview = GLViewImpl::createWithRect(
-            "SlayTheLimit", cocos2d::Rect(0, 0, designResolutionSize.width,
-                                          designResolutionSize.height));
+        glView = GLViewImpl::createWithRect(
+            "SlayTheLimit", cocos2d::Rect(0, 0, DESIGN_RESOLUTION_SIZE.width,
+                                          DESIGN_RESOLUTION_SIZE.height));
 #else
-        glview = GLViewImpl::create("SlayTheLimit");
+        glView = GLViewImpl::create("SlayTheLimit");
 #endif
-        director->setOpenGLView(glview);
+        director->setOpenGLView(glView);
     }
 
-    // 显示帧率统计。
-    director->setDisplayStats(true);
+    director->setDisplayStats(false);
 
     // 将每帧间隔设为 1/60 秒，这是默认值。
     director->setAnimationInterval(1.0f / 60);
 
     // 设置游戏布局使用的设计分辨率。
-    glview->setDesignResolutionSize(designResolutionSize.width,
-                                    designResolutionSize.height,
+    glView->setDesignResolutionSize(DESIGN_RESOLUTION_SIZE.width,
+                                    DESIGN_RESOLUTION_SIZE.height,
                                     ResolutionPolicy::NO_BORDER);
-    auto frameSize = glview->getFrameSize();
+    auto frameSize = glView->getFrameSize();
     // 窗口高度大于中档分辨率时，按高档尺寸计算内容缩放。
-    if (frameSize.height > mediumResolutionSize.height) {
+    if (frameSize.height > MEDIUM_RESOLUTION_SIZE.height) {
         director->setContentScaleFactor(
-            MIN(largeResolutionSize.height / designResolutionSize.height,
-                largeResolutionSize.width / designResolutionSize.width));
+            MIN(LARGE_RESOLUTION_SIZE.height / DESIGN_RESOLUTION_SIZE.height,
+                LARGE_RESOLUTION_SIZE.width / DESIGN_RESOLUTION_SIZE.width));
     }
     // 否则，窗口高度大于低档分辨率时，按中档尺寸计算内容缩放。
-    else if (frameSize.height > smallResolutionSize.height) {
+    else if (frameSize.height > SMALL_RESOLUTION_SIZE.height) {
         director->setContentScaleFactor(
-            MIN(mediumResolutionSize.height / designResolutionSize.height,
-                mediumResolutionSize.width / designResolutionSize.width));
+            MIN(MEDIUM_RESOLUTION_SIZE.height / DESIGN_RESOLUTION_SIZE.height,
+                MEDIUM_RESOLUTION_SIZE.width / DESIGN_RESOLUTION_SIZE.width));
     }
     // 其余情况按低档尺寸计算内容缩放。
     else {
         director->setContentScaleFactor(
-            MIN(smallResolutionSize.height / designResolutionSize.height,
-                smallResolutionSize.width / designResolutionSize.width));
+            MIN(SMALL_RESOLUTION_SIZE.height / DESIGN_RESOLUTION_SIZE.height,
+                SMALL_RESOLUTION_SIZE.width / DESIGN_RESOLUTION_SIZE.width));
     }
 
-    register_all_packages();
+    registerAllPackages();
 
     // 创建首个场景。引擎通过自动释放池管理这个对象。
-    auto scene = HelloWorld::createScene();
+    auto scene = RouteMapScene::create();
     if (!scene) {
-        cocos2d::log("Could not initialize the battle scene");
+        cocos2d::log("Could not initialize the route map");
         return false;
     }
 

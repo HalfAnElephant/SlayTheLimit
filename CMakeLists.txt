@@ -51,34 +51,47 @@ set(GAME_RES_FOLDER
     "${CMAKE_CURRENT_SOURCE_DIR}/Resources"
     )
 if(APPLE OR WINDOWS)
-    cocos_mark_multi_resources(common_res_files RES_TO "Resources" FOLDERS ${GAME_RES_FOLDER})
+    cocos_mark_multi_resources(COMMON_RESOURCE_FILES RES_TO "Resources" FOLDERS ${GAME_RES_FOLDER})
 endif()
 
 # 按平台追加各端特有的源码与头文件
 list(APPEND GAME_SOURCE
      Classes/AppDelegate.cpp
-     Classes/HelloWorldScene.cpp
-     Classes/core/Role.cpp
-     Classes/core/PlayerRole.cpp
-     Classes/core/roles/RoleDeepSeek.cpp
-     Classes/core/roles/RoleGPT.cpp
-     Classes/core/roles/RoleClaude.cpp
-     Classes/core/roles/EnemyNoiseSwarm.cpp
-     Classes/core/roles/EnemyTokenLeech.cpp
-     Classes/MySprite.cpp
+     Classes/scenes/BattleScene.cpp
+     Classes/scenes/RouteMapScene.cpp
+     Classes/core/battle/Battle.cpp
+     Classes/core/route/RouteMap.cpp
+     Classes/core/cards/Card.cpp
+     Classes/core/roles/BaseRole.cpp
+     Classes/core/roles/BasePlayerRole.cpp
+     Classes/core/roles/DeepSeekRole.cpp
+     Classes/core/roles/GPTRole.cpp
+     Classes/core/roles/ClaudeRole.cpp
+     Classes/core/roles/NoiseSwarmRole.cpp
+     Classes/core/roles/TokenLeechRole.cpp
+     Classes/components/AnimatedRoleSprite.cpp
      )
 list(APPEND GAME_HEADER
      Classes/AppDelegate.h
-     Classes/HelloWorldScene.h
-     Classes/core/Role.h
-     Classes/core/PlayerRole.h
-     Classes/core/roles/RoleDeepSeek.h
-     Classes/core/roles/RoleGPT.h
-     Classes/core/roles/RoleClaude.h
-     Classes/core/roles/EnemyNoiseSwarm.h
-     Classes/core/roles/EnemyTokenLeech.h
-     Classes/MySprite.h
+     Classes/scenes/BattleScene.h
+     Classes/scenes/RouteMapScene.h
+     Classes/core/battle/Battle.h
+     Classes/core/route/RouteMap.h
+     Classes/core/cards/Card.h
+     Classes/core/roles/BaseRole.h
+     Classes/core/roles/BasePlayerRole.h
+     Classes/core/roles/DeepSeekRole.h
+     Classes/core/roles/GPTRole.h
+     Classes/core/roles/ClaudeRole.h
+     Classes/core/roles/NoiseSwarmRole.h
+     Classes/core/roles/TokenLeechRole.h
+     Classes/components/AnimatedRoleSprite.h
      Classes/view/BattleView.h
+     Classes/components/BaseTopbar.h
+     Classes/components/BattleTopbar.h
+     Classes/components/RouteTopbar.h
+     Classes/components/CardButton.h
+     Classes/components/ToolKits.h
      )
 
 if(ANDROID)
@@ -99,7 +112,7 @@ elseif(WINDOWS)
     list(APPEND GAME_SOURCE
          proj.win32/main.cpp
          proj.win32/game.rc
-         ${common_res_files}
+         ${COMMON_RESOURCE_FILES}
          )
 elseif(APPLE)
     if(IOS)
@@ -130,18 +143,18 @@ elseif(APPLE)
              ${APP_UI_RES}
              )
     endif()
-    list(APPEND GAME_SOURCE ${common_res_files})
+    list(APPEND GAME_SOURCE ${COMMON_RESOURCE_FILES})
 endif()
 
 # 汇总所有代码文件，供 add_executable / add_library 使用
-set(all_code_files
+set(ALL_CODE_FILES
     ${GAME_HEADER}
     ${GAME_SOURCE}
     )
 if(NOT ANDROID)
-    add_executable(${APP_NAME} ${all_code_files})
+    add_executable(${APP_NAME} ${ALL_CODE_FILES})
 else()
-    add_library(${APP_NAME} SHARED ${all_code_files})
+    add_library(${APP_NAME} SHARED ${ALL_CODE_FILES})
     add_subdirectory(${COCOS2DX_ROOT_PATH}/cocos/platform/android ${ENGINE_BINARY_PATH}/cocos/platform)
     target_link_libraries(${APP_NAME} -Wl,--whole-archive cpp_android_spec -Wl,--no-whole-archive)
 endif()

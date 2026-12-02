@@ -87,15 +87,15 @@
 - (void)didRotateFromInterfaceOrientation:(UIInterfaceOrientation)fromInterfaceOrientation {
     [super didRotateFromInterfaceOrientation:fromInterfaceOrientation];
 
-    auto glview = cocos2d::Director::getInstance()->getOpenGLView();
+    auto glView = cocos2d::Director::getInstance()->getOpenGLView();
 
-    if (glview)
+    if (glView)
     {
-        CCEAGLView *eaglview = (__bridge CCEAGLView *)glview->getEAGLView();
+        CCEAGLView *eaglView = (__bridge CCEAGLView *)glView->getEAGLView();
 
-        if (eaglview)
+        if (eaglView)
         {
-            CGSize s = CGSizeMake([eaglview getWidth], [eaglview getHeight]);
+            CGSize s = CGSizeMake([eaglView getWidth], [eaglView getHeight]);
             cocos2d::Application::getInstance()->applicationScreenSizeChanged((int) s.width, (int) s.height);
         }
     }

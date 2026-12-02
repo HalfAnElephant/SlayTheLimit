@@ -32,12 +32,13 @@
 @implementation AppController
 
 @synthesize window;
+@synthesize viewController;
 
 #pragma mark -
 #pragma mark Application lifecycle
 
 // Cocos2d-x 应用实例。
-static AppDelegate s_sharedApplication;
+static AppDelegate sharedApplication;
 
 - (BOOL)application:(UIApplication *)application didFinishLaunchingWithOptions:(NSDictionary *)launchOptions {
     
@@ -53,20 +54,20 @@ static AppDelegate s_sharedApplication;
     window = [[UIWindow alloc] initWithFrame: [[UIScreen mainScreen] bounds]];
 
     // 由 RootViewController 管理 CCEAGLView。
-    _viewController = [[RootViewController alloc]init];
-    _viewController.wantsFullScreenLayout = YES;
+    viewController = [[RootViewController alloc]init];
+    viewController.wantsFullScreenLayout = YES;
     
 
     // 设置窗口的根视图控制器。
     if ( [[UIDevice currentDevice].systemVersion floatValue] < 6.0)
     {
         // 注意，addSubview 在 iOS 6 上不适用。
-        [window addSubview: _viewController.view];
+        [window addSubview: viewController.view];
     }
     else
     {
         // iOS 6 使用这个方法。
-        [window setRootViewController:_viewController];
+        [window setRootViewController:viewController];
     }
 
     [window makeKeyAndVisible];
@@ -80,8 +81,8 @@ static AppDelegate s_sharedApplication;
     }
     
     // 请先创建 RootViewController，再设置 GLView。
-    cocos2d::GLView *glview = cocos2d::GLViewImpl::createWithEAGLView((__bridge void *)_viewController.view);
-    cocos2d::Director::getInstance()->setOpenGLView(glview);
+    cocos2d::GLView *glView = cocos2d::GLViewImpl::createWithEAGLView((__bridge void *)viewController.view);
+    cocos2d::Director::getInstance()->setOpenGLView(glView);
     
     // 运行 Cocos2d-x 游戏场景。
     app->run();
@@ -144,7 +145,7 @@ static AppDelegate s_sharedApplication;
 #else
 - (void)dealloc {
     [window release];
-    [_viewController release];
+    [viewController release];
     [super dealloc];
 }
 #endif

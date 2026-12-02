@@ -22,8 +22,8 @@
  THE SOFTWARE.
  ****************************************************************************/
 
-#ifndef _APP_DELEGATE_H_
-#define _APP_DELEGATE_H_
+#ifndef SLAY_THE_LIMIT_APP_DELEGATE_H
+#define SLAY_THE_LIMIT_APP_DELEGATE_H
 
 #include "cocos2d.h"
 
@@ -37,26 +37,26 @@ class AppDelegate : private cocos2d::Application {
     AppDelegate();
     virtual ~AppDelegate();
 
-    virtual void initGLContextAttrs();
+    void initGLContextAttrs() override;
 
     /**
     @brief 在这里初始化 Director 并创建首个场景。
     @return true 表示初始化成功，应用继续运行。
     @return false 表示初始化失败，应用退出。
     */
-    virtual bool applicationDidFinishLaunching();
+    bool applicationDidFinishLaunching() override;
 
     /**
     @brief 应用进入后台时调用。
     此处会停止场景动画。
     */
-    virtual void applicationDidEnterBackground();
+    void applicationDidEnterBackground() override;
 
     /**
     @brief 应用即将回到前台时调用。
     此处会恢复场景动画。
     */
-    virtual void applicationWillEnterForeground();
+    void applicationWillEnterForeground() override;
 };
 
-#endif  // _APP_DELEGATE_H_
+#endif  // SLAY_THE_LIMIT_APP_DELEGATE_H
