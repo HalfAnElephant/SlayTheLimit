@@ -1,5 +1,6 @@
 ﻿#pragma once
 
+#include <functional>
 #include <string>
 #include "2d/CCSprite.h"
 
@@ -16,9 +17,11 @@ class AnimatedRoleSprite : public cocos2d::Sprite {
     bool setImage(const std::string& filename);
 
     // speed 为有限正数，1.0f 是原速，2.0f 是两倍速。
+    // onComplete 仅在单次动画正常播完时调用。
     bool playAnimation(const std::string& name,
                        PlaybackModeEnum playback = PlaybackModeEnum::LOOP,
-                       float speed = 1.0f);
+                       float speed = 1.0f,
+                       const std::function<void()>& onComplete = {});
 
     // ONCE 停在最后一帧，ONCE_THEN_IDLE 播完恢复待机。
     void stopAnimation();

@@ -25,6 +25,18 @@ Scene* BattleScene::createScene(BattleChapterEnum chapter,
     return scene.release();
 }
 
+/**
+ * @brief 创建一个 BattleScene 场景，并初始化战斗相关参数。
+ * @param chapter 当前章节的枚举值。
+ * @param enemyId 敌人的角色 ID 枚举值。
+ * @param deck 玩家使用的卡组。
+ * @param health 玩家初始生命值。
+ * @param credits 玩家初始金币数量。
+ * @param onBattleFinished
+ * 战斗结束后的回调函数，参数为战斗胜利与否和剩余生命值。
+ * @param showMap 显示地图的回调函数，参数为当前金币数量。
+ * @return 返回创建的 BattleScene 场景指针，如果初始化失败则返回 nullptr。
+ */
 Scene* BattleScene::createScene(BattleChapterEnum chapter,
                                 RoleIdEnum enemyId,
                                 const std::vector<CardIdEnum>& deck,
