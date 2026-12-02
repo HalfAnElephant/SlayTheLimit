@@ -191,6 +191,15 @@ inline cocos2d::Sprite* addBackground(Node& parent, const char* file) {
     return background;
 }
 
+inline void fadeIn(Node* scene, float duration = 0.3f) {
+    const auto size = Director::getInstance()->getVisibleSize();
+    auto cover =
+        LayerColor::create(Color4B(0, 0, 0, 255), size.width, size.height);
+    scene->addChild(cover, 9999);
+    cover->runAction(Sequence::create(FadeOut::create(duration),
+                                      RemoveSelf::create(), nullptr));
+}
+
 inline cocos2d::LayerColor* addBackground(Node& parent, const Color4B& color) {
     auto background = cocos2d::LayerColor::create(
         color, parent.getContentSize().width, parent.getContentSize().height);

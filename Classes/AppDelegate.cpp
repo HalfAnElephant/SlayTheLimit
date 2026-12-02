@@ -24,6 +24,7 @@
 
 #include "AppDelegate.h"
 #include "scenes/RouteMapScene.h"
+#include "view/SceneSwitch.h"
 
 // #define USE_AUDIO_ENGINE 1
 
@@ -111,7 +112,7 @@ bool AppDelegate::applicationDidFinishLaunching() {
     registerAllPackages();
 
     // 创建首个场景。引擎通过自动释放池管理这个对象。
-    auto scene = RouteMapScene::create();
+    auto scene = SceneSwitch::createScene();
     if (!scene) {
         cocos2d::log("Could not initialize the route map");
         return false;

@@ -71,6 +71,7 @@ list(APPEND GAME_SOURCE
      Classes/core/roles/NoiseSwarmRole.cpp
      Classes/core/roles/TokenLeechRole.cpp
      Classes/components/AnimatedRoleSprite.cpp
+     Classes/view/SceneSwitch.cpp
      )
 list(APPEND GAME_HEADER
      Classes/AppDelegate.h
@@ -89,6 +90,7 @@ list(APPEND GAME_HEADER
      Classes/core/roles/TokenLeechRole.h
      Classes/components/AnimatedRoleSprite.h
      Classes/view/BattleView.h
+     Classes/view/SceneSwitch.h
      Classes/components/BaseTopbar.h
      Classes/components/BattleTopbar.h
      Classes/components/RouteTopbar.h

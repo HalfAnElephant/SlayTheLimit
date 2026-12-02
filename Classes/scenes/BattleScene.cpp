@@ -1,5 +1,7 @@
 ﻿#include "BattleScene.h"
 #include "view/BattleView.h"
+#include "components/ToolKits.h"
+#include "view/SceneSwitch.h"  
 
 #include <memory>
 #include <utility>
@@ -70,7 +72,19 @@ bool BattleScene::init() {
         return false;
     }
     addChild(view);
+    TOOLKITS::addButton(*this, "返回菜单", {visible.size.width - 170, visible.size.height - 25},
+                      {80, 40}, [] {
+                        auto director = Director::getInstance();
+                        director->popToRootScene();
+                        director->replaceScene(SceneSwitch::createScene());
+                      });
+
     return true;
+}
+
+void BattleScene::onEnter() {
+    Scene::onEnter();
+    TOOLKITS::fadeIn(this);
 }
 
 void BattleScene::menuCloseCallback(Ref* sender) {
