@@ -1,0 +1,107 @@
+﻿// Classes/core/buffs/Buff.cpp
+#include "core/buffs/Buff.h"
+
+#include <stdexcept>
+
+#include "core/roles/BaseRole.h"
+
+namespace {
+
+/** @brief buff 的规则表。
+ *
+ *  字段顺序：type, name, description, timing, decays, debuff,
+ *            stacks, linkedToSource
+ *  加新 buff 时在这里补一行，并且把 BuffTypeEnum 里对应的枚举值加进去。
+ *
+ *  decays 的取值理由：
+ *    - 易伤 / 虚弱 / 中毒 是「有时限的状态」，每轮结束减一层；
+ *    - 力量 / 敏捷 / 荆棘 是「永久成长」，整局都跟着角色，不减层；
+ *    - 缩小 没有时限，跟着施加者的死活走，所以也不减层。
+ */
+const BuffInfo BUFF_TABLE[] = {
+    {BuffTypeEnum::VULNERABLE, "易伤", "受到伤害 +50%，层数只延长持续时间",
+     BuffTimingEnum::PASSIVE, true, true},
+    {BuffTypeEnum::WEAK, "虚弱", "造成伤害 -25%，层数只延长持续时间",
+     BuffTimingEnum::PASSIVE, true, true},
+    {BuffTypeEnum::POISON, "中毒", "回合开始损失等同层数的生命，无视格挡",
+     BuffTimingEnum::TURN_START, true, true},
+    {BuffTypeEnum::STRENGTH, "力量", "造成的伤害 +N", BuffTimingEnum::PASSIVE,
+     false, false},
+    {BuffTypeEnum::DEXTERITY, "敏捷", "获得的格挡 +N", BuffTimingEnum::PASSIVE,
+     false, false},
+    {BuffTypeEnum::THORNS, "荆棘", "受到攻击时对攻击者造成 N 点伤害",
+     BuffTimingEnum::PASSIVE, false, false},
+    // 缩小：不叠加（stacks = false），施加者一死就失效（linkedToSource = true）。
+    {BuffTypeEnum::SHRINK, "缩小", "造成伤害 -30%，施加者死亡后解除",
+     BuffTimingEnum::PASSIVE, false, true, false, true},
+    // 脆弱：和易伤/虚弱一样是「有时限的状态」，每轮结束减一层。
+    {BuffTypeEnum::FRAIL, "脆弱", "获得的格挡 -25%，层数只延长持续时间",
+     BuffTimingEnum::PASSIVE, true, true},
+    // 滑溜：不按回合衰减，而是「用一次减一层」，所以 decays = false。
+    {BuffTypeEnum::SLIPPERY, "滑溜", "接下来 X 次失去生命时只扣 1 点",
+     BuffTimingEnum::PASSIVE, false, false},
+    // 领地意识：回合结束时涨力量，所以 timing 是 TURN_END，且不随时间衰减。
+    {BuffTypeEnum::TERRITORIAL, "领地意识", "自己回合结束时获得 N 点力量",
+     BuffTimingEnum::TURN_END, false, false},
+};
+
+}  // namespace
+
+const BuffInfo& getBuffInfo(BuffTypeEnum type) {
+    // 表很小（目前 6 项），线性查找比建哈希表更简单也更省内存。
+    for (const BuffInfo& info : BUFF_TABLE) {
+        if (info.type == type) {
+            return info;
+        }
+    }
+    // 走到这里说明 BuffTypeEnum 加了值但表里忘了补，属于编程错误。
+    throw std::invalid_argument("unknown buff type");
+}
+
+Buff::Buff(BuffTypeEnum type, int stacks, BaseRole* source)
+    : type(type), stacks(stacks), source(source) {}
+
+void Buff::addStacks(int amount) {
+    if (amount <= 0) {
+        return;
+    }
+    // 不叠加的 buff（缩小）再上几次也只有一份效果，
+    // 层数固定为 1，避免「缩小 3 层」这种不存在的状态出现在 UI 上。
+    if (!getBuffInfo(type).stacks) {
+        stacks = 1;
+        return;
+    }
+    stacks += amount;
+    if (stacks > MAX_BUFF_STACKS) {
+        stacks = MAX_BUFF_STACKS;  // 截断，避免数值溢出
+    }
+}
+
+void Buff::trigger(BaseRole& owner) const {
+    switch (type) {
+        case BuffTypeEnum::POISON:
+            // 中毒是最典型的 DOT：层数既是「还剩几回合」也是「每次扣多少血」。
+            // 走 loseHealth 而不是 takeDamage，所以无视格挡、也不吃易伤。
+            owner.loseHealth(stacks);
+            return;
+
+        case BuffTypeEnum::TERRITORIAL:
+            // 回合结束时把层数换算成力量，永久累加。
+            // 注意 tickBuffs 是拿 buffs 的拷贝在遍历，所以这里再 addBuff
+            // 往容器里塞新元素是安全的。
+            owner.addBuff(BuffTypeEnum::STRENGTH, stacks);
+            return;
+
+        case BuffTypeEnum::VULNERABLE:
+        case BuffTypeEnum::WEAK:
+        case BuffTypeEnum::STRENGTH:
+        case BuffTypeEnum::DEXTERITY:
+        case BuffTypeEnum::THORNS:
+        case BuffTypeEnum::SHRINK:
+        case BuffTypeEnum::FRAIL:
+        case BuffTypeEnum::SLIPPERY:
+            // 查询式 buff：没有「到点了做点什么」这回事，
+            // 它们的逻辑分别在 BaseRole 的伤害修正和格挡修正里。
+            return;
+    }
+}

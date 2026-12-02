@@ -1,5 +1,5 @@
-﻿// Classes/core/roles/ClaudeRole.cpp
-#include "core/roles/ClaudeRole.h"
+﻿// Classes/core/roles/playerroles/ClaudeRole.cpp
+#include "core/roles/playerroles/ClaudeRole.h"
 
 ClaudeRole::ClaudeRole() : BasePlayerRole(RoleIdEnum::CLAUDE, "Claude 娘", 72) {}
 

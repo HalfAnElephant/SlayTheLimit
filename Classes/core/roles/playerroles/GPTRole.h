@@ -1,6 +1,6 @@
-﻿// Classes/core/roles/GPTRole.h
-#ifndef SLAY_THE_LIMIT_CORE_ROLES_GPT_ROLE_H
-#define SLAY_THE_LIMIT_CORE_ROLES_GPT_ROLE_H
+﻿// Classes/core/roles/playerroles/GPTRole.h
+#ifndef SLAY_THE_LIMIT_CORE_ROLES_PLAYERROLES_GPT_ROLE_H
+#define SLAY_THE_LIMIT_CORE_ROLES_PLAYERROLES_GPT_ROLE_H
 
 #include "core/roles/BaseRole.h"
 
@@ -14,4 +14,4 @@ class GPTRole final : public BasePlayerRole {
     }
 };
 
-#endif  // SLAY_THE_LIMIT_CORE_ROLES_GPT_ROLE_H
+#endif  // SLAY_THE_LIMIT_CORE_ROLES_PLAYERROLES_GPT_ROLE_H

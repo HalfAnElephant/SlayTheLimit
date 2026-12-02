@@ -1,5 +1,5 @@
-﻿// Classes/core/roles/BasePlayerRole.cpp
-#include "core/roles/BasePlayerRole.h"
+﻿// Classes/core/roles/playerroles/BasePlayerRole.cpp
+#include "core/roles/playerroles/BasePlayerRole.h"
 
 #include <utility>
 

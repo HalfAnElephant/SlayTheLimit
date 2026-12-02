@@ -1,5 +1,5 @@
-﻿// Classes/core/roles/DeepSeekRole.cpp
-#include "core/roles/DeepSeekRole.h"
+﻿// Classes/core/roles/playerroles/DeepSeekRole.cpp
+#include "core/roles/playerroles/DeepSeekRole.h"
 
 DeepSeekRole::DeepSeekRole()
     : BasePlayerRole(RoleIdEnum::DEEP_SEEK, "DeepSeek 娘", 72) {}

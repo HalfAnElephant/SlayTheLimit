@@ -59,34 +59,54 @@ list(APPEND GAME_SOURCE
      Classes/AppDelegate.cpp
      Classes/scenes/BattleScene.cpp
      Classes/scenes/RouteMapScene.cpp
-     Classes/core/Enemy.cpp
+     Classes/core/roles/enemies/Enemy.cpp
+     Classes/core/roles/enemies/MonsterId.cpp
+     Classes/core/roles/enemies/noise_overgrowth/BitNibblerRole.cpp
+     Classes/core/roles/enemies/noise_overgrowth/CacheSlimeSmallRole.cpp
+     Classes/core/roles/enemies/noise_overgrowth/CacheSlimeMediumRole.cpp
+     Classes/core/roles/enemies/noise_overgrowth/LogSlimeSmallRole.cpp
+     Classes/core/roles/enemies/noise_overgrowth/LogSlimeMediumRole.cpp
+     Classes/core/roles/enemies/noise_overgrowth/QuantizationBeetleRole.cpp
+     Classes/core/roles/enemies/noise_overgrowth/ContextCrawlerRole.cpp
+     Classes/core/roles/enemies/noise_overgrowth/NoiseSwarmRole.cpp
+     Classes/core/roles/enemies/noise_overgrowth/DefectSporeRole.cpp
+     Classes/core/roles/enemies/noise_overgrowth/PatrolRaptorRole.cpp
      Classes/core/battle/Battle.cpp
+     Classes/core/buffs/Buff.cpp
      Classes/core/route/RouteMap.cpp
      Classes/core/cards/Card.cpp
      Classes/core/roles/BaseRole.cpp
-     Classes/core/roles/BasePlayerRole.cpp
-     Classes/core/roles/DeepSeekRole.cpp
-     Classes/core/roles/GPTRole.cpp
-     Classes/core/roles/ClaudeRole.cpp
-     Classes/core/roles/NoiseSwarmRole.cpp
-     Classes/core/roles/TokenLeechRole.cpp
+     Classes/core/roles/playerroles/BasePlayerRole.cpp
+     Classes/core/roles/playerroles/DeepSeekRole.cpp
+     Classes/core/roles/playerroles/GPTRole.cpp
+     Classes/core/roles/playerroles/ClaudeRole.cpp
      Classes/components/AnimatedRoleSprite.cpp
      )
 list(APPEND GAME_HEADER
      Classes/AppDelegate.h
      Classes/scenes/BattleScene.h
      Classes/scenes/RouteMapScene.h
-     Classes/core/Enemy.h
+     Classes/core/roles/enemies/Enemy.h
+     Classes/core/roles/enemies/MonsterId.h
+     Classes/core/roles/enemies/noise_overgrowth/BitNibblerRole.h
+     Classes/core/roles/enemies/noise_overgrowth/CacheSlimeSmallRole.h
+     Classes/core/roles/enemies/noise_overgrowth/CacheSlimeMediumRole.h
+     Classes/core/roles/enemies/noise_overgrowth/LogSlimeSmallRole.h
+     Classes/core/roles/enemies/noise_overgrowth/LogSlimeMediumRole.h
+     Classes/core/roles/enemies/noise_overgrowth/QuantizationBeetleRole.h
+     Classes/core/roles/enemies/noise_overgrowth/ContextCrawlerRole.h
+     Classes/core/roles/enemies/noise_overgrowth/NoiseSwarmRole.h
+     Classes/core/roles/enemies/noise_overgrowth/DefectSporeRole.h
+     Classes/core/roles/enemies/noise_overgrowth/PatrolRaptorRole.h
      Classes/core/battle/Battle.h
+     Classes/core/buffs/Buff.h
      Classes/core/route/RouteMap.h
      Classes/core/cards/Card.h
      Classes/core/roles/BaseRole.h
-     Classes/core/roles/BasePlayerRole.h
-     Classes/core/roles/DeepSeekRole.h
-     Classes/core/roles/GPTRole.h
-     Classes/core/roles/ClaudeRole.h
-     Classes/core/roles/NoiseSwarmRole.h
-     Classes/core/roles/TokenLeechRole.h
+     Classes/core/roles/playerroles/BasePlayerRole.h
+     Classes/core/roles/playerroles/DeepSeekRole.h
+     Classes/core/roles/playerroles/GPTRole.h
+     Classes/core/roles/playerroles/ClaudeRole.h
      Classes/components/AnimatedRoleSprite.h
      Classes/view/BattleView.h
      Classes/components/BaseTopbar.h
