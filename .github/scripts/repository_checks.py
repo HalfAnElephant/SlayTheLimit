@@ -1,0 +1,68 @@
+import os
+from pathlib import Path
+import re
+import subprocess
+from urllib.parse import unquote, urlsplit
+
+
+def git_paths(*args: str) -> set[str]:
+    output = subprocess.check_output(["git", *args])
+    return {path.decode() for path in output.split(b"\0") if path}
+
+
+tracked = git_paths("ls-files", "-z")
+event = os.environ["EVENT"]
+base = os.environ.get("BASE", "")
+changed = (
+    git_paths("diff", "--name-only", "--no-renames", "-z", base, "HEAD")
+    if event == "pull_request" else tracked
+)
+errors = []
+cmake = Path("CMakeLists.txt").read_text(encoding="utf-8")
+registered = set(re.findall(r"(?m)^\s*(Classes/[^\s)]+\.(?:h|cpp))\s*$", cmake))
+project_sources = {
+    path for path in tracked
+    if path.startswith("Classes/") and path.endswith((".h", ".cpp"))
+}
+# Empty tracked placeholders do not participate in the build.
+unregistered = {path for path in project_sources - registered if Path(path).stat().st_size}
+for path in sorted((registered - project_sources) | unregistered):
+    errors.append(f"CMake source registration mismatch: {path}")
+
+for path in sorted(project_sources):
+    source = Path(path).read_text(encoding="utf-8-sig")
+    for resource in re.findall(r'"((?:backgrounds|cards|cg|characters|effects|fonts|hud)/[^"\n]+\.[a-zA-Z0-9]+)"', source):
+        if f"Resources/{resource}" not in tracked:
+            errors.append(f"{path}: missing resource or case mismatch: {resource}")
+
+for path in sorted(changed & tracked):
+    if not path.endswith(".md") or path.startswith("cocos2d/"):
+        continue
+    text = Path(path).read_text(encoding="utf-8-sig")
+    text = re.sub(r"(?ms)^\s*```.*?^\s*```[^\n]*", "", text)
+    for target in re.findall(r"(?<!!)\[[^\]\n]+\]\(([^\s()]+)\)", text):
+        url = urlsplit(target)
+        if not url.scheme and not url.netloc and url.path:
+            destination = Path(path).parent / unquote(url.path)
+            if not destination.exists():
+                errors.append(f"{path}: missing local Markdown link: {target}")
+
+if errors:
+    raise SystemExit("\n".join(errors))
+
+workflow = any(path.startswith(".github/") for path in changed)
+shared = workflow or any(
+    path == "CMakeLists.txt" or path.startswith(("Classes/", "Resources/", "cocos2d/"))
+    for path in changed
+)
+all_builds = event in {"schedule", "workflow_dispatch", "merge_group"}
+windows = shared or all_builds or event == "push" or any(path.startswith("proj.win32/") for path in changed)
+core = all_builds or event == "push" or workflow or any(
+    path == "CMakeLists.txt" or path.startswith(("Classes/core/", "tests/")) for path in changed
+)
+macos = all_builds or (event == "pull_request" and (
+    shared or any(path.startswith("proj.ios_mac/mac/") for path in changed)
+))
+with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as output:
+    for name, needed in {"workflow": workflow, "windows": windows, "core": core, "macos": macos}.items():
+        print(f"{name}={str(needed).lower()}", file=output)

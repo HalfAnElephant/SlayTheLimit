@@ -28,13 +28,13 @@
 
 USING_NS_CC;
 
-int WINAPI _tWinMain(HINSTANCE hInstance,
-                       HINSTANCE hPrevInstance,
-                       LPTSTR    lpCmdLine,
-                       int       nCmdShow)
+int WINAPI _tWinMain(HINSTANCE instance,
+                       HINSTANCE previousInstance,
+                       LPTSTR    commandLine,
+                       int       showCommand)
 {
-    UNREFERENCED_PARAMETER(hPrevInstance);
-    UNREFERENCED_PARAMETER(lpCmdLine);
+    UNREFERENCED_PARAMETER(previousInstance);
+    UNREFERENCED_PARAMETER(commandLine);
 
     // 创建应用实例。
     AppDelegate app;

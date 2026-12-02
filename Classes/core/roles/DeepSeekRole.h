@@ -2,9 +2,9 @@
 #ifndef SLAY_THE_LIMIT_CORE_ROLES_DEEP_SEEK_ROLE_H
 #define SLAY_THE_LIMIT_CORE_ROLES_DEEP_SEEK_ROLE_H
 
-#include "core/BaseRole.h"
+#include "core/roles/BaseRole.h"
 
-/** @brief DeepSeek 娘：72 血，玩家角色。 */
+/** @brief DeepS 娘：72 血，玩家角色。 */
 class DeepSeekRole final : public BasePlayerRole {
    public:
     DeepSeekRole();

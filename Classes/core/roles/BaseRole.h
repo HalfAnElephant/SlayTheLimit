@@ -1,4 +1,4 @@
-﻿// Classes/core/BaseRole.h
+﻿// Classes/core/roles/BaseRole.h
 // 运算层的角色基类。本文件不允许 include 任何 cocos2d 头文件。
 
 #ifndef SLAY_THE_LIMIT_CORE_BASE_ROLE_H
@@ -10,18 +10,16 @@
 // 玩家角色 0~99，敌人 100+，方便一眼看出阵营。
 enum class RoleIdEnum {
     DEEP_SEEK = 0,      // DeepSeek 娘（玩家）
-    GPT = 1,            // ChatGPT 娘（玩家）
-    CLAUDE = 2,         // Claude 娘（玩家）
+    GPT = 1,           // ChatGPT 娘（玩家）
+    CLAUDE = 2,        // Claude 娘（玩家）
     NOISE_SWARM = 100,  // 请求噪声团（第一章普通敌人）
     TOKEN_LEECH = 101,  // Token 吸血虫（第一章普通敌人）
 };
 
 enum class AnimationTypeEnum { IDLE, ATTACK, SKILL, HURT, DIE };
 
-// 玩家角色专用的子类，实现在后面
+// 玩家和敌方角色的基类。
 class BasePlayerRole;
-
-// 敌方单位专用的子类，定义在 Enemy.h
 class Enemy;
 
 /** @brief 战斗单位（玩家角色与敌人）的抽象基类。 */
@@ -52,9 +50,6 @@ class BaseRole {
     // 如果这是玩家角色，返回自身；否则返回 nullptr。
     // 基类默认“我不是玩家”，BasePlayerRole 把它重写成返回 this。
     virtual BasePlayerRole* asPlayer() { return nullptr; }
-
-    // 如果这是敌人，返回自身；否则返回 nullptr。
-    // 基类默认“我不是敌人”，Enemy 把它重写成返回 this。
     virtual Enemy* asEnemy() { return nullptr; }
 
     // 纯虚：每个具体角色必须说明自己的立绘路径。
@@ -75,7 +70,7 @@ class BaseRole {
 
 /** @brief 我方角色：在 BaseRole 之上增加“费用”这一战斗资源。
  *
- *  和 BaseRole 放在同一个头文件里，是为了让外部只 #include "core/BaseRole.h"
+ *  和 BaseRole 放在同一个头文件里，是为了让外部只 #include "core/roles/BaseRole.h"
  *  就能同时拿到血量接口和费用接口。实现在 BasePlayerRole.cpp。
  */
 class BasePlayerRole : public BaseRole {
@@ -98,8 +93,7 @@ class BasePlayerRole : public BaseRole {
 
    protected:
     // maxEnergy 默认 3，只有特殊角色才需要传别的值。
-    BasePlayerRole(RoleIdEnum id, std::string name, int maxHealth,
-                   int maxEnergy = 3);
+    BasePlayerRole(RoleIdEnum id, std::string name, int maxHealth, int maxEnergy = 3);
 
    private:
     int maxEnergy;

@@ -2,9 +2,9 @@
 #ifndef SLAY_THE_LIMIT_CORE_ROLES_GPT_ROLE_H
 #define SLAY_THE_LIMIT_CORE_ROLES_GPT_ROLE_H
 
-#include "core/BaseRole.h"
+#include "core/roles/BaseRole.h"
 
-/** @brief ChatGPT 娘：72 血，玩家角色。 */
+/** @brief GPT 娘：72 血，玩家角色。 */
 class GPTRole final : public BasePlayerRole {
    public:
     GPTRole();

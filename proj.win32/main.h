@@ -22,8 +22,8 @@
  THE SOFTWARE.
  ****************************************************************************/
 
-#ifndef __MAIN_H__
-#define __MAIN_H__
+#ifndef SLAY_THE_LIMIT_WIN32_MAIN_H
+#define SLAY_THE_LIMIT_WIN32_MAIN_H
 
 #define WIN32_LEAN_AND_MEAN             // 排除 Windows 头文件中较少使用的声明。
 
@@ -34,4 +34,4 @@
 // C 运行库头文件。
 #include "platform/CCStdC.h"
 
-#endif    // __MAIN_H__
+#endif    // SLAY_THE_LIMIT_WIN32_MAIN_H

@@ -22,7 +22,7 @@ std::string Intent::describe() const {
         case IntentTypeEnum::ATTACK:
             return "攻击 " + std::to_string(value) + " 点";
         case IntentTypeEnum::DEFEND:
-            return "为 " + std::to_string(slot) + " 号位获得格挡 " +
+            return "给 " + std::to_string(slot) + " 号位增加格挡 " +
                    std::to_string(value) + " 点";
         case IntentTypeEnum::NONE:
             break;

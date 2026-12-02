@@ -7,7 +7,7 @@
 #include <string>
 #include <vector>
 
-#include "core/BaseRole.h"
+#include "core/roles/BaseRole.h"
 
 /** @brief 战场：一次战斗中所有参战单位。下标即站位，0 表示最左。 */
 struct BattleField {
