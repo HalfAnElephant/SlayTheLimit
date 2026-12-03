@@ -18,15 +18,19 @@
  */
 class Battle {
    public:
-    static constexpr int CARDS_PER_TURN = 5;
+    static constexpr int CARDS_PER_TURN = 5;  // 每回合初获得的卡牌数
 
     explicit Battle(RoleIdEnum enemyId = RoleIdEnum::NOISE_SWARM);
-    Battle(RoleIdEnum enemyId, const std::vector<CardIdEnum>& deck, int startingHealth);
+    Battle(RoleIdEnum enemyId,
+           const std::vector<CardIdEnum>& deck,
+           int startingHealth);
     static std::vector<CardIdEnum> createStarterDeck();
 
     const BasePlayerRole& getPlayer() const { return playerRole; }
     const BaseRole& getEnemy() const { return *enemy; }
-    const Intent& getEnemyIntent() const { return enemyRole->getCurrentIntent(); }
+    const Intent& getEnemyIntent() const {
+        return enemyRole->getCurrentIntent();
+    }
     const std::vector<CardIdEnum>& getHand() const { return hand; }
     bool isOver() const {
         return !getPlayer().isAlive() || !getEnemy().isAlive();

@@ -59,10 +59,12 @@ inline Label* addLabel(Node& parent,
                        Color4B color = TEXT_COLOR,
                        bool centered = false) {
     auto label = Label::createWithSystemFont(text, "Arial", size);
-    label->setPosition(position);
-    label->setAnchorPoint({centered ? 0.5f : 0.0f, 0.5f});
-    label->setTextColor(color);
-    parent.addChild(label);
+    if (label) {
+        label->setPosition(position);
+        label->setAnchorPoint({centered ? 0.5f : 0.0f, 0.5f});
+        label->setTextColor(color);
+        parent.addChild(label);
+    }
     return label;
 }
 
@@ -83,14 +85,13 @@ inline ui::Button* addTextButton(Node& parent,
                                  const std::function<void()>& action,
                                  int zOrder) {
     auto button = ui::Button::create();
-    if (!button) {
-        return nullptr;
+    if (button) {
+        button->setTitleText(text);
+        button->setTitleFontSize(fontSize);
+        button->setPosition(position);
+        button->addClickEventListener([action](Ref*) { action(); });
+        parent.addChild(button, zOrder);
     }
-    button->setTitleText(text);
-    button->setTitleFontSize(fontSize);
-    button->setPosition(position);
-    button->addClickEventListener([action](Ref*) { action(); });
-    parent.addChild(button, zOrder);
     return button;
 }
 
@@ -109,19 +110,26 @@ inline ui::Button* addButton(Node& parent,
                              Size size,
                              const std::function<void()>& action) {
     auto frame = DrawNode::create();
-    const Vec2 half(size.width / 2, size.height / 2);
-    drawPanel(*frame, position - half, position + half,
-              Color4F(.075f, .21f, .24f, 1), LINE);
-    parent.addChild(frame);
+    if (frame) {
+        const Vec2 half(size.width / 2, size.height / 2);
+        drawPanel(*frame, position - half, position + half,
+                  Color4F(.075f, .21f, .24f, 1), LINE);
+        parent.addChild(frame);
+    } else {
+        return nullptr;
+    }
+
     auto button = ui::Button::create();
-    button->ignoreContentAdaptWithSize(false);
-    button->setContentSize(size);
-    button->setPosition(position);
-    button->setTitleFontName("Arial");
-    button->setTitleFontSize(16);
-    button->setTitleText(text);
-    button->addClickEventListener([action](Ref*) { action(); });
-    parent.addChild(button);
+    if (button) {
+        button->ignoreContentAdaptWithSize(false);
+        button->setContentSize(size);
+        button->setPosition(position);
+        button->setTitleFontName("Arial");
+        button->setTitleFontSize(16);
+        button->setTitleText(text);
+        button->addClickEventListener([action](Ref*) { action(); });
+        parent.addChild(button);
+    }
     return button;
 }
 
@@ -162,8 +170,12 @@ inline cocos2d::Label* addStat(Node& parent,
                                int value) {
     const float centerY = parent.getContentSize().height / 2.0f;
 
-    if (auto art = addArt(parent, iconFile, Vec2(x, centerY))) {
+    auto art = addArt(parent, iconFile, Vec2(x, centerY));
+
+    if (art) {
         art->setScale(30.0f / art->getContentSize().width);
+    } else {
+        return nullptr;
     }
 
     auto label = addLabel(parent, std::to_string(value), 20,
@@ -191,11 +203,17 @@ inline cocos2d::Sprite* addBackground(Node& parent, const char* file) {
     return background;
 }
 
-inline void fadeIn(Node* scene, float duration = 0.3f) {
+/**
+ * @brief 使对象淡入
+ * @param node 需要淡入的对象
+ * @param duration 淡入时长, 默认 0.3s
+ */
+inline void fadeIn(Node* node, float duration = 0.3f) {
     const auto size = Director::getInstance()->getVisibleSize();
     auto cover =
         LayerColor::create(Color4B(0, 0, 0, 255), size.width, size.height);
-    scene->addChild(cover, 9999);
+
+    node->addChild(cover, 9999);
     cover->runAction(Sequence::create(FadeOut::create(duration),
                                       RemoveSelf::create(), nullptr));
 }

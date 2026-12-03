@@ -6,11 +6,11 @@
 #include <utility>
 
 // 工厂是唯一需要认识所有具体角色的地方。
-#include "core/roles/NoiseSwarmRole.h"
-#include "core/roles/TokenLeechRole.h"
 #include "core/roles/ClaudeRole.h"
 #include "core/roles/DeepSeekRole.h"
 #include "core/roles/GPTRole.h"
+#include "core/roles/NoiseSwarmRole.h"
+#include "core/roles/TokenLeechRole.h"
 
 BaseRole::BaseRole(RoleIdEnum id, std::string name, int maxHealth)
     : id(id),
