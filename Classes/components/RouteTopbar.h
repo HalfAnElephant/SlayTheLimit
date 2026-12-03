@@ -78,16 +78,16 @@ class RouteTopbar : public BaseTopbar {
         background = TOOLKITS::addTopbarBackground(*this);
         healthLabel = TOOLKITS::addTopbarStat(*this, "hud/heart.png", health);
         creditsLabel = TOOLKITS::addTopbarStat(*this, "hud/money.png", credits);
-        chapterLabel = TOOLKITS::addLabel(*this, "", 24, {});
+        chapterLabel = TOOLKITS::addLabel(*this, "", 48, {});
         actions = cocos2d::Node::create();
         if (!background || !healthLabel || !creditsLabel || !chapterLabel ||
             !actions) {
             return false;
         }
 
-        constexpr float BUTTON_WIDTH = 102.0f;
-        constexpr float BUTTON_HEIGHT = 34.0f;
-        constexpr float BUTTON_GAP = 19.0f;
+        constexpr float BUTTON_WIDTH = 204.0f;
+        constexpr float BUTTON_HEIGHT = 68.0f;
+        constexpr float BUTTON_GAP = 38.0f;
         const cocos2d::Size buttonSize(BUTTON_WIDTH, BUTTON_HEIGHT);
         // 按钮和各自的边框一起随右侧按钮组移动。
         actions->setContentSize({2 * BUTTON_WIDTH + BUTTON_GAP, BUTTON_HEIGHT});

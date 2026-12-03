@@ -34,7 +34,10 @@
 
 USING_NS_CC;
 
-static const cocos2d::Size DESIGN_RESOLUTION_SIZE = cocos2d::Size(1280, 720);
+static const cocos2d::Size DESIGN_RESOLUTION_SIZE = cocos2d::Size(1920, 1080);
+#ifdef CC_PLATFORM_PC
+static const cocos2d::Size INITIAL_WINDOW_SIZE = cocos2d::Size(1280, 720);
+#endif
 static const cocos2d::Size SMALL_RESOLUTION_SIZE = cocos2d::Size(480, 320);
 static const cocos2d::Size MEDIUM_RESOLUTION_SIZE = cocos2d::Size(1024, 768);
 static const cocos2d::Size LARGE_RESOLUTION_SIZE = cocos2d::Size(2048, 1536);
@@ -70,8 +73,8 @@ bool AppDelegate::applicationDidFinishLaunching() {
     if (!glView) {
 #ifdef CC_PLATFORM_PC
         auto desktopView = GLViewImpl::createWithRect(
-            "SlayTheLimit", cocos2d::Rect(0, 0, DESIGN_RESOLUTION_SIZE.width,
-                                          DESIGN_RESOLUTION_SIZE.height),
+            "SlayTheLimit", cocos2d::Rect(0, 0, INITIAL_WINDOW_SIZE.width,
+                                          INITIAL_WINDOW_SIZE.height),
             1.0f, true);
         if (!desktopView) {
             return false;
@@ -93,14 +96,9 @@ bool AppDelegate::applicationDidFinishLaunching() {
     director->setAnimationInterval(1.0f / 60);
 
     // 设置游戏布局使用的设计分辨率。
-#ifdef CC_PLATFORM_PC
-    constexpr auto resolutionPolicy = ResolutionPolicy::SHOW_ALL;
-#else
-    constexpr auto resolutionPolicy = ResolutionPolicy::NO_BORDER;
-#endif
     glView->setDesignResolutionSize(DESIGN_RESOLUTION_SIZE.width,
                                     DESIGN_RESOLUTION_SIZE.height,
-                                    resolutionPolicy);
+                                    ResolutionPolicy::SHOW_ALL);
     auto frameSize = glView->getFrameSize();
     // 窗口高度大于中档分辨率时，按高档尺寸计算内容缩放。
     if (frameSize.height > MEDIUM_RESOLUTION_SIZE.height) {
