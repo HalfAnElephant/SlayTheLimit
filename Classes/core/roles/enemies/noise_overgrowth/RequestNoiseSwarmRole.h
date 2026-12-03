@@ -1,14 +1,14 @@
-﻿// Classes/core/roles/enemies/noise_overgrowth/NoiseSwarmRole.h
-// 1151 请求噪声团（墨宝）。本文件不 include 任何 cocos2d 头文件。
+﻿// Classes/core/roles/enemies/noise_overgrowth/RequestNoiseSwarmRole.h
+// 1151 请求噪声团。本文件不 include 任何 cocos2d 头文件。
 
-#ifndef SLAY_THE_LIMIT_CORE_ROLES_ENEMIES_NOISE_OVERGROWTH_NOISE_SWARM_ROLE_H
-#define SLAY_THE_LIMIT_CORE_ROLES_ENEMIES_NOISE_OVERGROWTH_NOISE_SWARM_ROLE_H
+#ifndef SLAY_THE_LIMIT_CORE_ROLES_ENEMIES_NOISE_OVERGROWTH_REQUEST_NOISE_SWARM_ROLE_H
+#define SLAY_THE_LIMIT_CORE_ROLES_ENEMIES_NOISE_OVERGROWTH_REQUEST_NOISE_SWARM_ROLE_H
 
 #include "core/roles/enemies/Enemy.h"
 
-/** @brief 1151 请求噪声团（墨宝）（Inklet）。
+/** @brief 1151 请求噪声团（Request Noise Swarm）。
  *
- *  一个对象代表**一只**墨宝，遭遇时同时出场 3 只。
+ *  一个对象代表**一只**请求噪声团，遭遇时同时出场 3 只。
  *
  *  招式：
  *    刺击 Jab          3 伤害
@@ -21,7 +21,7 @@
  *  特性：自带滑溜 1，第一次被打时只掉 1 点血。所以打它们不要指望
  *  第一下就削掉血量，得先用小伤害把滑溜骗掉。
  */
-class NoiseSwarmRole final : public Enemy {
+class RequestNoiseSwarmRole final : public Enemy {
    public:
     // 额度区间 11-17，具体数值由工厂在区间内掷点决定。
     static constexpr int MIN_MAX_HEALTH = 11;
@@ -32,7 +32,7 @@ class NoiseSwarmRole final : public Enemy {
     static constexpr int GAZE_DAMAGE = 10;        // 锐利凝视
     static constexpr int SLIPPERY_STACKS = 1;     // 自带的滑溜层数
 
-    explicit NoiseSwarmRole(int maxHealth = MIN_MAX_HEALTH);
+    explicit RequestNoiseSwarmRole(int maxHealth = MIN_MAX_HEALTH);
 
     void rollIntent(BattleField& field, int slot) override;
 
@@ -48,4 +48,4 @@ class NoiseSwarmRole final : public Enemy {
     bool nextIsBig = false;
 };
 
-#endif  // SLAY_THE_LIMIT_CORE_ROLES_ENEMIES_NOISE_OVERGROWTH_NOISE_SWARM_ROLE_H
+#endif  // SLAY_THE_LIMIT_CORE_ROLES_ENEMIES_NOISE_OVERGROWTH_REQUEST_NOISE_SWARM_ROLE_H

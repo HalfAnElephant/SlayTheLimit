@@ -32,6 +32,13 @@ class Battle {
         return enemyRole->getCurrentIntent();
     }
     const std::vector<CardIdEnum>& getHand() const { return hand; }
+
+    // 消耗堆：本场战斗中已被消耗的牌，不参与任何洗牌。
+    const std::vector<CardIdEnum>& getExhaustPile() const { return exhaustPile; }
+
+    // 消耗堆张数。「陈年旧案」「契约终章」这类牌要靠它算数值，
+    // 所以单独开一个只读数字接口，调用方不用去碰容器。
+    int getExhaustCount() const { return static_cast<int>(exhaustPile.size()); }
     bool isOver() const {
         if (!getPlayer().isAlive()) {
             return true;  // 玩家倒下，战斗立刻结束
@@ -66,5 +73,11 @@ class Battle {
     std::vector<CardIdEnum> drawPile;
     std::vector<CardIdEnum> hand;
     std::vector<CardIdEnum> discardPile;
+
+    // 消耗堆。单独放一个容器，而不是和弃牌堆混在一起：
+    // 「抽牌堆空了把弃牌堆洗回来」那句只 swap drawPile 和 discardPile，
+    // 消耗堆天然被排除在外，不需要额外写判断。
+    std::vector<CardIdEnum> exhaustPile;
+
     BattleField field{{&playerRole}, {enemyRole}, 1, &discardPile, &randomEngine};
 };

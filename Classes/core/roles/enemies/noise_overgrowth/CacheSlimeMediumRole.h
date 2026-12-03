@@ -1,12 +1,12 @@
 ﻿// Classes/core/roles/enemies/noise_overgrowth/CacheSlimeMediumRole.h
-// 1122 缓存黏体（中）。本文件不 include 任何 cocos2d 头文件。
+// 1122 缓存黏体·中。本文件不 include 任何 cocos2d 头文件。
 
 #ifndef SLAY_THE_LIMIT_CORE_ROLES_ENEMIES_NOISE_OVERGROWTH_CACHE_SLIME_MEDIUM_ROLE_H
 #define SLAY_THE_LIMIT_CORE_ROLES_ENEMIES_NOISE_OVERGROWTH_CACHE_SLIME_MEDIUM_ROLE_H
 
 #include "core/roles/enemies/Enemy.h"
 
-/** @brief 1122 缓存黏体（中）（Cache Slime (M)）。
+/** @brief 1122 缓存黏体·中（Cache Slime M）。
  *
  *  固定两招交替，节奏完全可预测：
  *    黏糊射击  往弃牌堆洗入 2 张「黏液」

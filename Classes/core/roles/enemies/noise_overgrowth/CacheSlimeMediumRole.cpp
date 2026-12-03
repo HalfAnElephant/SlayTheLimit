@@ -2,7 +2,7 @@
 #include "core/roles/enemies/noise_overgrowth/CacheSlimeMediumRole.h"
 
 CacheSlimeMediumRole::CacheSlimeMediumRole(int maxHealth)
-    : Enemy(RoleIdEnum::CACHE_SLIME_M, "缓存黏体（中）", maxHealth) {}
+    : Enemy(RoleIdEnum::CACHE_SLIME_M, "缓存黏体·中", maxHealth) {}
 
 void CacheSlimeMediumRole::rollIntent(BattleField& field, int) {
     // 「黏糊射击 → 团块射击」交替，第 1 回合是黏糊射击。
@@ -15,10 +15,11 @@ void CacheSlimeMediumRole::rollIntent(BattleField& field, int) {
 }
 
 std::string CacheSlimeMediumRole::getSpritePath() const {
-    // TODO: 缓存黏体的立绘还没画，先借请求噪声团的图占位。
-    return "characters/NoiseSwarm/portrait.png";
+    // 占位立绘。画好之后直接替换同名文件即可，不用改代码。
+    return "characters/enemies/noise_overgrowth/CacheSlimeMedium/portrait.png";
 }
 
 const char* CacheSlimeMediumRole::getAnimationFile() const {
-    return "characters/NoiseSwarm/sheets/animations.plist";
+    // 还没有专属帧动画，走静态立绘。
+    return "";
 }

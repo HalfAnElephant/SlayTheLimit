@@ -1,10 +1,10 @@
-﻿// Classes/core/roles/enemies/noise_overgrowth/DefectSporeRole.cpp
-#include "core/roles/enemies/noise_overgrowth/DefectSporeRole.h"
+﻿// Classes/core/roles/enemies/noise_overgrowth/BugSporeRole.cpp
+#include "core/roles/enemies/noise_overgrowth/BugSporeRole.h"
 
-DefectSporeRole::DefectSporeRole(int maxHealth)
-    : Enemy(RoleIdEnum::DEFECT_SPORE, "缺陷孢子", maxHealth) {}
+BugSporeRole::BugSporeRole(int maxHealth)
+    : Enemy(RoleIdEnum::BUG_SPORE, "缺陷孢子", maxHealth) {}
 
-void DefectSporeRole::rollIntent(BattleField& field, int) {
+void BugSporeRole::rollIntent(BattleField& field, int) {
     // 首回合只在「脆弱孢子 / 猛砸」里二选一。
     // 易伤孢子要第 2 次行动才解锁，所以首回合不会出现。
     if (field.turn == 1) {
@@ -32,7 +32,7 @@ void DefectSporeRole::rollIntent(BattleField& field, int) {
     useMove(options[nextRandom(field, count)], field.turn);
 }
 
-void DefectSporeRole::useMove(MoveEnum move, int turn) {
+void BugSporeRole::useMove(MoveEnum move, int turn) {
     // 只有猛砸会锁住下一回合的自己，其余招式出完就解除锁定。
     lastWasSmash = (move == MoveEnum::SMASH);
 
@@ -58,11 +58,12 @@ void DefectSporeRole::useMove(MoveEnum move, int turn) {
     }
 }
 
-std::string DefectSporeRole::getSpritePath() const {
-    // TODO: 飞蝇菌子的立绘还没画，先借请求噪声团的图占位。
-    return "characters/NoiseSwarm/portrait.png";
+std::string BugSporeRole::getSpritePath() const {
+    // 占位立绘。画好之后直接替换同名文件即可，不用改代码。
+    return "characters/enemies/noise_overgrowth/BugSpore/portrait.png";
 }
 
-const char* DefectSporeRole::getAnimationFile() const {
-    return "characters/NoiseSwarm/sheets/animations.plist";
+const char* BugSporeRole::getAnimationFile() const {
+    // 还没有专属帧动画，走静态立绘。
+    return "";
 }
