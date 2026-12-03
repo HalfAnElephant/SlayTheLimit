@@ -37,6 +37,9 @@
 USING_NS_CC;
 
 static const cocos2d::Size DESIGN_RESOLUTION_SIZE = cocos2d::Size(1920, 1080);
+#ifdef CC_PLATFORM_PC
+static const cocos2d::Size INITIAL_WINDOW_SIZE = cocos2d::Size(1280, 720);
+#endif
 static const cocos2d::Size SMALL_RESOLUTION_SIZE = cocos2d::Size(480, 320);
 static const cocos2d::Size MEDIUM_RESOLUTION_SIZE = cocos2d::Size(1024, 768);
 static const cocos2d::Size LARGE_RESOLUTION_SIZE = cocos2d::Size(2048, 1536);
@@ -72,8 +75,8 @@ bool AppDelegate::applicationDidFinishLaunching() {
     if (!glView) {
 #ifdef CC_PLATFORM_PC
         auto desktopView = GLViewImpl::createWithRect(
-            "SlayTheLimit", cocos2d::Rect(0, 0, DESIGN_RESOLUTION_SIZE.width,
-                                          DESIGN_RESOLUTION_SIZE.height),
+            "SlayTheLimit", cocos2d::Rect(0, 0, INITIAL_WINDOW_SIZE.width,
+                                          INITIAL_WINDOW_SIZE.height),
             1.0f, true);
         if (!desktopView) {
             return false;
