@@ -25,14 +25,14 @@ class BattleView : public cocos2d::Node {
    public:
     static BattleView* create(
         Battle& battle,
-        const cocos2d::Rect& visible,
+        const cocos2d::Size& size,
         const char* backgroundFile,
         int credits = 0,
         const std::function<void(bool, int)>& onBattleFinished = {},
         const std::function<void(int)>& showMap = {}) {
         // 此处开始
         std::unique_ptr<BattleView> view(new BattleView);
-        if (!view->initialize(battle, visible, backgroundFile, credits,
+        if (!view->initialize(battle, size, backgroundFile, credits,
                               onBattleFinished, showMap)) {
             return nullptr;
         }
@@ -90,11 +90,11 @@ class BattleView : public cocos2d::Node {
     /**
      * @brief 初始化 BattleView。
      * @param battle 当前的战斗对象。
-     * @param visible 可见区域的矩形。
+     * @param size 场景的设计尺寸。
      * @return 如果初始化成功，返回 true；否则返回 false。
      */
     bool initialize(Battle& battle,
-                    const cocos2d::Rect& visible,
+                    const cocos2d::Size& size,
                     const char* backgroundFile,
                     int credits,
                     const std::function<void(bool, int)>& onBattleFinished,
@@ -103,9 +103,8 @@ class BattleView : public cocos2d::Node {
             return false;
         }
 
-        setPosition(visible.origin.x, visible.origin.y);
-        setContentSize(visible.size);
-        const auto [width, height] = visible.size;
+        setContentSize(size);
+        const auto& [width, height] = size;
 
         TOOLKITS::addBackground(*this, backgroundFile);
 
@@ -113,12 +112,12 @@ class BattleView : public cocos2d::Node {
         topBar = BattleTopBar::create(player.getHealth(), credits);
         roleSprite = AnimatedRoleSprite::create(
             player.getSpritePath(), player.getAnimationFile(), 1.5f);
-        statusLabel = cocos2d::Label::createWithSystemFont("", "Arial", 22);
-        hand = BattleHand::create(visible.size);
+        statusLabel = cocos2d::Label::createWithSystemFont("", "Arial", 33);
+        hand = BattleHand::create(size);
         if (!topBar || !roleSprite || !statusLabel || !hand) {
             return false;
         }
-        if (!buildEnemyWidgets(battle, visible)) {
+        if (!buildEnemyWidgets(battle, size)) {
             return false;
         }
 
@@ -132,7 +131,7 @@ class BattleView : public cocos2d::Node {
                 showMap(battle.getPlayer().getHealth());
             };
             if (!TOOLKITS::addTextButton(*this, "路线图 [M]",
-                                         {width - 69.0f, height - 24.0f}, 17,
+                                         {width - 103.5f, height - 36.0f}, 25.5f,
                                          openMap, 11)) {
                 return false;
             }
@@ -151,11 +150,9 @@ class BattleView : public cocos2d::Node {
         // 管理角色
         roleSprite->setScale(0.6f);
         const float leftExtent = roleSprite->getLeftExtent();
-        roleSprite->setPosition(16.0f + leftExtent * roleSprite->getScaleX(),
+        roleSprite->setPosition(24.0f + leftExtent * roleSprite->getScaleX(),
                                 height * 0.45f);
         addChild(roleSprite, 1);
-
-        // 玩家状态放左上角，给敌人那一列让出位置。
 
         // 监听动画帧显示事件，以便在敌人攻击时触发受击动画。
         auto impactListener = cocos2d::EventListenerCustom::create(
@@ -173,7 +170,9 @@ class BattleView : public cocos2d::Node {
         getEventDispatcher()->addEventListenerWithSceneGraphPriority(
             impactListener, this);
 
-        statusLabel->enableShadow(cocos2d::Color4B(11, 20, 32, 255));
+        // 玩家状态放左上角，给敌人那一列让出位置。
+        statusLabel->enableShadow(cocos2d::Color4B(11, 20, 32, 255),
+                                  {3.0f, -3.0f});
         statusLabel->setAnchorPoint({0.0f, 0.5f});
         statusLabel->setPosition(width * 0.30f, height * 0.74f);
         addChild(statusLabel, 2);
@@ -240,7 +239,7 @@ class BattleView : public cocos2d::Node {
         if (!endTurnButton) {
             return false;
         }
-        endTurnButton->setPosition({width - 74.0f, 72.0f});
+        endTurnButton->setPosition({width - 111.0f, 108.0f});
         addChild(endTurnButton, 2);
         addChild(hand, 2);
         refresh(battle);
@@ -253,9 +252,8 @@ class BattleView : public cocos2d::Node {
      * 站位号决定横向位置：**0 号位（主位）排最右**，站位号越大越靠左。
      * 所以敌人是从右往左读的，玩家在左边，主位离玩家最远。
      */
-    bool buildEnemyWidgets(Battle& battle, const cocos2d::Rect& visible) {
-        const float width = visible.size.width;
-        const float height = visible.size.height;
+    bool buildEnemyWidgets(Battle& battle, const cocos2d::Size& size) {
+        const auto& [width, height] = size;
         const int count = battle.getEnemyCount();
         if (count <= 0) {
             return false;
@@ -267,8 +265,8 @@ class BattleView : public cocos2d::Node {
         const float centerY = height * 0.44f;
         // 人多了就缩小，三只并排也不重叠。
         const float scale = count <= 1 ? 0.62f : (count == 2 ? 0.54f : 0.46f);
-        const float fontSize = count <= 1 ? 22.0f : 16.0f;
-        constexpr float ENEMY_HP_BAR_Y_BIAS = -175.0f;
+        const float fontSize = count <= 1 ? 33.0f : 24.0f;
+        constexpr float ENEMY_HP_BAR_Y_BIAS = -262.5f;
 
         for (int i = 0; i < count; ++i) {
             const auto& enemy = battle.getEnemyAt(i);
@@ -304,22 +302,23 @@ class BattleView : public cocos2d::Node {
             // 再兜一个下限，别掉进手牌区。
             const float spriteHeight = sprite->getContentSize().height * scale;
             const float labelY =
-                std::max(118.0f, centerY - spriteHeight * 0.5f - 26.0f);
+                std::max(177.0f, centerY - spriteHeight * 0.5f - 39.0f);
 
             auto* label =
                 cocos2d::Label::createWithSystemFont("", "Arial", fontSize);
-            label->enableShadow(cocos2d::Color4B(11, 20, 32, 255));
+            label->enableShadow(cocos2d::Color4B(11, 20, 32, 255),
+                                {3.0f, -3.0f});
             label->setPosition(x, labelY);
             addChild(label, 2);
 
             // 选中标记：一个朝下的小三角，只有当前目标那个可见。
             auto* marker = cocos2d::DrawNode::create();
-            const cocos2d::Vec2 triangle[] = {{-9.0f, 0.0f},
-                                              {9.0f, 0.0f},
-                                              {0.0f, -13.0f}};
+            const cocos2d::Vec2 triangle[] = {{-13.5f, 0.0f},
+                                              {13.5f, 0.0f},
+                                              {0.0f, -19.5f}};
             marker->drawSolidPoly(triangle, 3,
                                   cocos2d::Color4F(1.0f, 0.84f, 0.28f, 1.0f));
-            marker->setPosition(x, labelY + 34.0f);
+            marker->setPosition(x, labelY + 51.0f);
             addChild(marker, 3);
 
             // 点击立绘 = 选目标。用一层透明的 Layout 接点击，

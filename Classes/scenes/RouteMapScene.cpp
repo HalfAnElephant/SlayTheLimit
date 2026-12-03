@@ -39,27 +39,13 @@ bool RouteMapScene::init() {
     if (!Scene::init()) {
         return false;
     }
-    const auto visible = Director::getInstance()
-                             ->getOpenGLView()
-                             ->getVisibleRect();  // 获取可见区域的矩形
-
     addBackground(*this, "route/map-background.png");
 
-    canvas = Node::create();
-    canvas->setContentSize({WIDTH, HEIGHT});
-    const float scale =
-        std::min(visible.size.width / WIDTH, visible.size.height / HEIGHT);
-    canvas->setScale(scale);
-    canvas->setPosition(visible.origin +
-                        Vec2((visible.size.width - WIDTH * scale) / 2,
-                             (visible.size.height - HEIGHT * scale) / 2));
-    addChild(canvas);
-
     auto panel = DrawNode::create();
-    drawPanel(*panel, {27, 30}, {697, 474}, Color4F(.03f, .085f, .11f, .40f),
+    drawPanel(*panel, {54, 60}, {1394, 948}, Color4F(.03f, .085f, .11f, .40f),
               LINE);
-    drawPanel(*panel, {716, 30}, {933, 474}, PANEL, LINE);
-    canvas->addChild(panel);
+    drawPanel(*panel, {1432, 60}, {1866, 948}, PANEL, LINE);
+    addChild(panel);
 
     topbar = RouteTopbar::create(
         health, credits, preview ? "返回战斗" : "返回主菜单",
@@ -75,28 +61,28 @@ bool RouteMapScene::init() {
         return false;
     }
     topbar->setAnchorPoint({0.0f, 1.0f});
-    topbar->setPosition(0.0f, HEIGHT);
-    canvas->addChild(topbar, 10);
+    topbar->setPosition(0.0f, getContentSize().height);
+    addChild(topbar, 10);
 
-    addLabel(*canvas, "路线图例", 21, {740, 444});
+    addLabel(*this, "路线图例", 42, {1480, 888});
     for (std::size_t index = 1; index < ROOM_ICONS.size() - 1; ++index) {
         const auto& entry = ROOM_ICONS[index];
-        const float y = 403.0f - 39.0f * static_cast<float>(index - 1);
-        addArt(*canvas, entry.icon, {754, y}, {28, 28});
-        addLabel(*canvas, entry.label, 16, {780, y}, SUBTLE);
+        const float y = 806.0f - 78.0f * static_cast<float>(index - 1);
+        addArt(*this, entry.icon, {1508, y}, {56, 56});
+        addLabel(*this, entry.label, 32, {1560, y}, SUBTLE);
     }
-    addButton(*canvas, "查看首领", {824, 133}, {168, 34},
+    addButton(*this, "查看首领", {1648, 266}, {336, 68},
               [this] { scroll->scrollToTop(.3f, true); });
-    progress = addLabel(*canvas, "", 17, {741, 94}, ACCENT);
-    addLabel(*canvas, "滚轮 / 拖动查看路线", 14, {741, 55}, SUBTLE);
+    progress = addLabel(*this, "", 34, {1482, 188}, ACCENT);
+    addLabel(*this, "滚轮 / 拖动查看路线", 28, {1482, 110}, SUBTLE);
 
     scroll = ui::ScrollView::create();
     scroll->setContentSize({MAP_WIDTH, MAP_HEIGHT});
     scroll->setAnchorPoint({0, 0});
-    scroll->setPosition({27, 30});
+    scroll->setPosition({54, 60});
     scroll->setDirection(ui::ScrollView::Direction::VERTICAL);
     scroll->setBounceEnabled(false);
-    canvas->addChild(scroll);
+    addChild(scroll);
 
     auto mouse = EventListenerMouse::create();
     mouse->onMouseScroll = [this](EventMouse* event) {
@@ -108,7 +94,7 @@ bool RouteMapScene::init() {
             return;
         }
         const float position = scroll->getInnerContainerPosition().y;
-        const float delta = -std::clamp(event->getScrollY(), -12.0f, 12.0f) * 27;
+        const float delta = -std::clamp(event->getScrollY(), -12.0f, 12.0f) * 54;
         scroll->jumpToPercentVertical(
             std::clamp(100 + 100 * (position - delta) / range, 0.0f, 100.0f));
     };
@@ -188,7 +174,7 @@ void RouteMapScene::buildMap() {
 
     for (std::size_t row = 0; row < floors.size(); ++row) {
         const float y = roomPosition(static_cast<int>(row), 0).y;
-        addLabel(*scroll, std::to_string(row + 1), 13, {22, y}, SUBTLE, true);
+        addLabel(*scroll, std::to_string(row + 1), 26, {44, y}, SUBTLE, true);
         for (int lane = 0; lane < RouteMap::LANES; ++lane) {
             const auto kind = floors[row][lane].kind;
             if (kind == RoomKind::INACTIVE) {
@@ -196,7 +182,7 @@ void RouteMapScene::buildMap() {
             }
             const auto* icon = roomIcon(kind).icon;
             auto button = ui::Button::create(icon, icon, icon);
-            const float size = kind == RoomKind::BOSS ? 78 : 48;
+            const float size = kind == RoomKind::BOSS ? 156 : 96;
             button->setScale(size / button->getContentSize().width);
             button->setPosition(roomPosition(static_cast<int>(row), lane));
             button->setPropagateTouchEvents(true);
@@ -206,11 +192,11 @@ void RouteMapScene::buildMap() {
             scroll->addChild(button);
             roomButtons[row][lane] = button;
             if (kind == RoomKind::BOSS) {
-                addLabel(*scroll, CHAPTERS[chapter].boss, 17,
-                         {button->getPositionX() + 51, y}, TEXT_COLOR);
+                addLabel(*scroll, CHAPTERS[chapter].boss, 34,
+                         {button->getPositionX() + 102, y}, TEXT_COLOR);
             } else if (kind == RoomKind::REWARD) {
-                addLabel(*scroll, "章节奖励", 15,
-                         {button->getPositionX() + 32, y}, SUBTLE);
+                addLabel(*scroll, "章节奖励", 30,
+                         {button->getPositionX() + 64, y}, SUBTLE);
             }
         }
     }
@@ -242,7 +228,7 @@ void RouteMapScene::paintMap() {
     lines->clear();
     for (int row = 0; row < static_cast<int>(floors.size()); ++row) {
         const float y = roomPosition(row, 0).y;
-        lines->drawSegment({39, y - 32}, {MAP_WIDTH - 22, y - 32}, .35f,
+        lines->drawSegment({78, y - 64}, {MAP_WIDTH - 44, y - 64}, .7f,
                            Color4F(.23f, .44f, .48f, .28f));
         for (int lane = 0; lane < RouteMap::LANES; ++lane) {
             if (!roomButtons[row][lane]) {
@@ -263,11 +249,11 @@ void RouteMapScene::paintMap() {
                                   canEnter(row + 1, to);
                 const auto target = roomPosition(row + 1, to);
                 const auto direction = (target - point).getNormalized();
-                const float end = point.distance(target) - 22;
-                for (float distance = 23; distance < end;
-                     distance += followed ? 6 : 8) {
+                const float end = point.distance(target) - 44;
+                for (float distance = 46; distance < end;
+                     distance += followed ? 12 : 16) {
                     lines->drawDot(point + direction * distance,
-                                   followed || next ? 1.6f : 1.15f,
+                                   followed || next ? 3.2f : 2.3f,
                                    followed ? VISITED
                                    : next   ? REACHABLE
                                             : DIM);
@@ -285,16 +271,16 @@ void RouteMapScene::paintMap() {
                 row < static_cast<int>(route.size()) && route[row] == lane;
             const bool open = canEnter(row, lane);
             const bool boss = floors[row][lane].kind == RoomKind::BOSS;
-            const float radius = boss ? 35 : 23;
+            const float radius = boss ? 70 : 46;
             const auto point = roomPosition(row, lane);
             lines->drawSolidCircle(point, radius, 0, 28, PANEL);
             if (walked || open) {
-                lines->drawCircle(point, radius + 3, 0, 32, false,
+                lines->drawCircle(point, radius + 6, 0, 32, false,
                                   walked ? VISITED : REACHABLE);
             }
             const bool active = row == pendingFloor && lane == pendingLane;
             if (active) {
-                lines->drawCircle(point, radius + 4, 0, 32, false, REACHABLE);
+                lines->drawCircle(point, radius + 8, 0, 32, false, REACHABLE);
             }
             button->setTouchEnabled(open && !preview);
             button->setOpacity(open || walked || active ? 255
@@ -307,7 +293,7 @@ void RouteMapScene::paintMap() {
 void RouteMapScene::focusCurrentFloor(bool animated) {
     const float range = scroll->getInnerContainerSize().height - MAP_HEIGHT;
     const float offset = std::clamp(
-        FIRST_ROW + (static_cast<float>(route.size()) - 1) * FLOOR_GAP - 122,
+        FIRST_ROW + (static_cast<float>(route.size()) - 1) * FLOOR_GAP - 244,
         0.0f, std::max(range, 0.0f));
     const float percent = range > 0 ? 100 * (1 - offset / range) : 100;
     if (animated && range > 0) {
@@ -616,26 +602,27 @@ void RouteMapScene::showRoom(const char* title,
                              std::vector<RoomOption> options) {
     assert(!modal);
     auto overlay = ui::Layout::create();
-    overlay->setContentSize({WIDTH, HEIGHT});
+    const auto& size = getContentSize();
+    overlay->setContentSize(size);
     overlay->setTouchEnabled(true);
     overlay->setSwallowTouches(true);
     auto shade = DrawNode::create();
-    shade->drawSolidRect({0, 0}, {WIDTH, HEIGHT},
+    shade->drawSolidRect({0, 0}, {size.width, size.height},
                          Color4F(.012f, .029f, .043f, .86f));
-    drawPanel(*shade, {173, 52}, {787, 488}, PANEL, LINE);
-    shade->drawSolidRect({173, 484}, {301, 488}, REACHABLE);
+    drawPanel(*shade, {346, 104}, {1574, 976}, PANEL, LINE);
+    shade->drawSolidRect({346, 968}, {602, 976}, REACHABLE);
     overlay->addChild(shade);
-    addLabel(*overlay, title, 27, {480, 453}, TEXT_COLOR, true);
-    addArt(*overlay, art, {480, 330}, {390, 187});
-    auto body = addLabel(*overlay, description, 17,
-                         {480, art ? 214.0f : 359.0f}, SUBTLE, true);
-    body->setDimensions(550, 46);
+    addLabel(*overlay, title, 54, {960, 906}, TEXT_COLOR, true);
+    addArt(*overlay, art, {960, 660}, {780, 374});
+    auto body = addLabel(*overlay, description, 34,
+                         {960, art ? 428.0f : 718.0f}, SUBTLE, true);
+    body->setDimensions(1100, 92);
     body->setHorizontalAlignment(TextHAlignment::CENTER);
     body->setVerticalAlignment(TextVAlignment::CENTER);
     for (std::size_t index = 0; index < options.size(); ++index) {
         auto [label, action] = std::move(options[index]);
-        addButton(*overlay, label, {480, 157 - 38 * static_cast<float>(index)},
-                  {511, 33}, [this, action = std::move(action)] {
+        addButton(*overlay, label, {960, 314 - 76 * static_cast<float>(index)},
+                  {1022, 66}, [this, action = std::move(action)] {
                       const auto complete = action;
                       auto previous = modal;
                       modal = nullptr;
@@ -644,5 +631,5 @@ void RouteMapScene::showRoom(const char* title,
                   });
     }
     modal = overlay;
-    canvas->addChild(overlay, 20);
+    addChild(overlay, 20);
 }

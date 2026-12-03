@@ -16,7 +16,7 @@
 class BattleHand : public cocos2d::Node {
    private:
     // 扇形布局。长度用游戏坐标单位，角度用度。
-    static constexpr float FAN_RADIUS = 1000.0f;  // 圆心到牌中心的距离。
+    static constexpr float FAN_RADIUS = 1500.0f;  // 圆心到牌中心的距离。
     static constexpr float MAX_ADJACENT_ANGLE =
         6.0f;  // 静止时相邻牌的角度差上限。
     static constexpr float MAX_FAN_HALF_ANGLE =
@@ -28,7 +28,7 @@ class BattleHand : public cocos2d::Node {
     static constexpr float HOVER_NEIGHBOR_ANGLE =
         1.0f;  // 两侧牌向外转动的角度（度）。
     static constexpr float HOVER_LIFT =
-        32.0f;  // 悬浮牌向上移动的距离（游戏坐标单位）。
+        48.0f;  // 悬浮牌向上移动的距离（游戏坐标单位）。
     static constexpr float HOVER_SCALE = 1.38f;  // 悬浮牌的尺寸倍数。
 
    public:

@@ -81,8 +81,7 @@ bool BattleScene::init() {
         return false;
     }
 
-    const auto visible =
-        Director::getInstance()->getOpenGLView()->getVisibleRect();
+    const auto& [width, height] = getContentSize();
     const char* backgroundFile = "backgrounds/prompt-gateway.png";
     switch (chapter) {
         case BattleChapterEnum::PROMPT_GATEWAY:
@@ -97,18 +96,20 @@ bool BattleScene::init() {
             backgroundFile = "backgrounds/root-kernel.png";
             break;
     }
-    auto view = BattleView::create(battle, visible, backgroundFile, credits,
-                                   onBattleFinished, showMap);
+    auto view = BattleView::create(battle, getContentSize(), backgroundFile,
+                                   credits, onBattleFinished, showMap);
     if (!view) {
         return false;
     }
     addChild(view);
-    TOOLKITS::addButton(*this, "返回菜单", {visible.size.width - 170, visible.size.height - 25},
-                      {80, 40}, [] {
-                        auto director = Director::getInstance();
-                        director->popToRootScene();
-                        director->replaceScene(SceneSwitch::createScene());
-                      });
+    TOOLKITS::addButton(
+        *this, "返回菜单", {width - 255.0f, height - 37.5f}, {120, 60},
+        [] {
+            auto director = Director::getInstance();
+            director->popToRootScene();
+            director->replaceScene(SceneSwitch::createScene());
+        },
+        24.0f);
 
     return true;
 }

@@ -75,7 +75,6 @@ class RouteMapScene : public cocos2d::Scene {
     std::vector<int> seenEvents;
     std::vector<std::array<cocos2d::ui::Button*, RouteMap::LANES>> roomButtons;
     std::vector<std::array<RoomKindEnum, RouteMap::LANES>> revealedRooms;
-    cocos2d::Node* canvas = nullptr;
     cocos2d::Node* modal = nullptr;
     cocos2d::ui::ScrollView* scroll = nullptr;
     cocos2d::DrawNode* lines = nullptr;

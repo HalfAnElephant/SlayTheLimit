@@ -14,7 +14,7 @@ class EndTurnButton : public cocos2d::ui::Button {
             return nullptr;
         }
         button->setTitleText("结束回合");
-        button->setTitleFontSize(20);
+        button->setTitleFontSize(30);
         button->addClickEventListener([onClick](cocos2d::Ref*) { onClick(); });
         button->autorelease();
         return button.release();
