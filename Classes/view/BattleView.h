@@ -22,14 +22,14 @@ class BattleView : public cocos2d::Node {
    public:
     static BattleView* create(
         Battle& battle,
-        const cocos2d::Rect& visible,
+        const cocos2d::Size& size,
         const char* backgroundFile,
         int credits = 0,
         const std::function<void(bool, int)>& onBattleFinished = {},
         const std::function<void(int)>& showMap = {}) {
         // 此处开始
         std::unique_ptr<BattleView> view(new BattleView);
-        if (!view->initialize(battle, visible, backgroundFile, credits,
+        if (!view->initialize(battle, size, backgroundFile, credits,
                               onBattleFinished, showMap)) {
             return nullptr;
         }
@@ -59,11 +59,11 @@ class BattleView : public cocos2d::Node {
     /**
      * @brief 初始化 BattleView。
      * @param battle 当前的战斗对象。
-     * @param visible 可见区域的矩形。
+     * @param size 场景的设计尺寸。
      * @return 如果初始化成功，返回 true；否则返回 false。
      */
     bool initialize(Battle& battle,
-                    const cocos2d::Rect& visible,
+                    const cocos2d::Size& size,
                     const char* backgroundFile,
                     int credits,
                     const std::function<void(bool, int)>& onBattleFinished,
@@ -72,10 +72,8 @@ class BattleView : public cocos2d::Node {
             return false;
         }
 
-        setPosition(visible.origin.x, visible.origin.y);
-        setContentSize(visible.size);
-        const auto [width, height] = visible.size;
-        const float centerY = height / 2.0f;
+        setContentSize(size);
+        const auto& [width, height] = size;
 
         TOOLKITS::addBackground(*this, backgroundFile);
 
@@ -86,8 +84,8 @@ class BattleView : public cocos2d::Node {
                                                 player.getAnimationFile());
         enemySprite = AnimatedRoleSprite::create(enemy.getSpritePath(),
                                                  enemy.getAnimationFile());
-        statusLabel = cocos2d::Label::createWithSystemFont("", "Arial", 22);
-        hand = BattleHand::create(visible.size);
+        statusLabel = cocos2d::Label::createWithSystemFont("", "Arial", 33);
+        hand = BattleHand::create(size);
         if (!topBar || !roleSprite || !enemySprite || !statusLabel || !hand) {
             return false;
         }
@@ -101,7 +99,7 @@ class BattleView : public cocos2d::Node {
                 showMap(battle.getPlayer().getHealth());
             };
             if (!TOOLKITS::addTextButton(*this, "路线图 [M]",
-                                         {width - 69.0f, height - 24.0f}, 17,
+                                         {width - 103.5f, height - 36.0f}, 25.5f,
                                          openMap, 11)) {
                 return false;
             }
@@ -120,7 +118,7 @@ class BattleView : public cocos2d::Node {
         // 管理角色
         roleSprite->setScale(0.6f);
         const float leftExtent = roleSprite->getLeftExtent();
-        roleSprite->setPosition(16.0f + leftExtent * roleSprite->getScaleX(),
+        roleSprite->setPosition(24.0f + leftExtent * roleSprite->getScaleX(),
                                 height * 0.45f);
         addChild(roleSprite, 1);
 
@@ -149,7 +147,8 @@ class BattleView : public cocos2d::Node {
         getEventDispatcher()->addEventListenerWithSceneGraphPriority(
             impactListener, this);
 
-        statusLabel->enableShadow(cocos2d::Color4B(11, 20, 32, 255));
+        statusLabel->enableShadow(cocos2d::Color4B(11, 20, 32, 255),
+                                  {3.0f, -3.0f});
         statusLabel->setPosition(width * 0.53f, height * 0.63f);
         addChild(statusLabel, 2);
 
@@ -187,7 +186,7 @@ class BattleView : public cocos2d::Node {
         if (!endTurnButton) {
             return false;
         }
-        endTurnButton->setPosition({width - 74.0f, 72.0f});
+        endTurnButton->setPosition({width - 111.0f, 108.0f});
         addChild(endTurnButton, 2);
         addChild(hand, 2);
         refresh(battle);

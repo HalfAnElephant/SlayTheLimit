@@ -26,6 +26,8 @@
 #include "scenes/RouteMapScene.h"
 #include "view/SceneSwitch.h"
 
+#include <numeric>
+
 // #define USE_AUDIO_ENGINE 1
 
 #if USE_AUDIO_ENGINE
@@ -34,7 +36,10 @@
 
 USING_NS_CC;
 
-static const cocos2d::Size DESIGN_RESOLUTION_SIZE = cocos2d::Size(1280, 720);
+static const cocos2d::Size DESIGN_RESOLUTION_SIZE = cocos2d::Size(1920, 1080);
+#ifdef CC_PLATFORM_PC
+static const cocos2d::Size INITIAL_WINDOW_SIZE = cocos2d::Size(1280, 720);
+#endif
 static const cocos2d::Size SMALL_RESOLUTION_SIZE = cocos2d::Size(480, 320);
 static const cocos2d::Size MEDIUM_RESOLUTION_SIZE = cocos2d::Size(1024, 768);
 static const cocos2d::Size LARGE_RESOLUTION_SIZE = cocos2d::Size(2048, 1536);
@@ -68,12 +73,32 @@ bool AppDelegate::applicationDidFinishLaunching() {
     auto director = Director::getInstance();
     auto glView = director->getOpenGLView();
     if (!glView) {
-#if (CC_TARGET_PLATFORM == CC_PLATFORM_WIN32) || \
-    (CC_TARGET_PLATFORM == CC_PLATFORM_MAC) ||   \
-    (CC_TARGET_PLATFORM == CC_PLATFORM_LINUX)
-        glView = GLViewImpl::createWithRect(
-            "SlayTheLimit", cocos2d::Rect(0, 0, DESIGN_RESOLUTION_SIZE.width,
-                                          DESIGN_RESOLUTION_SIZE.height));
+#ifdef CC_PLATFORM_PC
+        auto desktopView = GLViewImpl::createWithRect(
+            "SlayTheLimit", cocos2d::Rect(0, 0, INITIAL_WINDOW_SIZE.width,
+                                          INITIAL_WINDOW_SIZE.height),
+            1.0f, true);
+        if (!desktopView) {
+            return false;
+        }
+        const int designWidth = static_cast<int>(DESIGN_RESOLUTION_SIZE.width);
+        const int designHeight = static_cast<int>(DESIGN_RESOLUTION_SIZE.height);
+        const int divisor = std::gcd(designWidth, designHeight);
+        const int ratioWidth = designWidth / divisor;
+        const int ratioHeight = designHeight / divisor;
+        glfwSetWindowAspectRatio(desktopView->getWindow(), ratioWidth, ratioHeight);
+
+        // 系统可能压缩初始窗口的某一边，按实际可用尺寸等比缩小。
+        int windowWidth = 0;
+        int windowHeight = 0;
+        glfwGetWindowSize(desktopView->getWindow(), &windowWidth, &windowHeight);
+        if (windowWidth * ratioHeight != windowHeight * ratioWidth) {
+            const int units = MIN(windowWidth / ratioWidth, windowHeight / ratioHeight);
+            if (units > 0) {
+                desktopView->setFrameSize(units * ratioWidth, units * ratioHeight);
+            }
+        }
+        glView = desktopView;
 #else
         glView = GLViewImpl::create("SlayTheLimit");
 #endif
@@ -88,7 +113,7 @@ bool AppDelegate::applicationDidFinishLaunching() {
     // 设置游戏布局使用的设计分辨率。
     glView->setDesignResolutionSize(DESIGN_RESOLUTION_SIZE.width,
                                     DESIGN_RESOLUTION_SIZE.height,
-                                    ResolutionPolicy::NO_BORDER);
+                                    ResolutionPolicy::SHOW_ALL);
     auto frameSize = glView->getFrameSize();
     // 窗口高度大于中档分辨率时，按高档尺寸计算内容缩放。
     if (frameSize.height > MEDIUM_RESOLUTION_SIZE.height) {

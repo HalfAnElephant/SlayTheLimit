@@ -10,7 +10,7 @@
 
 class CardButton : public cocos2d::ui::Button {
    public:
-    inline static const cocos2d::Size CARD_SIZE{126.0f, 177.0f};
+    inline static const cocos2d::Size CARD_SIZE{189.0f, 265.5f};
 
     /**
      * @brief 创建一个卡牌按钮实例。

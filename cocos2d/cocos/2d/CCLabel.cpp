@@ -53,6 +53,18 @@ NS_CC_BEGIN
 
 
 namespace {
+    // shortcut: Fixed density covers the default window; use framebuffer-based density for larger windows.
+    constexpr float SYSTEM_FONT_RASTER_SCALE = 3.0f;
+
+    FontDefinition systemFontRasterDefinition(FontDefinition definition)
+    {
+        definition._fontSize *= SYSTEM_FONT_RASTER_SCALE;
+        definition._dimensions.width *= SYSTEM_FONT_RASTER_SCALE;
+        definition._dimensions.height *= SYSTEM_FONT_RASTER_SCALE;
+        definition._stroke._strokeSize *= SYSTEM_FONT_RASTER_SCALE;
+        return definition;
+    }
+
     void updateBlend(backend::BlendDescriptor &blendDescriptor, BlendFunc blendFunc)
     {
         blendDescriptor.blendEnabled = true;
@@ -1539,14 +1551,15 @@ void Label::createSpriteForSystemFont(const FontDefinition& fontDef)
     _currentLabelType = LabelType::STRING_TEXTURE;
 
     auto texture = new (std::nothrow) Texture2D;
-    texture->initWithString(_utf8Text.c_str(), fontDef);
+    texture->initWithString(_utf8Text.c_str(), systemFontRasterDefinition(fontDef));
 
     _textSprite = Sprite::createWithTexture(texture);
     //set camera mask using label's camera mask, because _textSprite may be null when setting camera mask to label
     _textSprite->setCameraMask(getCameraMask());
     _textSprite->setGlobalZOrder(getGlobalZOrder());
     _textSprite->setAnchorPoint(Vec2::ANCHOR_BOTTOM_LEFT);
-    this->setContentSize(_textSprite->getContentSize());
+    _textSprite->setScale(1.0f / SYSTEM_FONT_RASTER_SCALE);
+    this->setContentSize(_textSprite->getContentSize() / SYSTEM_FONT_RASTER_SCALE);
     texture->release();
     if (_blendFuncDirty)
     {
@@ -1577,7 +1590,7 @@ void Label::createShadowSpriteForSystemFont(const FontDefinition& fontDef)
         shadowFontDefinition._stroke._strokeAlpha = shadowFontDefinition._fontAlpha;
 
         auto texture = new (std::nothrow) Texture2D;
-        texture->initWithString(_utf8Text.c_str(), shadowFontDefinition);
+        texture->initWithString(_utf8Text.c_str(), systemFontRasterDefinition(shadowFontDefinition));
         _shadowNode = Sprite::createWithTexture(texture);
         texture->release();
     }
@@ -1591,6 +1604,7 @@ void Label::createShadowSpriteForSystemFont(const FontDefinition& fontDef)
         _shadowNode->setCameraMask(getCameraMask());
         _shadowNode->setGlobalZOrder(getGlobalZOrder());
         _shadowNode->setAnchorPoint(Vec2::ANCHOR_BOTTOM_LEFT);
+        _shadowNode->setScale(1.0f / SYSTEM_FONT_RASTER_SCALE);
         _shadowNode->setPosition(_shadowOffset.width, _shadowOffset.height);
 
         _shadowNode->retain();
@@ -1682,7 +1696,7 @@ void Label::updateContent()
         {
             // ...and is the logic for System fonts
             float y = 0;
-            const auto spriteSize = _textSprite->getContentSize();
+            const auto& spriteSize = _contentSize;
             _underlineNode->setLineWidth(spriteSize.height/6);
 
             if (_strikethroughEnabled)

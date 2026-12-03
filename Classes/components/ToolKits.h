@@ -5,14 +5,12 @@
 USING_NS_CC;
 
 namespace TOOLKITS {
-inline constexpr float WIDTH = 960;
-inline constexpr float HEIGHT = 540;
-inline constexpr float MAP_WIDTH = 670;
-inline constexpr float MAP_HEIGHT = 444;
-inline constexpr float FLOOR_GAP = 79;
-inline constexpr float FIRST_ROW = 52;
-inline constexpr float LANE_GAP = 89;
-inline constexpr float FIRST_LANE = 68;
+inline constexpr float MAP_WIDTH = 1340;
+inline constexpr float MAP_HEIGHT = 888;
+inline constexpr float FLOOR_GAP = 158;
+inline constexpr float FIRST_ROW = 104;
+inline constexpr float LANE_GAP = 178;
+inline constexpr float FIRST_LANE = 136;
 inline const Color4F PANEL(0.025f, 0.057f, 0.085f, 0.95f);
 inline const Color4F LINE(0.28f, 0.50f, 0.56f, 0.64f);
 inline const Color4F DIM(0.30f, 0.56f, 0.64f, 0.54f);
@@ -21,9 +19,9 @@ inline const Color4F VISITED(0.99f, 0.72f, 0.38f, 1.0f);
 inline const Color4B TEXT_COLOR(231, 247, 249, 255);
 inline const Color4B SUBTLE(159, 193, 203, 255);
 inline const Color4B ACCENT(136, 243, 222, 255);
-inline constexpr float TOPBAR_HEIGHT = 48.0f;
-inline constexpr float TOPBAR_INSET = 16.0f;
-inline constexpr float TOPBAR_STAT_GAP = 20.0f;
+inline constexpr float TOPBAR_HEIGHT = 96.0f;
+inline constexpr float TOPBAR_INSET = 32.0f;
+inline constexpr float TOPBAR_STAT_GAP = 40.0f;
 
 /**
  * @brief 绘制一个带边框的面板。
@@ -101,13 +99,15 @@ inline ui::Button* addTextButton(Node& parent,
  * @param position 按钮位置。
  * @param size 按钮大小。
  * @param action 按钮点击时的回调函数。
+ * @param fontSize 按钮文字字号。
  * @return 返回创建的按钮。
  */
 inline ui::Button* addButton(Node& parent,
                              const std::string& text,
                              Vec2 position,
                              Size size,
-                             const std::function<void()>& action) {
+                             const std::function<void()>& action,
+                             float fontSize = 32.0f) {
     auto frame = DrawNode::create();
     const Vec2 half(size.width / 2, size.height / 2);
     drawPanel(*frame, position - half, position + half,
@@ -118,7 +118,7 @@ inline ui::Button* addButton(Node& parent,
     button->setContentSize(size);
     button->setPosition(position);
     button->setTitleFontName("Arial");
-    button->setTitleFontSize(16);
+    button->setTitleFontSize(fontSize);
     button->setTitleText(text);
     button->addClickEventListener([action](Ref*) { action(); });
     parent.addChild(button);
@@ -147,29 +147,6 @@ inline Sprite* addArt(Node& parent,
         }
     }
     return nullptr;
-}
-
-/**
- * 添加一个状态图标和对应的数值标签。
- * @param iconFile 图标文件路径。
- * @param x 图标和标签的水平位置。
- * @param value 初始数值。
- * @return 返回创建的数值标签。
- */
-inline cocos2d::Label* addStat(Node& parent,
-                               const char* iconFile,
-                               float x,
-                               int value) {
-    const float centerY = parent.getContentSize().height / 2.0f;
-
-    if (auto art = addArt(parent, iconFile, Vec2(x, centerY))) {
-        art->setScale(30.0f / art->getContentSize().width);
-    }
-
-    auto label = addLabel(parent, std::to_string(value), 20,
-                          Vec2(x + 19.0f, centerY), TEXT_COLOR, false);
-
-    return label;
 }
 
 /**
@@ -204,15 +181,22 @@ inline cocos2d::LayerColor* addTopbarBackground(Node& parent) {
     return addBackground(parent, Color4B(18, 28, 42, 210));
 }
 
-inline Label* addTopbarStat(Node& parent, const char* iconFile, int value) {
+inline Label* addTopbarStat(Node& parent, const char* iconFile, int value,
+                            float scale = 1.0f) {
     auto item = Node::create();
     if (!item) {
         return nullptr;
     }
     // 固定宽度使数值变化时相邻状态项保持原位。
-    item->setContentSize({100.0f, TOPBAR_HEIGHT});
+    item->setContentSize({200.0f * scale, parent.getContentSize().height});
     parent.addChild(item);
-    return addStat(*item, iconFile, 15.0f, value);
+    const float centerY = item->getContentSize().height / 2.0f;
+    const float iconSize = 60.0f * scale;
+    if (auto art = addArt(*item, iconFile, {30.0f * scale, centerY})) {
+        art->setScale(iconSize / art->getContentSize().width);
+    }
+    return addLabel(*item, std::to_string(value), 40.0f * scale,
+                    {68.0f * scale, centerY});
 }
 
 /**
@@ -221,7 +205,7 @@ inline Label* addTopbarStat(Node& parent, const char* iconFile, int value) {
  * @param duration 淡入时间。
  */
 inline void fadeIn(Node* scene, float duration = 0.3f) {
-    const auto size = Director::getInstance()->getVisibleSize();
+    const auto& size = scene->getContentSize();
     auto cover = LayerColor::create(Color4B(0, 0, 0, 255), size.width, size.height);
     scene->addChild(cover, 9999);//最高层级黑幕
     cover->runAction(Sequence::create(FadeOut::create(duration),
