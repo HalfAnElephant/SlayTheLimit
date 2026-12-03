@@ -1,4 +1,4 @@
-﻿#include "view/SceneSwitch.h"
+#include "view/SceneSwitch.h"
 
 #include "components/AnimatedRoleSprite.h"
 #include "components/ToolKits.h"
