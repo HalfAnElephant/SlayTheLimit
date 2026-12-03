@@ -15,7 +15,7 @@ void require(bool condition, std::string_view message) {
 int main() {
     for (const auto roleId : {RoleIdEnum::DEEP_SEEK, RoleIdEnum::GPT,
                               RoleIdEnum::CLAUDE, RoleIdEnum::BIT_NIBBLER,
-                              RoleIdEnum::NOISE_SWARM}) {
+                              RoleIdEnum::REQUEST_NOISE_SWARM}) {
         const auto role = createRole(roleId);
         require(role->getId() == roleId, "factory returned the wrong role");
         require((role->asPlayer() != nullptr) == (static_cast<int>(roleId) < 100),
@@ -63,7 +63,7 @@ int main() {
     require(battle.isOver() && !battle.getPlayer().isAlive(), "battle defeat");
     require(!battle.tryPlayCard(0), "cannot play after battle");
 
-    Battle victory(RoleIdEnum::NOISE_SWARM, {CardIdEnum::TOKEN_THROW}, 72);
+    Battle victory(RoleIdEnum::REQUEST_NOISE_SWARM, {CardIdEnum::TOKEN_THROW}, 72);
     for (int turn = 0; turn < 12 && !victory.isOver(); ++turn) {
         for (std::size_t index = 0; index < victory.getHand().size() && !victory.isOver();) {
             if (victory.getCardEffect(index) != CardEffectEnum::DAMAGE || !victory.tryPlayCard(index)) {
@@ -84,7 +84,7 @@ int main() {
             slime.getPlayer().getEnergy() == 2, "slime can be played");
 
     auto anotherRole = createRole(RoleIdEnum::GPT);
-    auto enemy = createRole(RoleIdEnum::NOISE_SWARM);
+    auto enemy = createRole(RoleIdEnum::REQUEST_NOISE_SWARM);
     BattleField field{{player, anotherRole->asPlayer()}, {enemy->asEnemy()}};
     auto& swarm = *enemy->asEnemy();
     swarm.rollIntent(field, 0);

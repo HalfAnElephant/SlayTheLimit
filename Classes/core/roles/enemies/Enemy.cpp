@@ -40,7 +40,14 @@ Intent Intent::attackMulti(int damage, int hits) {
 
 Intent Intent::attackAndDebuff(int damage, BuffTypeEnum type, int stacks) {
     Intent intent(IntentTypeEnum::ATTACK_AND_DEBUFF, damage, 0, type);
-    intent.debuffStacks = stacks;
+    intent.statusStacks = stacks;
+    return intent;
+}
+
+Intent Intent::attackAndBuff(int damage, BuffTypeEnum type, int stacks) {
+    // 第四个参数是 buff 种类，第五个参数 true 表示状态加在自己身上。
+    Intent intent(IntentTypeEnum::ATTACK_AND_BUFF, damage, 0, type, true);
+    intent.statusStacks = stacks;
     return intent;
 }
 
@@ -87,7 +94,11 @@ std::string Intent::describe() const {
             return "攻击 " + std::to_string(value) + " 点";
         case IntentTypeEnum::ATTACK_AND_DEBUFF:
             return "攻击 " + std::to_string(value) + " 点并给全体玩家上 " +
-                   getBuffInfo(buffType).name + " " + std::to_string(debuffStacks) +
+                   getBuffInfo(buffType).name + " " + std::to_string(statusStacks) +
+                   " 层";
+        case IntentTypeEnum::ATTACK_AND_BUFF:
+            return "攻击 " + std::to_string(value) + " 点并给自己上 " +
+                   getBuffInfo(buffType).name + " " + std::to_string(statusStacks) +
                    " 层";
         case IntentTypeEnum::DEFEND:
             return "给 " + std::to_string(slot) + " 号位增加格挡 " +
@@ -142,8 +153,23 @@ void Intent::execute(Enemy& self, BattleField& field) const {
             }
             for (BasePlayerRole* player : field.players) {
                 if (player == nullptr || !player->isAlive()) continue;
-                player->addBuff(buffType, debuffStacks, &self, true);
+                player->addBuff(buffType, statusStacks, &self, true);
             }
+            return;
+        }
+
+        case IntentTypeEnum::ATTACK_AND_BUFF: {
+            // 先打伤害，再给自己上状态。顺序和 ATTACK_AND_DEBUFF 一致：
+            // 这一下不吃本次才涨的力量。
+            for (int hit = 0; hit < hits; ++hit) {
+                for (BasePlayerRole* player : field.players) {
+                    if (player == nullptr || !player->isAlive()) continue;
+                    self.dealDamage(*player, value);
+                    // 被荆棘反死就直接结束，死了还涨力量没有意义。
+                    if (!self.isAlive()) return;
+                }
+            }
+            self.addBuff(buffType, statusStacks);
             return;
         }
 

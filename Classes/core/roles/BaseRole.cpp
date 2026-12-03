@@ -9,13 +9,22 @@
 #include "core/roles/enemies/noise_overgrowth/BitNibblerRole.h"
 #include "core/roles/enemies/noise_overgrowth/CacheSlimeMediumRole.h"
 #include "core/roles/enemies/noise_overgrowth/CacheSlimeSmallRole.h"
+#include "core/roles/enemies/noise_overgrowth/ComputeConstructRole.h"
+#include "core/roles/enemies/noise_overgrowth/ComputeJaxfruitRole.h"
 #include "core/roles/enemies/noise_overgrowth/ContextCrawlerRole.h"
-#include "core/roles/enemies/noise_overgrowth/DefectSporeRole.h"
+#include "core/roles/enemies/noise_overgrowth/BugSporeRole.h"
+#include "core/roles/enemies/noise_overgrowth/FeralParserRole.h"
 #include "core/roles/enemies/noise_overgrowth/LogSlimeMediumRole.h"
 #include "core/roles/enemies/noise_overgrowth/LogSlimeSmallRole.h"
-#include "core/roles/enemies/noise_overgrowth/NoiseSwarmRole.h"
+#include "core/roles/enemies/noise_overgrowth/RequestNoiseSwarmRole.h"
 #include "core/roles/enemies/noise_overgrowth/PatrolRaptorRole.h"
 #include "core/roles/enemies/noise_overgrowth/QuantizationBeetleRole.h"
+#include "core/roles/enemies/noise_overgrowth/ScraperAssassinRole.h"
+#include "core/roles/enemies/noise_overgrowth/ScraperAxeRole.h"
+#include "core/roles/enemies/noise_overgrowth/ScraperBruteRole.h"
+#include "core/roles/enemies/noise_overgrowth/ScraperCrossbowRole.h"
+#include "core/roles/enemies/noise_overgrowth/ScraperTrackerRole.h"
+#include "core/roles/enemies/noise_overgrowth/TokenLeechRole.h"
 #include "core/roles/playerroles/ClaudeRole.h"
 #include "core/roles/playerroles/DeepSeekRole.h"
 #include "core/roles/playerroles/GPTRole.h"
@@ -173,6 +182,16 @@ void BaseRole::addBuff(BuffTypeEnum type, int stacks, BaseRole* source, bool fre
     if (stacks <= 0)
         return;
 
+    // 人工制品：挡下一次负面状态，然后自己掉一层。
+    // 放在最前面，是因为被挡下的状态连「施加者」都不该记——
+    // 缩小这类绑定来源的 buff 一旦记下来源，后面就得处理「来源已死」的分支。
+    // 只拦 debuff，所以自己给自己加力量、格挡都不受影响。
+    // 一次上多层也只挡一次：addBuff(VULNERABLE, 3) 整条被吞掉。
+    if (isDebuffBuff(type) && hasBuff(BuffTypeEnum::ARTIFACT)) {
+        findBuff(BuffTypeEnum::ARTIFACT)->decay();
+        return;
+    }
+
     // 同类 buff 只保留一份，层数记在这一份上。
     // 易伤 2 层 + 再上 1 层 = 3 层（持续时间变长，强度不变）。
     if (Buff* existing = findBuff(type)) {
@@ -207,6 +226,12 @@ void BaseRole::tickBuffs(BuffTimingEnum timing) {
     // 但以后可能出现「触发时移除自身」的 buff，拷贝能避免迭代器失效。
     const std::vector<Buff> snapshot = buffs;
     for (const Buff& buff : snapshot) {
+        // 施加者已经倒下，这条状态立刻失效。
+        // 查询层（findBuff）早就是这么处理的，触发层也必须一致，
+        // 否则会出现「打死施加者，当回合结束还挨它一下」——紧缠就是这种情况：
+        // 玩家在自己回合打死吸血虫，tickBuffs 早于 decayBuffs 执行，
+        // 不跳过就会白掉一次血。
+        if (isOrphaned(buff)) continue;
         if (getBuffInfo(buff.getType()).timing == timing) {
             buff.trigger(*this);
         }
@@ -293,18 +318,54 @@ std::unique_ptr<BaseRole> createRole(RoleIdEnum id, std::mt19937& random) {
             return std::make_unique<ContextCrawlerRole>(
                 rollInRange(random, ContextCrawlerRole::MIN_MAX_HEALTH,
                             ContextCrawlerRole::MAX_MAX_HEALTH));
-        case RoleIdEnum::NOISE_SWARM:
-            return std::make_unique<NoiseSwarmRole>(
-                rollInRange(random, NoiseSwarmRole::MIN_MAX_HEALTH,
-                            NoiseSwarmRole::MAX_MAX_HEALTH));
-        case RoleIdEnum::DEFECT_SPORE:
-            return std::make_unique<DefectSporeRole>(
-                rollInRange(random, DefectSporeRole::MIN_MAX_HEALTH,
-                            DefectSporeRole::MAX_MAX_HEALTH));
+        case RoleIdEnum::REQUEST_NOISE_SWARM:
+            return std::make_unique<RequestNoiseSwarmRole>(
+                rollInRange(random, RequestNoiseSwarmRole::MIN_MAX_HEALTH,
+                            RequestNoiseSwarmRole::MAX_MAX_HEALTH));
+        case RoleIdEnum::BUG_SPORE:
+            return std::make_unique<BugSporeRole>(
+                rollInRange(random, BugSporeRole::MIN_MAX_HEALTH,
+                            BugSporeRole::MAX_MAX_HEALTH));
         case RoleIdEnum::PATROL_RAPTOR:
             return std::make_unique<PatrolRaptorRole>(
                 rollInRange(random, PatrolRaptorRole::MIN_MAX_HEALTH,
                             PatrolRaptorRole::MAX_MAX_HEALTH));
+        case RoleIdEnum::FERAL_PARSER:
+            return std::make_unique<FeralParserRole>(
+                rollInRange(random, FeralParserRole::MIN_MAX_HEALTH,
+                            FeralParserRole::MAX_MAX_HEALTH));
+        case RoleIdEnum::COMPUTE_JAXFRUIT:
+            return std::make_unique<ComputeJaxfruitRole>(
+                rollInRange(random, ComputeJaxfruitRole::MIN_MAX_HEALTH,
+                            ComputeJaxfruitRole::MAX_MAX_HEALTH));
+        case RoleIdEnum::COMPUTE_CONSTRUCT:
+            return std::make_unique<ComputeConstructRole>(
+                rollInRange(random, ComputeConstructRole::MIN_MAX_HEALTH,
+                            ComputeConstructRole::MAX_MAX_HEALTH));
+        case RoleIdEnum::TOKEN_LEECH:
+            return std::make_unique<TokenLeechRole>(
+                rollInRange(random, TokenLeechRole::MIN_MAX_HEALTH,
+                            TokenLeechRole::MAX_MAX_HEALTH));
+        case RoleIdEnum::SCRAPER_AXE:
+            return std::make_unique<ScraperAxeRole>(
+                rollInRange(random, ScraperAxeRole::MIN_MAX_HEALTH,
+                            ScraperAxeRole::MAX_MAX_HEALTH));
+        case RoleIdEnum::SCRAPER_ASSASSIN:
+            return std::make_unique<ScraperAssassinRole>(
+                rollInRange(random, ScraperAssassinRole::MIN_MAX_HEALTH,
+                            ScraperAssassinRole::MAX_MAX_HEALTH));
+        case RoleIdEnum::SCRAPER_BRUTE:
+            return std::make_unique<ScraperBruteRole>(
+                rollInRange(random, ScraperBruteRole::MIN_MAX_HEALTH,
+                            ScraperBruteRole::MAX_MAX_HEALTH));
+        case RoleIdEnum::SCRAPER_CROSSBOW:
+            return std::make_unique<ScraperCrossbowRole>(
+                rollInRange(random, ScraperCrossbowRole::MIN_MAX_HEALTH,
+                            ScraperCrossbowRole::MAX_MAX_HEALTH));
+        case RoleIdEnum::SCRAPER_TRACKER:
+            return std::make_unique<ScraperTrackerRole>(
+                rollInRange(random, ScraperTrackerRole::MIN_MAX_HEALTH,
+                            ScraperTrackerRole::MAX_MAX_HEALTH));
     }
     throw std::invalid_argument("unknown role ID");
 }

@@ -29,6 +29,8 @@ enum class BuffTypeEnum {
     FRAIL,       // 脆弱：获得的格挡 -25%，层数只延长持续时间
     SLIPPERY,    // 滑溜：接下来 X 次失去生命时只扣 1 点，用一次减一层
     TERRITORIAL, // 领地意识：自己回合结束时获得 N 点力量
+    ARTIFACT,    // 人工制品：抵消下一次施加在自己身上的负面状态
+    CONSTRICT,   // 紧缠：回合结束时失去等同层数的生命，直到施加者死亡
 };
 
 /** @brief buff 在什么时候起作用。
@@ -71,6 +73,14 @@ struct BuffInfo {
  *  @note 枚举和表必须一一对应，查不到说明代码写错了，直接抛异常。
  */
 const BuffInfo& getBuffInfo(BuffTypeEnum type);
+
+/** @brief 这种 buff 是不是负面状态。
+ *
+ *  人工制品要靠它决定拦不拦，UI 也靠它决定用什么颜色。
+ *  实现直接读 BUFF_TABLE 的 debuff 列，不要在别处再维护第二份名单——
+ *  两份名单迟早会不同步。
+ */
+bool isDebuffBuff(BuffTypeEnum type);
 
 /** @brief 挂在角色身上的一份 buff：种类 + 剩余层数。
  *

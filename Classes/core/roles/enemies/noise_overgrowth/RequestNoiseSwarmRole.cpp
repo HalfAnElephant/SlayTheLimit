@@ -1,14 +1,14 @@
-﻿// Classes/core/roles/enemies/noise_overgrowth/NoiseSwarmRole.cpp
-#include "core/roles/enemies/noise_overgrowth/NoiseSwarmRole.h"
+﻿// Classes/core/roles/enemies/noise_overgrowth/RequestNoiseSwarmRole.cpp
+#include "core/roles/enemies/noise_overgrowth/RequestNoiseSwarmRole.h"
 
-NoiseSwarmRole::NoiseSwarmRole(int maxHealth)
-    : Enemy(RoleIdEnum::NOISE_SWARM, "请求噪声团", maxHealth) {
+RequestNoiseSwarmRole::RequestNoiseSwarmRole(int maxHealth)
+    : Enemy(RoleIdEnum::REQUEST_NOISE_SWARM, "请求噪声团", maxHealth) {
     // 自带滑溜 1：第一次失去生命时只扣 1 点。
     // 在构造函数里挂，所以战斗一开始它就已经在身上了。
     addBuff(BuffTypeEnum::SLIPPERY, SLIPPERY_STACKS);
 }
 
-void NoiseSwarmRole::rollIntent(BattleField& field, int slot) {
+void RequestNoiseSwarmRole::rollIntent(BattleField& field, int slot) {
     // 首回合按站位决定起手：中间那只用旋风，两侧用刺击。
     // 站位固定取 slot == 1，不管场上实际有几只。
     if (field.turn == 1) {
@@ -33,7 +33,7 @@ void NoiseSwarmRole::rollIntent(BattleField& field, int slot) {
     }
 }
 
-void NoiseSwarmRole::useBigMove(BattleField& field) {
+void RequestNoiseSwarmRole::useBigMove(BattleField& field) {
     // 锐利凝视是单发高伤，旋风是三段小伤。
     if (nextRandom(field, 2) == 0) {
         setIntent(Intent::attack(GAZE_DAMAGE));
@@ -42,11 +42,11 @@ void NoiseSwarmRole::useBigMove(BattleField& field) {
     }
 }
 
-std::string NoiseSwarmRole::getSpritePath() const {
-    // TODO: 墨宝的立绘还没画，先借请求噪声团的图占位。
-    return "characters/NoiseSwarm/portrait.png";
+std::string RequestNoiseSwarmRole::getSpritePath() const {
+    return "characters/enemies/noise_overgrowth/RequestNoiseSwarm/portrait.png";
 }
 
-const char* NoiseSwarmRole::getAnimationFile() const {
-    return "characters/NoiseSwarm/sheets/animations.plist";
+const char* RequestNoiseSwarmRole::getAnimationFile() const {
+    // 目前只有请求噪声团有专属帧动画，其余怪物都走静态立绘。
+    return "characters/enemies/noise_overgrowth/RequestNoiseSwarm/sheets/animations.plist";
 }

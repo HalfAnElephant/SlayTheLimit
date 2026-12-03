@@ -2,7 +2,7 @@
 #include "core/roles/enemies/noise_overgrowth/LogSlimeMediumRole.h"
 
 LogSlimeMediumRole::LogSlimeMediumRole(int maxHealth)
-    : Enemy(RoleIdEnum::LOG_SLIME_M, "日志黏体（中）", maxHealth) {}
+    : Enemy(RoleIdEnum::LOG_SLIME_M, "日志黏体·中", maxHealth) {}
 
 void LogSlimeMediumRole::rollIntent(BattleField& field, int) {
     // 第 1 回合固定黏糊射击。
@@ -34,10 +34,11 @@ void LogSlimeMediumRole::rollIntent(BattleField& field, int) {
 }
 
 std::string LogSlimeMediumRole::getSpritePath() const {
-    // TODO: 日志黏体的立绘还没画，先借请求噪声团的图占位。
-    return "characters/NoiseSwarm/portrait.png";
+    // 占位立绘。画好之后直接替换同名文件即可，不用改代码。
+    return "characters/enemies/noise_overgrowth/LogSlimeMedium/portrait.png";
 }
 
 const char* LogSlimeMediumRole::getAnimationFile() const {
-    return "characters/NoiseSwarm/sheets/animations.plist";
+    // 还没有专属帧动画，走静态立绘。
+    return "";
 }

@@ -1,12 +1,12 @@
 ﻿// Classes/core/roles/enemies/noise_overgrowth/LogSlimeMediumRole.h
-// 1124 日志黏体（中）。本文件不 include 任何 cocos2d 头文件。
+// 1124 日志黏体·中。本文件不 include 任何 cocos2d 头文件。
 
 #ifndef SLAY_THE_LIMIT_CORE_ROLES_ENEMIES_NOISE_OVERGROWTH_LOG_SLIME_MEDIUM_ROLE_H
 #define SLAY_THE_LIMIT_CORE_ROLES_ENEMIES_NOISE_OVERGROWTH_LOG_SLIME_MEDIUM_ROLE_H
 
 #include "core/roles/enemies/Enemy.h"
 
-/** @brief 1124 日志黏体（中）（Log Slime (M)）。
+/** @brief 1124 日志黏体·中（Log Slime M）。
  *
  *  起手是固定的，之后才开始随机：
  *    第 1 回合  黏糊射击（洗入 1 张「黏液」）

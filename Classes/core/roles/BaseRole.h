@@ -23,14 +23,23 @@ enum class RoleIdEnum {
     // ---- 噪声密林 · 小怪 ----
     // 数值直接等于 MonsterIdEnum 里对应的四位编号，方便对照。
     BIT_NIBBLER = 1111,    // 比特啃咬虫
-    CACHE_SLIME_S = 1121,  // 缓存黏体（小）
-    CACHE_SLIME_M = 1122,  // 缓存黏体（中）
-    LOG_SLIME_S = 1123,    // 日志黏体（小）
-    LOG_SLIME_M = 1124,    // 日志黏体（中）
+    CACHE_SLIME_S = 1121,  // 缓存黏体·小
+    CACHE_SLIME_M = 1122,  // 缓存黏体·中
+    LOG_SLIME_S = 1123,    // 日志黏体·小
+    LOG_SLIME_M = 1124,    // 日志黏体·中
     QUANTIZATION_BEETLE = 1131,  // 量化甲虫
     CONTEXT_CRAWLER = 1141,      // 上下文蠕虫
-    NOISE_SWARM = 1151,          // 请求噪声团（墨宝，遭遇时 ×3）
-    DEFECT_SPORE = 1161,         // 缺陷孢子（飞蝇菌子）
+    REQUEST_NOISE_SWARM = 1151,  // 请求噪声团（遭遇时 ×3）
+    BUG_SPORE = 1161,            // 缺陷孢子
+    FERAL_PARSER = 1181,         // 原始解析兽
+    COMPUTE_JAXFRUIT = 1191,     // 算力果实
+    TOKEN_LEECH = 1201,          // Token 吸血虫
+    COMPUTE_CONSTRUCT = 1221,    // 算力构装体
+    SCRAPER_AXE = 1231,          // 抓取斧手
+    SCRAPER_ASSASSIN = 1232,     // 抓取刺客
+    SCRAPER_BRUTE = 1233,        // 抓取暴徒
+    SCRAPER_CROSSBOW = 1234,     // 抓取弩手
+    SCRAPER_TRACKER = 1235,      // 抓取追踪手
 
     // ---- 噪声密林 · 精英 ----
     PATROL_RAPTOR = 1012,  // 巡检猛禽

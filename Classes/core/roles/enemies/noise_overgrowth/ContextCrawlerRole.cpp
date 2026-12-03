@@ -21,10 +21,11 @@ void ContextCrawlerRole::rollIntent(BattleField& field, int) {
 }
 
 std::string ContextCrawlerRole::getSpritePath() const {
-    // TODO: 上下文蠕虫的立绘还没画，先借请求噪声团的图占位。
-    return "characters/NoiseSwarm/portrait.png";
+    // 占位立绘。画好之后直接替换同名文件即可，不用改代码。
+    return "characters/enemies/noise_overgrowth/ContextCrawler/portrait.png";
 }
 
 const char* ContextCrawlerRole::getAnimationFile() const {
-    return "characters/NoiseSwarm/sheets/animations.plist";
+    // 还没有专属帧动画，走静态立绘。
+    return "";
 }

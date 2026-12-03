@@ -28,6 +28,16 @@ Battle::Battle(RoleIdEnum enemyId,
     }
     playerRole.takeDamage(playerRole.getMaxHealth() - startingHealth);
     std::shuffle(drawPile.begin(), drawPile.end(), randomEngine);
+
+    // 固有牌必须进入起始手牌。
+    // 这里不直接把牌塞进 hand，而是挪到抽牌堆末尾：
+    // 抽牌是从 back() 取的，末尾即牌堆顶，固有牌会被前 5 次抽牌必中。
+    // 好处是抽牌逻辑（抽几张、手牌上限、保留叠加）完全不用改；
+    // 代价是依赖「从 back() 抽」这个约定 —— 改动抽牌方向时这里必须同步。
+    std::stable_partition(drawPile.begin(), drawPile.end(), [](CardIdEnum id) {
+        return !getCard(id).keywords.contains(CardKeywordEnum::INNATE);
+    });
+
     startTurn();
 }
 
@@ -44,6 +54,13 @@ bool Battle::tryPlayCard(std::size_t handIndex) {
 
     const CardIdEnum id = hand[handIndex];
     const Card& card = getCard(id);
+
+    // 不可打出的状态牌（伤口一类）先挡住。
+    // 必须放在扣费之前，否则玩家点一下就先掉了能量。
+    if (card.keywords.contains(CardKeywordEnum::UNPLAYABLE)) {
+        return false;
+    }
+
     if (!playerRole.spendEnergy(card.cost)) {
         return false;  // 如果玩家没有足够的能量，出牌失败
     }
@@ -62,7 +79,14 @@ bool Battle::tryPlayCard(std::size_t handIndex) {
             // 「黏液」：占手牌、吃能量，什么都不做。
             break;
     }
-    discardPile.push_back(id);
+    // 打出后去哪，由标签决定：
+    //   带「消耗」的牌进消耗堆，本场战斗不再回到任何牌堆；
+    //   其余牌照旧进弃牌堆，洗牌后还能再抽到。
+    if (card.keywords.contains(CardKeywordEnum::EXHAUST)) {
+        exhaustPile.push_back(id);
+    } else {
+        discardPile.push_back(id);
+    }
     return true;
 }
 
@@ -81,8 +105,29 @@ void Battle::endTurn() {
         return;
     }
 
-    discardPile.insert(discardPile.end(), hand.begin(), hand.end());
+    // 回合结束时逐张判断手牌去向，优先级从高到低：
+    //   1. 虚无 —— 不管有没有「保留」，一律进消耗堆；
+    //   2. 保留 —— 留在手牌里，不参与这次弃置；
+    //   3. 其余 —— 进弃牌堆。
+    // 「保留」只是「不清掉」，它不会回到抽牌堆，也不会进弃牌堆。
+    std::vector<CardIdEnum> retained;
+    for (CardIdEnum id : hand) {
+        const CardKeywords& keywords = getCard(id).keywords;
+        if (keywords.contains(CardKeywordEnum::ETHEREAL)) {
+            exhaustPile.push_back(id);
+        } else if (keywords.contains(CardKeywordEnum::RETAIN)) {
+            retained.push_back(id);
+        } else {
+            discardPile.push_back(id);
+        }
+    }
+
+    // 手牌统一清空，再把保留的牌放回去。
+    // 这样 hand 的最终内容只由上面那次遍历决定：
+    // 该烧的已经进了消耗堆，该弃的已经进了弃牌堆，
+    // clear() 之后残留的任何牌都不可能再漏掉。
     hand.clear();
+    hand.insert(hand.end(), retained.begin(), retained.end());
 
     // 玩家侧的回合结束结算，和敌人 takeTurn 末尾的 tickBuffs(TURN_END) 对称。
     // 位置放在敌人行动之前：玩家主动出牌到此为止，后面发生的都属于敌人的回合。

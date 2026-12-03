@@ -42,3 +42,6 @@ xcuserdata/
 *.keystore
 *.p12
 *.mobileprovision
+
+# Office 临时锁文件
+~$*

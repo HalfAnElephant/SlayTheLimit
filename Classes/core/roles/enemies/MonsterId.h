@@ -27,10 +27,10 @@ enum class MonsterIdEnum : int {
 
     // ---- 小怪：1111-1999 ----
     BIT_NIBBLER = 1111,          // 比特啃咬虫
-    CACHE_SLIME_S = 1121,        // 缓存黏体（小）
-    CACHE_SLIME_M = 1122,        // 缓存黏体（中）
-    LOG_SLIME_S = 1123,          // 日志黏体（小）
-    LOG_SLIME_M = 1124,          // 日志黏体（中）
+    CACHE_SLIME_S = 1121,        // 缓存黏体·小
+    CACHE_SLIME_M = 1122,        // 缓存黏体·中
+    LOG_SLIME_S = 1123,          // 日志黏体·小
+    LOG_SLIME_M = 1124,          // 日志黏体·中
     QUANTIZATION_BEETLE = 1131,  // 量化甲虫
     CONTEXT_CRAWLER = 1141,      // 上下文蠕虫
     REQUEST_NOISE_SWARM = 1151,  // 请求噪声团
