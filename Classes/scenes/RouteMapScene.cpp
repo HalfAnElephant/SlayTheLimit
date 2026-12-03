@@ -147,6 +147,9 @@ void RouteMapScene::onEnter() {
 void RouteMapScene::startRun() {
     seed = std::random_device{}();
     random.seed(seed);
+    // 整局共用一个出怪调度器，种子在这里定一次就不再变。
+    // 之后所有出怪、每场战斗的敌人血量掷点，都从这一条随机流里取。
+    director.emplace(seed);
     chapter = 0;
     maxHealth = createRole(RoleIdEnum::DEEP_SEEK)->getMaxHealth();
     health = maxHealth;
@@ -160,6 +163,11 @@ void RouteMapScene::startRun() {
 
 void RouteMapScene::loadChapter() {
     map = RouteMap(seed, chapter);
+    // 换章只重置本章状态（前 3 场计数、本章 Boss），
+    // 不重新播种：整局仍然共用一个随机引擎。
+    if (director) {
+        director->startChapter();
+    }
     unknownRooms = {};
     pendingFloor = -1;
     pendingLane = -1;
@@ -397,10 +405,24 @@ void RouteMapScene::enterRoom(int row, int lane) {
 }
 
 void RouteMapScene::openBattle(int row, int lane, RoomKind kind) {
-    // shortcut: 目前只实现了 1111 比特啃咬虫，其余遭遇等对应怪物实现后替换。
-    const auto enemy = RoleIdEnum::BIT_NIBBLER;
+    if (!director) {
+        return;  // 还没开局，理论上走不到这里
+    }
+
+    // 地图只说「这是普通 / 精英 / Boss 房」，出什么怪由调度器决定。
+    // 地图层不需要认识任何一只怪物。
+    const EncounterIdEnum encounter =
+        kind == RoomKind::ELITE ? director->nextElite()
+        : kind == RoomKind::BOSS ? director->getBoss()
+                                 : director->nextCombat();
+
+    // 本场战斗的种子也从同一个引擎里取，
+    // 所以「局种子 → 出怪 → 敌人血量」是一条可复现的链。
+    const std::uint32_t battleSeed = director->nextBattleSeed();
+
     auto scene = BattleScene::createScene(
-        CHAPTERS[chapter].battleChapter, enemy, deck, health, credits,
+        CHAPTERS[chapter].battleChapter, encounter, battleSeed, deck, health,
+        credits,
         [this, row, lane, kind](bool won, int remaining) {
             health = remaining;
             Director::getInstance()->popScene();

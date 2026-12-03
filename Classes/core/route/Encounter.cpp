@@ -1,0 +1,264 @@
+﻿// Classes/core/route/Encounter.cpp
+#include "core/route/Encounter.h"
+
+#include <algorithm>
+#include <array>
+#include <stdexcept>
+
+namespace {
+
+// ================= 固定编队 =================
+// 按 position 升序写，Battle 直接按数组顺序摆场，不再排序。
+
+// 1002 同源集群：神官站主位，两个信徒分列两侧。
+// 主位必须是神官——信徒是爪牙，神官一死战斗就结束。
+constexpr EnemySlot KINDRED_SLOTS[] = {
+    {MonsterIdEnum::KIN_PRIEST, 0},
+    {MonsterIdEnum::KIN_FOLLOWER, 1},
+    {MonsterIdEnum::KIN_FOLLOWER, 2},
+};
+
+constexpr EnemySlot VANTOM_SLOTS[] = {
+    {MonsterIdEnum::INK_PHANTOM, 0},
+};
+
+constexpr EnemySlot BYRDONIS_SLOTS[] = {
+    {MonsterIdEnum::PATROL_RAPTOR, 0},
+};
+
+constexpr EnemySlot LONE_NIBBIT_SLOTS[] = {
+    {MonsterIdEnum::BIT_NIBBLER, 0},
+};
+
+constexpr EnemySlot SHRINKER_BEETLE_SLOTS[] = {
+    {MonsterIdEnum::QUANTIZATION_BEETLE, 0},
+};
+
+constexpr EnemySlot FUZZY_WURM_CRAWLER_SLOTS[] = {
+    {MonsterIdEnum::CONTEXT_CRAWLER, 0},
+};
+
+constexpr EnemySlot INKLETS_SLOTS[] = {
+    {MonsterIdEnum::REQUEST_NOISE_SWARM, 0},
+    {MonsterIdEnum::REQUEST_NOISE_SWARM, 1},
+    {MonsterIdEnum::REQUEST_NOISE_SWARM, 2},
+};
+
+constexpr EnemySlot MAWLER_SLOTS[] = {
+    {MonsterIdEnum::FERAL_PARSER, 0},
+};
+
+constexpr EnemySlot PAIR_OF_NIBBITS_SLOTS[] = {
+    {MonsterIdEnum::BIT_NIBBLER, 0},
+    {MonsterIdEnum::BIT_NIBBLER, 1},
+};
+
+constexpr EnemySlot SWARM_OF_SLIMES_SLOTS[] = {
+    {MonsterIdEnum::CACHE_SLIME_M, 0},
+    {MonsterIdEnum::LOG_SLIME_M, 1},
+    {MonsterIdEnum::CACHE_SLIME_S, 2},
+    {MonsterIdEnum::LOG_SLIME_S, 3},
+};
+
+constexpr EnemySlot OVERGROWTH_FLORA_SLOTS[] = {
+    {MonsterIdEnum::COMPUTE_JAXFRUIT, 0},
+    {MonsterIdEnum::BUG_SPORE, 1},
+};
+
+constexpr EnemySlot CUBEX_CONSTRUCT_SLOTS[] = {
+    {MonsterIdEnum::COMPUTE_CONSTRUCT, 0},
+};
+
+constexpr EnemySlot VINE_SHAMBLER_SLOTS[] = {
+    {MonsterIdEnum::THROTTLE_VINE, 0},
+};
+
+constexpr EnemySlot OVERGROWTH_CRAWLERS_SLOTS[] = {
+    {MonsterIdEnum::QUANTIZATION_BEETLE, 0},
+    {MonsterIdEnum::CONTEXT_CRAWLER, 1},
+};
+
+// ================= 随机编队 =================
+
+/** @brief 随机中型史莱姆：缓存黏体·中 或 日志黏体·中，五五开。 */
+MonsterIdEnum pickMediumSlime(std::mt19937& random) {
+    std::uniform_int_distribution<int> dist(0, 1);
+    return dist(random) == 0 ? MonsterIdEnum::CACHE_SLIME_M
+                             : MonsterIdEnum::LOG_SLIME_M;
+}
+
+// 2002 史莱姆小队：树叶小 + 随机中型 + 树枝小。
+std::vector<EnemySlot> resolveGroupOfSlimes(std::mt19937& random) {
+    return {{MonsterIdEnum::CACHE_SLIME_S, 0},
+            {pickMediumSlime(random), 1},
+            {MonsterIdEnum::LOG_SLIME_S, 2}};
+}
+
+// 2106 菌菇与史莱姆：随机中型 + 飞蝇菌子。
+std::vector<EnemySlot> resolveShroomAndSlime(std::mt19937& random) {
+    return {{pickMediumSlime(random), 0}, {MonsterIdEnum::BUG_SPORE, 1}};
+}
+
+// 2104 劫掠者团伙：5 种里洗牌取 3 种，每种最多一只。
+std::vector<EnemySlot> resolveRubyRaiders(std::mt19937& random) {
+    std::array<MonsterIdEnum, 5> raiders{
+        MonsterIdEnum::SCRAPER_AXE, MonsterIdEnum::SCRAPER_ASSASSIN,
+        MonsterIdEnum::SCRAPER_BRUTE, MonsterIdEnum::SCRAPER_CROSSBOW,
+        MonsterIdEnum::SCRAPER_TRACKER};
+    std::shuffle(raiders.begin(), raiders.end(), random);
+    return {{raiders[0], 0}, {raiders[1], 1}, {raiders[2], 2}};
+}
+
+// 2111 扼杀者与朋友：吸血虫 + 三选一。
+std::vector<EnemySlot> resolveStranglerAndFriend(std::mt19937& random) {
+    std::uniform_int_distribution<int> dist(0, 2);
+    switch (dist(random)) {
+        case 0:
+            // 朋友是闪光贾克斯果。
+            return {{MonsterIdEnum::TOKEN_LEECH, 0},
+                    {MonsterIdEnum::COMPUTE_JAXFRUIT, 1}};
+        case 1:
+            // 朋友是随机中型史莱姆。
+            return {{MonsterIdEnum::TOKEN_LEECH, 0}, {pickMediumSlime(random), 1}};
+        default:
+            // 朋友是一小一大两只史莱姆。
+            return {{MonsterIdEnum::TOKEN_LEECH, 0},
+                    {MonsterIdEnum::CACHE_SLIME_S, 1},
+                    {MonsterIdEnum::LOG_SLIME_S, 2}};
+    }
+}
+
+// ================= 表 =================
+
+const EncounterInfo ENCOUNTER_TABLE[] = {
+    // ---- Boss：1001-1009 ----
+    {EncounterIdEnum::THE_KINDRED, 1002, "同源集群", MonsterTierEnum::BOSS,
+     KINDRED_SLOTS},
+    {EncounterIdEnum::VANTOM, 1003, "墨影幻灵", MonsterTierEnum::BOSS,
+     VANTOM_SLOTS},
+
+    // ---- 精英：1011-1099 ----
+    {EncounterIdEnum::BYRDONIS, 1012, "巡检猛禽", MonsterTierEnum::ELITE,
+     BYRDONIS_SLOTS},
+
+    // ---- 弱怪池：2001-2099 ----
+    {EncounterIdEnum::LONE_NIBBIT, 2001, "独行小啃兽", MonsterTierEnum::NORMAL,
+     LONE_NIBBIT_SLOTS},
+    {EncounterIdEnum::GROUP_OF_SLIMES, 2002, "史莱姆小队",
+     MonsterTierEnum::NORMAL, {}, resolveGroupOfSlimes},
+    {EncounterIdEnum::SHRINKER_BEETLE, 2003, "缩小甲虫",
+     MonsterTierEnum::NORMAL, SHRINKER_BEETLE_SLOTS},
+    {EncounterIdEnum::FUZZY_WURM_CRAWLER, 2004, "毛绒伏地虫",
+     MonsterTierEnum::NORMAL, FUZZY_WURM_CRAWLER_SLOTS},
+
+    // ---- 强怪池：2101-2199 ----
+    {EncounterIdEnum::INKLETS, 2101, "墨宝群", MonsterTierEnum::NORMAL,
+     INKLETS_SLOTS},
+    {EncounterIdEnum::MAWLER, 2102, "蛮兽", MonsterTierEnum::NORMAL,
+     MAWLER_SLOTS},
+    {EncounterIdEnum::PAIR_OF_NIBBITS, 2103, "双小啃兽",
+     MonsterTierEnum::NORMAL, PAIR_OF_NIBBITS_SLOTS},
+    {EncounterIdEnum::RUBY_RAIDERS, 2104, "劫掠者团伙",
+     MonsterTierEnum::NORMAL, {}, resolveRubyRaiders},
+    {EncounterIdEnum::SWARM_OF_SLIMES, 2105, "史莱姆群",
+     MonsterTierEnum::NORMAL, SWARM_OF_SLIMES_SLOTS},
+    {EncounterIdEnum::SHROOM_AND_SLIME, 2106, "菌菇与史莱姆",
+     MonsterTierEnum::NORMAL, {}, resolveShroomAndSlime},
+    {EncounterIdEnum::OVERGROWTH_FLORA, 2107, "密林植物",
+     MonsterTierEnum::NORMAL, OVERGROWTH_FLORA_SLOTS},
+    {EncounterIdEnum::CUBEX_CONSTRUCT, 2108, "方柱构装体",
+     MonsterTierEnum::NORMAL, CUBEX_CONSTRUCT_SLOTS},
+    {EncounterIdEnum::VINE_SHAMBLER, 2109, "藤蔓蹒跚者",
+     MonsterTierEnum::NORMAL, VINE_SHAMBLER_SLOTS},
+    {EncounterIdEnum::OVERGROWTH_CRAWLERS, 2110, "密林爬虫",
+     MonsterTierEnum::NORMAL, OVERGROWTH_CRAWLERS_SLOTS},
+    {EncounterIdEnum::STRANGLER_AND_FRIEND, 2111, "扼杀者与朋友",
+     MonsterTierEnum::NORMAL, {}, resolveStranglerAndFriend},
+};
+
+constexpr int ENCOUNTER_COUNT =
+    static_cast<int>(sizeof(ENCOUNTER_TABLE) / sizeof(ENCOUNTER_TABLE[0]));
+
+// ================= 池子 =================
+// 只登记怪物已经实现的遭遇。怪物做完后在这里补一行即可。
+
+// 弱怪池：原版 4 个，前 3 场战斗从里面抽（不放回）。
+constexpr EncounterIdEnum WEAK_POOL[] = {
+    EncounterIdEnum::LONE_NIBBIT,
+    EncounterIdEnum::GROUP_OF_SLIMES,
+    EncounterIdEnum::SHRINKER_BEETLE,
+    EncounterIdEnum::FUZZY_WURM_CRAWLER,
+};
+
+// 强怪池：原版 12 个，雾菇（幻觉菌主）未实现，暂缺一个。
+constexpr EncounterIdEnum STRONG_POOL[] = {
+    EncounterIdEnum::INKLETS,
+    EncounterIdEnum::MAWLER,
+    EncounterIdEnum::PAIR_OF_NIBBITS,
+    EncounterIdEnum::RUBY_RAIDERS,
+    EncounterIdEnum::SWARM_OF_SLIMES,
+    EncounterIdEnum::SHROOM_AND_SLIME,
+    EncounterIdEnum::OVERGROWTH_FLORA,
+    EncounterIdEnum::CUBEX_CONSTRUCT,
+    EncounterIdEnum::VINE_SHAMBLER,
+    EncounterIdEnum::OVERGROWTH_CRAWLERS,
+    EncounterIdEnum::STRANGLER_AND_FRIEND,
+};
+
+// 精英池：原版 3 个，遗留巨像和寄生进程未实现，暂只有巡检猛禽。
+constexpr EncounterIdEnum ELITE_POOL[] = {
+    EncounterIdEnum::BYRDONIS,
+};
+
+// Boss 池：原版 3 个，协议巨兽未实现。
+constexpr EncounterIdEnum BOSS_POOL[] = {
+    EncounterIdEnum::THE_KINDRED,
+    EncounterIdEnum::VANTOM,
+};
+
+}  // namespace
+
+const EncounterInfo& getEncounter(EncounterIdEnum id) {
+    for (const EncounterInfo& info : ENCOUNTER_TABLE) {
+        if (info.id == id) {
+            return info;
+        }
+    }
+    throw std::invalid_argument("unknown encounter id");
+}
+
+int getEncounterCount() {
+    return ENCOUNTER_COUNT;
+}
+
+const EncounterInfo& getEncounterAt(int index) {
+    if (index < 0 || index >= ENCOUNTER_COUNT) {
+        throw std::out_of_range("encounter index out of range");
+    }
+    return ENCOUNTER_TABLE[index];
+}
+
+std::vector<EnemySlot> resolveEncounter(const EncounterInfo& info,
+                                        std::mt19937& random) {
+    // 随机编队优先：resolve 非空时 slots 是空的，反过来也一样。
+    if (info.resolve != nullptr) {
+        return info.resolve(random);
+    }
+    return {info.slots.begin(), info.slots.end()};
+}
+
+std::span<const EncounterIdEnum> getWeakPool() {
+    return WEAK_POOL;
+}
+
+std::span<const EncounterIdEnum> getStrongPool() {
+    return STRONG_POOL;
+}
+
+std::span<const EncounterIdEnum> getElitePool() {
+    return ELITE_POOL;
+}
+
+std::span<const EncounterIdEnum> getBossPool() {
+    return BOSS_POOL;
+}

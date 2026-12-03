@@ -57,6 +57,25 @@ Scene* BattleScene::createScene(BattleChapterEnum chapter,
     return scene.release();
 }
 
+Scene* BattleScene::createScene(BattleChapterEnum chapter,
+                                EncounterIdEnum encounter,
+                                std::uint32_t seed,
+                                const std::vector<CardIdEnum>& deck,
+                                int health,
+                                int credits,
+                                RouteBattleResult onBattleFinished,
+                                std::function<void(int)> showMap) {
+    std::unique_ptr<BattleScene> scene(
+        new BattleScene(chapter, encounter, seed, deck, health, credits));
+    scene->onBattleFinished = std::move(onBattleFinished);
+    scene->showMap = std::move(showMap);
+    if (!scene->init()) {
+        return nullptr;
+    }
+    scene->autorelease();
+    return scene.release();
+}
+
 bool BattleScene::init() {
     if (!Scene::init()) {
         return false;

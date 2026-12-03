@@ -17,14 +17,14 @@ class CardButton : public cocos2d::ui::Button {
      * @param card 要显示的卡牌对象。
      * @param playable 指示卡牌是否可出。
      * @param handIndex 卡牌在手牌中的索引。
-     * @param onCardClicked 当卡牌被点击时的回调函数，传入手牌索引和卡牌效果。
+     * @param onCardClicked 当卡牌被点击时的回调函数，传入手牌索引和卡牌类型。
      * @return 返回创建的 CardButton 实例，如果创建失败则返回 nullptr。
      */
     static CardButton* create(
         const Card& card,
         bool playable,
         std::size_t handIndex,
-        const std::function<void(std::size_t, CardEffectEnum)>& onCardClicked) {
+        const std::function<void(std::size_t, CardTypeEnum)>& onCardClicked) {
         std::unique_ptr<CardButton> button(new CardButton);
         if (!button->init(card.imagePath, "", "", TextureResType::LOCAL)) {
             return nullptr;
@@ -36,8 +36,8 @@ class CardButton : public cocos2d::ui::Button {
         // 让不可出的牌仍能截住点击，避免误出下方被遮住的牌。
         button->setBright(playable);
         button->addClickEventListener(
-            [onCardClicked, handIndex, effect = card.effect](cocos2d::Ref*) {
-                onCardClicked(handIndex, effect);
+            [onCardClicked, handIndex, type = card.type](cocos2d::Ref*) {
+                onCardClicked(handIndex, type);
             });
 
         button->autorelease();

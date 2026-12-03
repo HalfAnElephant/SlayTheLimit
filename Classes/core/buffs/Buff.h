@@ -31,6 +31,7 @@ enum class BuffTypeEnum {
     TERRITORIAL, // 领地意识：自己回合结束时获得 N 点力量
     ARTIFACT,    // 人工制品：抵消下一次施加在自己身上的负面状态
     CONSTRICT,   // 紧缠：回合结束时失去等同层数的生命，直到施加者死亡
+    ENTANGLE,    // 缠结：攻击牌耗能 +1，持续 X 回合
 };
 
 /** @brief buff 在什么时候起作用。

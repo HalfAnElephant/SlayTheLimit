@@ -2,12 +2,28 @@
 
 #include "core/roles/enemies/Enemy.h"
 #include "core/cards/Card.h"
+#include "core/route/Encounter.h"
 
 #include <cstddef>
+#include <cstdint>
 #include <memory>
 #include <random>
 #include <stdexcept>
 #include <vector>
+
+/**
+ * @brief 卡牌可以被放进的区域。
+ * @details 只描述「这场战斗里的哪个牌堆」，和全局卡组无关：
+ *          Battle 的四个容器都是构造函数里从传入的牌组拷贝出来的副本，
+ *          战斗结束随 Battle 一起析构，改不到外面的任何东西。
+ * @note 故意没有「消耗堆」。消耗堆只接收玩家原本就有的牌（打出的消耗牌、
+ *       回合末的虚无牌），属于「移动」而不是「生成」，塞进 addCard 会模糊语义。
+ */
+enum class CardZoneEnum {
+    DRAW_PILE_TOP,  // 抽牌堆顶：下一张就抽到它
+    HAND,           // 手牌：满了会溢出到弃牌堆
+    DISCARD_PILE,   // 弃牌堆
+};
 
 /**
  * @brief Battle 类表示一场战斗的状态和逻辑。
@@ -18,19 +34,50 @@
  */
 class Battle {
    public:
-    static constexpr int CARDS_PER_TURN = 5;  // 每回合初获得的卡牌数
+    static constexpr int CARDS_PER_TURN = 5;   // 每回合初获得的卡牌数
+    static constexpr int MAX_HAND_SIZE = 10;   // 手牌上限
 
-    // 默认遭遇是 1111 比特啃咬虫；等遭遇系统接进来后由路线决定具体怪物。
+    // 默认遭遇是 1111 比特啃咬虫；等路线系统接进来后由地图决定具体遭遇。
     explicit Battle(RoleIdEnum enemyId = RoleIdEnum::BIT_NIBBLER);
-    Battle(RoleIdEnum enemyId, const std::vector<CardIdEnum>& deck, int startingHealth);
+    Battle(RoleIdEnum enemyId, const std::vector<CardIdEnum>& deck,
+           int startingHealth, std::uint32_t seed = makeRandomSeed());
+
+    /** @brief 按遭遇摆场。
+     *
+     *  编队由地图层决定：地图从 EncounterDirector 拿到遭遇编号，
+     *  连同本场战斗的种子一起传进来。Battle 不认识「这一章该出什么怪」，
+     *  只负责把遭遇表里的编队摆上场。
+     *
+     *  @param encounter     要打的遭遇，编队和站位都写在遭遇表里。
+     *  @param deck          本场战斗的牌组副本。
+     *  @param startingHealth 玩家进场时的额度。
+     *  @param seed          本场战斗的随机种子，由地图统一分配。
+     */
+    Battle(EncounterIdEnum encounter, const std::vector<CardIdEnum>& deck,
+           int startingHealth, std::uint32_t seed);
+
     Battle(Battle&&) = delete;  // field 指向本对象的弃牌堆和随机源。
     static std::vector<CardIdEnum> createStarterDeck();
 
+    /** @brief 造一个随机种子，给不关心复现的调用方用。 */
+    static std::uint32_t makeRandomSeed();
+
     const BasePlayerRole& getPlayer() const { return playerRole; }
-    const BaseRole& getEnemy() const { return *enemy; }
+
+    // 主位敌人。单怪战斗就是它；多怪战斗请改用 getEnemies()。
+    const BaseRole& getEnemy() const { return *enemies.front(); }
     const Intent& getEnemyIntent() const {
-        return enemyRole->getCurrentIntent();
+        return enemies.front()->getCurrentIntent();
     }
+
+    const std::vector<Enemy*>& getEnemies() const { return enemies; }
+    int getEnemyCount() const { return static_cast<int>(enemies.size()); }
+
+    Enemy& getEnemyAt(int index);
+    const Enemy& getEnemyAt(int index) const;
+
+    // 这个敌人在遭遇表里登记的站位号（0 是主位）。
+    int getEnemyPosition(int index) const;
     const std::vector<CardIdEnum>& getHand() const { return hand; }
 
     // 消耗堆：本场战斗中已被消耗的牌，不参与任何洗牌。
@@ -39,37 +86,101 @@ class Battle {
     // 消耗堆张数。「陈年旧案」「契约终章」这类牌要靠它算数值，
     // 所以单独开一个只读数字接口，调用方不用去碰容器。
     int getExhaustCount() const { return static_cast<int>(exhaustPile.size()); }
+
+    // 抽牌堆 / 弃牌堆张数。HUD 要显示「还剩几张」，测试也靠它们断言。
+    int getDrawPileCount() const { return static_cast<int>(drawPile.size()); }
+    int getDiscardPileCount() const {
+        return static_cast<int>(discardPile.size());
+    }
     bool isOver() const {
         if (!getPlayer().isAlive()) {
             return true;  // 玩家倒下，战斗立刻结束
         }
-        // 只要还有一只敌人活着，战斗就没结束。不能只看 0 号位，
-        // 否则打多敌人时先杀掉主目标就会误判胜利。
+        // 爪牙不构成胜利条件：同源集群里打死两只信徒不算赢，
+        // 只要神官还站着，战斗就得继续。
         for (const Enemy* foe : field.enemies) {
-            if (foe != nullptr && foe->isAlive()) {
+            if (foe != nullptr && foe->isAlive() && !foe->isMinion()) {
                 return false;
             }
         }
         return true;
     }
 
-    bool tryPlayCard(std::size_t handIndex);
+    /** @brief 打出一张手牌。
+     *
+     *  @param handIndex 手牌下标。
+     *  @param target    目标敌人的下标，默认 0 号位（主位）。
+     *                   目前界面还不支持选目标，所以总是打主位；
+     *                   接口先留出来，等选目标做进界面就不用再改签名。
+     */
+    bool tryPlayCard(std::size_t handIndex, int target = 0);
     void endTurn();
-    CardEffectEnum getCardEffect(std::size_t handIndex) const {
-        if (handIndex >= hand.size()) {
-            throw std::out_of_range("hand index out of range");
-        }
-        return getCard(hand[handIndex]).effect;
-    }
+
+    /** @brief 往指定区域加牌，只影响本场战斗。
+     *
+     *  手牌区域是逐张判断的：每放一张都重新看手牌满没满。
+     *  所以「手牌 8/10 时加 5 张」的结果是 2 张进手牌、3 张进弃牌堆，
+     *  而不是先判断一次「放得下 5 张吗」然后整体放弃。
+     *
+     *  @param card  要加的牌。
+     *  @param zone  加到哪个区域。
+     *  @param count 加几张，默认 1。
+     */
+    void addCard(CardIdEnum card, CardZoneEnum zone, int count = 1);
+
+    /** @brief 抽牌：从抽牌堆进手牌，一张一张抽。
+     *
+     *  手牌满了 → 这张牌照样被抽出来，但放不进手牌，直接进弃牌堆。
+     *  抽牌效果是「抽 N 张」，手牌满了只是留不住，抽牌这个动作本身已经发生。
+     *
+     *  和 addCard 的区别：
+     *    抽牌是「移动」已有的牌，手牌满了就流进弃牌堆；
+     *    加牌是「生成」一张牌，手牌满了同样进弃牌堆，
+     *    但它是凭空多出来的，不能留在抽牌堆里等下次抽。
+     *
+     *  @param count 想抽几张。抽牌堆空时自动把弃牌堆洗回来。
+     */
+    void drawCards(int count);
+
+    /** @brief 这张牌当前的实际费用。
+     *
+     *  和 getCard(id).cost 的区别只有缠结：玩家身上有缠结时，攻击牌 +1 费。
+     *  出牌判定（tryPlayCard）和手牌 UI（BattleHand 的 canAfford）必须都走
+     *  这个函数，否则会出现「卡片亮着能点、点了却没反应」——
+     *  UI 按 1 费判断够用，逻辑却要 2 费。
+     */
+    int getCardCost(std::size_t handIndex) const;
 
    private:
     void startTurn();
 
-    std::unique_ptr<BaseRole> player = createRole(RoleIdEnum::DEEP_SEEK);
-    std::unique_ptr<BaseRole> enemy;
-    Enemy* enemyRole = enemy->asEnemy();
+    /** @brief 结算一条卡牌效果。
+     *
+     *  从 tryPlayCard 里抽出来，让「一张牌有多个效果」变成一次简单的遍历：
+     *  遍历本身在 tryPlayCard 里，这里只负责「一条效果怎么落地」。
+     *  加新的 CardEffectEnum 时只需要在这里加一个 case。
+     *
+     *  @param effect 要结算的效果。
+     *  @param target 这张牌指向的敌人。格挡、抽牌这类不需要目标的
+     *                效果会忽略它。
+     */
+    void resolveEffect(const CardEffect& effect, Enemy& target);
+
+    /** @brief 两个构造函数共用的收尾：校验、扣初始额度、洗牌、开首回合。 */
+    void finishSetup(int startingHealth);
+
+    // 玩家角色目前固定为 Claude。
+    // 等角色选择接进来后，改成由构造函数传入 RoleIdEnum。
+    std::unique_ptr<BaseRole> player = createRole(RoleIdEnum::CLAUDE);
     BasePlayerRole& playerRole = *player->asPlayer();
-    std::mt19937 randomEngine{std::random_device{}()};
+
+    // 敌人分成两层：enemyStorage 拥有对象，enemies 只是按站位排好的裸指针。
+    // 这样 BattleField 里那份 enemies 可以直接指过来，不用再拷一次对象。
+    std::vector<std::unique_ptr<BaseRole>> enemyStorage;
+    std::vector<Enemy*> enemies;
+    std::vector<int> enemyPositions;  // 与 enemies 一一对应的站位号
+
+    std::mt19937 randomEngine;
     std::vector<CardIdEnum> drawPile;
     std::vector<CardIdEnum> hand;
     std::vector<CardIdEnum> discardPile;
@@ -79,5 +190,6 @@ class Battle {
     // 消耗堆天然被排除在外，不需要额外写判断。
     std::vector<CardIdEnum> exhaustPile;
 
-    BattleField field{{&playerRole}, {enemyRole}, 1, &discardPile, &randomEngine};
+    // enemies 在构造函数的收尾里填，这里先给空。
+    BattleField field{{&playerRole}, {}, 1, &discardPile, &randomEngine};
 };

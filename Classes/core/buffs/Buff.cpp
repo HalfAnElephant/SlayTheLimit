@@ -53,6 +53,15 @@ const BuffInfo BUFF_TABLE[] = {
     // 层数会累加：缠身每 2 回合上 3 层，缠得越久掉血越快。
     {BuffTypeEnum::CONSTRICT, "紧缠", "回合结束时失去等同层数的生命，直到施加者死亡",
      BuffTimingEnum::TURN_END, false, true, true, true},
+    // 缠结：攻击牌 +1 费。和「紧缠」是两回事——紧缠是掉血，缠结是加费。
+    // decays = true，层数就是剩余回合数。
+    //
+    // 为什么 1 层就能顶一个回合：敌人是在自己的行动阶段上缠结的，
+    // 紧接着的 playerRole.decayBuffs() 里，Buff::decayAtTurnEnd 发现
+    // 「stacks == freshStacks」（全是本轮新加的），这一轮不减层。
+    // 于是缠结完整地活到玩家下一个回合，那个回合结束时才减掉。
+    {BuffTypeEnum::ENTANGLE, "缠结", "攻击牌耗能 +1，持续 X 回合",
+     BuffTimingEnum::PASSIVE, true, true},
 };
 
 }  // namespace
@@ -130,6 +139,7 @@ void Buff::trigger(BaseRole& owner) const {
         case BuffTypeEnum::SHRINK:
         case BuffTypeEnum::FRAIL:
         case BuffTypeEnum::SLIPPERY:
+        case BuffTypeEnum::ENTANGLE:
         case BuffTypeEnum::ARTIFACT:
             // 查询式 buff：没有「到点了做点什么」这回事，
             // 它们的逻辑分别在 BaseRole 的伤害修正和格挡修正里。

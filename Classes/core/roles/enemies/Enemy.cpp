@@ -77,6 +77,23 @@ Intent Intent::addCards(CardIdEnum card, int count) {
     return intent;
 }
 
+Intent Intent::attackAndAddCard(int damage, CardIdEnum card, int count) {
+    // value 留给伤害，张数单独记在 cardCount 上。
+    Intent intent(IntentTypeEnum::ATTACK_AND_ADD_CARD, damage, 0);
+    intent.card = card;
+    intent.cardCount = count > 0 ? count : 0;
+    return intent;
+}
+
+Intent Intent::addCardsAndBuff(CardIdEnum card, int count, BuffTypeEnum type,
+                               int stacks) {
+    // 这个意图不造成伤害，所以 value 可以放心拿来存张数，和 ADD_CARD 一致。
+    Intent intent(IntentTypeEnum::ADD_CARD_AND_BUFF, count, 0, type, true);
+    intent.card = card;
+    intent.statusStacks = stacks;
+    return intent;
+}
+
 std::string Intent::describe() const {
     switch (kind) {
         case IntentTypeEnum::ATTACK:
@@ -111,6 +128,19 @@ std::string Intent::describe() const {
         }
         case IntentTypeEnum::ADD_CARD:
             return "洗入 " + std::to_string(value) + " 张" + getCard(card).name;
+        case IntentTypeEnum::ATTACK_AND_ADD_CARD:
+            // 和 ATTACK 一样，多段时写成「6×2」，玩家才知道格挡要分开吃。
+            if (hits > 1) {
+                return "攻击 " + std::to_string(value) + "×" +
+                       std::to_string(hits) + " 点并洗入 " +
+                       std::to_string(cardCount) + " 张" + getCard(card).name;
+            }
+            return "攻击 " + std::to_string(value) + " 点并洗入 " +
+                   std::to_string(cardCount) + " 张" + getCard(card).name;
+        case IntentTypeEnum::ADD_CARD_AND_BUFF:
+            return "洗入 " + std::to_string(value) + " 张" + getCard(card).name +
+                   "并给自己上 " + getBuffInfo(buffType).name + " " +
+                   std::to_string(statusStacks) + " 层";
         case IntentTypeEnum::NONE:
             break;
     }
@@ -206,6 +236,35 @@ void Intent::execute(Enemy& self, BattleField& field) const {
             for (int i = 0; i < value; ++i) {
                 field.discardPile->push_back(card);
             }
+            return;
+        }
+
+        case IntentTypeEnum::ATTACK_AND_ADD_CARD: {
+            // 先打伤害，再洗牌。和 ATTACK_AND_DEBUFF 的「先打后上」一致。
+            for (int hit = 0; hit < hits; ++hit) {
+                for (BasePlayerRole* player : field.players) {
+                    if (player == nullptr || !player->isAlive()) continue;
+                    self.dealDamage(*player, value);
+                    // 被荆棘反死就直接结束，死了还塞牌没有意义。
+                    if (!self.isAlive()) return;
+                }
+            }
+            // 没接弃牌堆就只结算伤害，避免空指针。
+            if (field.discardPile == nullptr || cardCount <= 0) return;
+            for (int i = 0; i < cardCount; ++i) {
+                field.discardPile->push_back(card);
+            }
+            return;
+        }
+
+        case IntentTypeEnum::ADD_CARD_AND_BUFF: {
+            // 洗牌和涨力量之间没有先后依赖，按招式描述的语序来。
+            if (field.discardPile != nullptr && value > 0) {
+                for (int i = 0; i < value; ++i) {
+                    field.discardPile->push_back(card);
+                }
+            }
+            self.addBuff(buffType, statusStacks);
             return;
         }
 
