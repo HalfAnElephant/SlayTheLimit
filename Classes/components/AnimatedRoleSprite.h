@@ -16,8 +16,12 @@ class AnimatedRoleSprite : public cocos2d::Sprite {
     // 图片或动画不存在时保留当前画面和播放状态。
     bool setImage(const std::string& filename);
 
-    // speed 为有限正数，1.0f 是原速，2.0f 是两倍速。
-    // onComplete 仅在单次动画正常播完时调用。
+    /**
+     * @brief 播放指定的动画。
+     * @param name 动画名称。
+     * @param playback 播放模式，ONCE 停在最后一帧，ONCE_THEN_IDLE
+     * 播完恢复待机，LOOP 循环播放。
+     */
     bool playAnimation(const std::string& name,
                        PlaybackModeEnum playback = PlaybackModeEnum::LOOP,
                        float speed = 1.0f,

@@ -48,8 +48,8 @@ void loadAnimations(const std::string& animationFile,
 }
 
 AnimatedRoleSprite* AnimatedRoleSprite::create(const std::string& imageFile,
-                           const std::string& animationFile,
-                           float idleSpeed) {
+                                               const std::string& animationFile,
+                                               float idleSpeed) {
     std::unique_ptr<AnimatedRoleSprite> sprite(new AnimatedRoleSprite);
     if (!sprite || !sprite->init()) {
         return nullptr;
@@ -91,10 +91,11 @@ bool AnimatedRoleSprite::setImage(const std::string& filename) {
     return true;
 }
 
-bool AnimatedRoleSprite::playAnimation(const std::string& name,
-                                      PlaybackModeEnum playback,
-                                      float speed,
-                                      const std::function<void()>& onComplete) {
+bool AnimatedRoleSprite::playAnimation(
+    const std::string& name,
+    PlaybackModeEnum playback,
+    float speed,
+    const std::function<void()>& onComplete) {
     if (animationPrefix.empty()) {
         return false;
     }
@@ -146,6 +147,10 @@ bool AnimatedRoleSprite::playAnimation(const std::string& name,
     return true;
 }
 
+/**
+ * @brief 获取从锚点到战斗动作最左端的距离。
+ * @return 返回从锚点到战斗动作最左端的距离。
+ */
 float AnimatedRoleSprite::getLeftExtent() const {
     float extent = getAnchorPointInPoints().x - getOffsetPosition().x;
     if (animationPrefix.empty()) {

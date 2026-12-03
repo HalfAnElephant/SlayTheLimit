@@ -6,6 +6,7 @@
 #include "components/AnimatedRoleSprite.h"
 #include "components/BattleHand.h"
 #include "components/BattleTopbar.h"
+#include "components/EndTurnButton.h"
 #include "components/ToolKits.h"
 #include "core/battle/Battle.h"
 #include "ui/CocosGUI.h"
@@ -41,7 +42,7 @@ class BattleView : public cocos2d::Node {
     AnimatedRoleSprite* roleSprite = nullptr;
     AnimatedRoleSprite* enemySprite = nullptr;
     cocos2d::Label* statusLabel = nullptr;
-    cocos2d::ui::Button* endTurnButton = nullptr;
+    EndTurnButton* endTurnButton = nullptr;
     BattleHand* hand = nullptr;
     bool canReturnToMap = false;
 
@@ -94,6 +95,7 @@ class BattleView : public cocos2d::Node {
         topBar->setPosition(0.0f, height);
         addChild(topBar, 10);
 
+        // 显示路线图按钮和快捷键 M，前提是提供了 showMap 回调函数。
         if (showMap) {
             const auto openMap = [&battle, showMap] {
                 showMap(battle.getPlayer().getHealth());
@@ -116,16 +118,17 @@ class BattleView : public cocos2d::Node {
         }
 
         // 管理角色
-        roleSprite->setScale(0.8f);
+        roleSprite->setScale(0.6f);
         const float leftExtent = roleSprite->getLeftExtent();
         roleSprite->setPosition(16.0f + leftExtent * roleSprite->getScaleX(),
-                                height * 0.60f);
+                                height * 0.45f);
         addChild(roleSprite, 1);
 
         enemySprite->setScale(0.62f);
         enemySprite->setPosition(width * 0.77f, height * 0.43f);
         addChild(enemySprite, 1);
 
+        // 监听动画帧显示事件，以便在敌人攻击时触发受击动画。
         auto impactListener = cocos2d::EventListenerCustom::create(
             AnimationFrameDisplayedNotification,
             [this, &battle](cocos2d::EventCustom* event) {
@@ -146,10 +149,10 @@ class BattleView : public cocos2d::Node {
         addChild(statusLabel, 2);
 
         canReturnToMap = static_cast<bool>(onBattleFinished);
-        endTurnButton = TOOLKITS::addTextButton(
-            *this, "结束回合", {width - 74.0f, 72.0f}, 20,
-            [this, &battle, onBattleFinished] {
+        endTurnButton =
+            EndTurnButton::create([this, &battle, onBattleFinished] {
                 if (battle.isOver()) {
+                    // 战斗结束后，玩家点击「继续」或「战斗奖励」按钮时触发回调。
                     if (canReturnToMap && animations.empty()) {
                         canReturnToMap = false;
                         endTurnButton->setEnabled(false);
@@ -158,6 +161,7 @@ class BattleView : public cocos2d::Node {
                     }
                     return;
                 }
+                // 记录玩家血量和敌人意图，以便在动画播放后刷新 UI。
                 const int previousHealth = battle.getPlayer().getHealth();
                 const auto intent = battle.getEnemyIntent().getKind();
                 battle.endTurn();
@@ -174,11 +178,12 @@ class BattleView : public cocos2d::Node {
                     player.getHealth() < previousHealth ? roleSprite : nullptr,
                     player.isAlive());
                 refresh(battle);
-            },
-            2);
+            });
         if (!endTurnButton) {
             return false;
         }
+        endTurnButton->setPosition({width - 74.0f, 72.0f});
+        addChild(endTurnButton, 2);
         addChild(hand, 2);
         refresh(battle);
         return true;
@@ -196,7 +201,7 @@ class BattleView : public cocos2d::Node {
         endTurnButton->setEnabled(!battleOver ||
                                   (canReturnToMap && animations.empty()));
         if (battleOver && canReturnToMap) {
-            endTurnButton->setTitleText(player.isAlive() ? "战斗奖励" : "继续");
+            endTurnButton->showBattleResult(player.isAlive());
         }
 
         std::string status = "算力 " + std::to_string(player.getEnergy()) +
@@ -214,6 +219,7 @@ class BattleView : public cocos2d::Node {
         }
         statusLabel->setString(status);
 
+        // 刷新手牌区域
         hand->refresh(battle, [this, &battle](std::size_t handIndex,
                                               CardEffectEnum effect) {
             const auto& enemy = battle.getEnemy();
