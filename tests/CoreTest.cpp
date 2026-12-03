@@ -53,9 +53,11 @@ int main() {
     require(battle.getEnemyIntent().getKind() == Intent::IntentTypeEnum::ATTACK &&
             battle.getEnemyIntent().getValue() == 12, "bit nibbler attack preview");
     require(battle.tryPlayCard(0), "play a card");
-    require(battle.getPlayer().getEnergy() == 2, "card energy cost");
+    require(battle.getPlayer().getEnergy() == 3 - openingCard.cost,
+            "card energy cost");
     if (effect == CardEffectEnum::DAMAGE) {
-        require(battle.getEnemy().getHealth() == enemyHealth - 6, "card damage");
+        require(battle.getEnemy().getHealth() == enemyHealth - openingCard.effects[0].amount,
+                "card damage");
     } else {
         require(battle.getPlayer().getBlock() == 5, "card block");
     }
@@ -243,6 +245,32 @@ int main() {
                 "same seed picks the same boss");
     }
 
+    // 同一随机源先决定编队，再依站位生成敌人的生命上限。
+    {
+        const std::vector<CardIdEnum> deck{CardIdEnum::CLAUDE_STRIKE};
+        const int fullHealth = createRole(RoleIdEnum::CLAUDE)->getMaxHealth();
+        const auto encounter = EncounterIdEnum::RUBY_RAIDERS;
+        for (std::uint32_t seed : {1u, 42u, 777u, 12345u}) {
+            std::mt19937 singleRandom{seed};
+            const auto enemyId = RoleIdEnum::BIT_NIBBLER;
+            const Battle single{enemyId, deck, fullHealth, seed};
+            require(single.getEnemy().getMaxHealth() ==
+                        createRole(enemyId, singleRandom)->getMaxHealth(),
+                    "battle seed controls single-enemy health");
+
+            std::mt19937 encounterRandom{seed};
+            const auto slots = resolveEncounter(getEncounter(encounter), encounterRandom);
+            const Battle group{encounter, deck, fullHealth, seed};
+            for (const EnemySlot& slot : slots) {
+                const auto expected = createRole(toRoleId(slot.monster), encounterRandom);
+                const auto& actual = group.getEnemyAt(slot.position);
+                require(actual.getId() == expected->getId() &&
+                            actual.getMaxHealth() == expected->getMaxHealth(),
+                        "battle seed controls formation and enemy health");
+            }
+        }
+    }
+
     // ================= 1002 同源集群 =================
     {
         const int fullHealth = createRole(RoleIdEnum::CLAUDE)->getMaxHealth();
@@ -290,7 +318,7 @@ int main() {
     // 多怪战斗：伤害只落在指定目标身上。
     {
         const int fullHealth = createRole(RoleIdEnum::CLAUDE)->getMaxHealth();
-        Battle pair{EncounterIdEnum::PAIR_OF_NIBBITS, Battle::createStarterDeck(),
+        Battle pair{EncounterIdEnum::PAIR_OF_NIBBITS, {CardIdEnum::CLAUDE_STRIKE},
                     fullHealth, 777};
         require(pair.getEnemyCount() == 2, "pair fields two nibblers");
         const int firstHealth = pair.getEnemyAt(0).getHealth();

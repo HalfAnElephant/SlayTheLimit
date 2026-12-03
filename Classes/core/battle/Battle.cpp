@@ -32,7 +32,7 @@ Battle::Battle(RoleIdEnum enemyId,
     : randomEngine(seed), drawPile(deck) {
     // 单怪遭遇：造一只怪，摆在 0 号位。
     // 这条路径是给测试和旧界面用的，正式流程走下面那个按遭遇摆场的构造。
-    auto role = createRole(enemyId);
+    auto role = createRole(enemyId, randomEngine);
     if (!role || role->asEnemy() == nullptr) {
         throw std::invalid_argument("Battle requires an enemy");
     }
@@ -58,7 +58,7 @@ Battle::Battle(EncounterIdEnum encounter,
     }
 
     for (const EnemySlot& slot : slots) {
-        auto role = createRole(toRoleId(slot.monster));
+        auto role = createRole(toRoleId(slot.monster), randomEngine);
         if (!role || role->asEnemy() == nullptr) {
             throw std::invalid_argument("encounter slot is not an enemy");
         }
