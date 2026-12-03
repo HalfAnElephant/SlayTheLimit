@@ -18,7 +18,7 @@
  */
 class Battle {
    public:
-    static constexpr int CARDS_PER_TURN = 5;
+    static constexpr int CARDS_PER_TURN = 5;  // 每回合初获得的卡牌数
 
     // 默认遭遇是 1111 比特啃咬虫；等遭遇系统接进来后由路线决定具体怪物。
     explicit Battle(RoleIdEnum enemyId = RoleIdEnum::BIT_NIBBLER);
@@ -28,7 +28,9 @@ class Battle {
 
     const BasePlayerRole& getPlayer() const { return playerRole; }
     const BaseRole& getEnemy() const { return *enemy; }
-    const Intent& getEnemyIntent() const { return enemyRole->getCurrentIntent(); }
+    const Intent& getEnemyIntent() const {
+        return enemyRole->getCurrentIntent();
+    }
     const std::vector<CardIdEnum>& getHand() const { return hand; }
     bool isOver() const {
         if (!getPlayer().isAlive()) {

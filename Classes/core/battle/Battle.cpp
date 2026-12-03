@@ -7,7 +7,9 @@
  * @details 洗好初始牌组后立即开始首回合。
  */
 Battle::Battle(RoleIdEnum enemyId)
-    : Battle(enemyId, createStarterDeck(), createRole(RoleIdEnum::DEEP_SEEK)->getMaxHealth()) {}
+    : Battle(enemyId,
+             createStarterDeck(),
+             createRole(RoleIdEnum::DEEP_SEEK)->getMaxHealth()) {}
 
 std::vector<CardIdEnum> Battle::createStarterDeck() {
     // shortcut: 原型牌组使用八张基础牌，接入角色专属牌后换成正式牌组。
@@ -16,10 +18,13 @@ std::vector<CardIdEnum> Battle::createStarterDeck() {
     return deck;
 }
 
-Battle::Battle(RoleIdEnum enemyId, const std::vector<CardIdEnum>& deck, int startingHealth)
+Battle::Battle(RoleIdEnum enemyId,
+               const std::vector<CardIdEnum>& deck,
+               int startingHealth)
     : enemy(createRole(enemyId)), drawPile(deck) {
     if (!enemyRole || deck.empty() || startingHealth <= 0) {
-        throw std::invalid_argument("Battle requires an enemy, a deck and positive health");
+        throw std::invalid_argument(
+            "Battle requires an enemy, a deck and positive health");
     }
     playerRole.takeDamage(playerRole.getMaxHealth() - startingHealth);
     std::shuffle(drawPile.begin(), drawPile.end(), randomEngine);
@@ -40,10 +45,10 @@ bool Battle::tryPlayCard(std::size_t handIndex) {
     const CardIdEnum id = hand[handIndex];
     const Card& card = getCard(id);
     if (!playerRole.spendEnergy(card.cost)) {
-        return false;
+        return false;  // 如果玩家没有足够的能量，出牌失败
     }
 
-    hand.erase(hand.begin() + handIndex);
+    hand.erase(hand.begin() + handIndex);  // 使用手牌
     switch (card.effect) {
         case CardEffectEnum::DAMAGE:
             // 走 dealDamage 而不是 enemy->takeDamage：
