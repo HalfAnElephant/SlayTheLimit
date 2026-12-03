@@ -23,6 +23,9 @@ class AnimatedRoleSprite : public cocos2d::Sprite {
                        float speed = 1.0f,
                        const std::function<void()>& onComplete = {});
 
+    // 从锚点到战斗动作最左端的距离，用来给后仰和倒地留空间。
+    float getLeftExtent() const;
+
     // ONCE 停在最后一帧，ONCE_THEN_IDLE 播完恢复待机。
     void stopAnimation();
     bool isAnimationPlaying();

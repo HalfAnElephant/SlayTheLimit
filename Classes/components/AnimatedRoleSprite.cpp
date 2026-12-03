@@ -10,6 +10,7 @@
 #include "renderer/CCTexture2D.h"
 #include "renderer/CCTextureCache.h"
 
+#include <algorithm>
 #include <cmath>
 #include <memory>
 #include <new>
@@ -86,6 +87,10 @@ bool AnimatedRoleSprite::setImage(const std::string& filename) {
         return false;
     }
     stopAnimation();
+    // 图集姿态使用网格；切回立绘时让 Sprite 按整张纹理重建四边形。
+    if (_renderMode == RenderMode::POLYGON) {
+        _renderMode = RenderMode::QUAD;
+    }
     setSpriteFrame(frame);
     return true;
 }
@@ -143,6 +148,38 @@ bool AnimatedRoleSprite::playAnimation(const std::string& name,
     CCASSERT(getActionByTag(ANIMATION_ACTION_TAG) == action,
              "Animation must be registered on this sprite");
     return true;
+}
+
+float AnimatedRoleSprite::getLeftExtent() const {
+    float extent = getAnchorPointInPoints().x - getOffsetPosition().x;
+    if (animationPrefix.empty()) {
+        return extent;
+    }
+    auto* cache = AnimationCache::getInstance();
+    for (const char* name : {"idle", "attack", "skill", "hurt", "die"}) {
+        auto* animation = cache->getAnimation(animationPrefix + name);
+        if (!animation) {
+            continue;
+        }
+        for (auto* pose : animation->getFrames()) {
+            auto* frame = pose->getSpriteFrame();
+            const float width = frame->getOriginalSize().width;
+            const float anchor = width * getAnchorPoint().x;
+            if (frame->hasPolygonInfo()) {
+                const auto& mesh = frame->getPolygonInfo().triangles;
+                for (int i = 0; i < mesh.indexCount; ++i) {
+                    const auto& vertex = mesh.verts[mesh.indices[i]].vertices;
+                    extent = std::max(extent, anchor - vertex.x);
+                }
+            } else {
+                const float left =
+                    (width - frame->getRect().size.width) * 0.5f +
+                    frame->getOffset().x;
+                extent = std::max(extent, anchor - left);
+            }
+        }
+    }
+    return extent;
 }
 
 void AnimatedRoleSprite::stopAnimation() {
