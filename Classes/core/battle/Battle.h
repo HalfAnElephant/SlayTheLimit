@@ -1,6 +1,6 @@
 ﻿#pragma once
 
-#include "core/Enemy.h"
+#include "core/roles/enemies/Enemy.h"
 #include "core/cards/Card.h"
 
 #include <cstddef>
@@ -20,8 +20,10 @@ class Battle {
    public:
     static constexpr int CARDS_PER_TURN = 5;
 
-    explicit Battle(RoleIdEnum enemyId = RoleIdEnum::NOISE_SWARM);
+    // 默认遭遇是 1111 比特啃咬虫；等遭遇系统接进来后由路线决定具体怪物。
+    explicit Battle(RoleIdEnum enemyId = RoleIdEnum::BIT_NIBBLER);
     Battle(RoleIdEnum enemyId, const std::vector<CardIdEnum>& deck, int startingHealth);
+    Battle(Battle&&) = delete;  // field 指向本对象的弃牌堆和随机源。
     static std::vector<CardIdEnum> createStarterDeck();
 
     const BasePlayerRole& getPlayer() const { return playerRole; }
@@ -29,7 +31,17 @@ class Battle {
     const Intent& getEnemyIntent() const { return enemyRole->getCurrentIntent(); }
     const std::vector<CardIdEnum>& getHand() const { return hand; }
     bool isOver() const {
-        return !getPlayer().isAlive() || !getEnemy().isAlive();
+        if (!getPlayer().isAlive()) {
+            return true;  // 玩家倒下，战斗立刻结束
+        }
+        // 只要还有一只敌人活着，战斗就没结束。不能只看 0 号位，
+        // 否则打多敌人时先杀掉主目标就会误判胜利。
+        for (const Enemy* foe : field.enemies) {
+            if (foe != nullptr && foe->isAlive()) {
+                return false;
+            }
+        }
+        return true;
     }
 
     bool tryPlayCard(std::size_t handIndex);
@@ -52,5 +64,5 @@ class Battle {
     std::vector<CardIdEnum> drawPile;
     std::vector<CardIdEnum> hand;
     std::vector<CardIdEnum> discardPile;
-    BattleField field{{&playerRole}, {enemyRole}};
+    BattleField field{{&playerRole}, {enemyRole}, 1, &discardPile, &randomEngine};
 };

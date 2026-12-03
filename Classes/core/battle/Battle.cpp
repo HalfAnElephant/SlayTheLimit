@@ -46,10 +46,15 @@ bool Battle::tryPlayCard(std::size_t handIndex) {
     hand.erase(hand.begin() + handIndex);
     switch (card.effect) {
         case CardEffectEnum::DAMAGE:
-            enemy->takeDamage(card.amount);
+            // 走 dealDamage 而不是 enemy->takeDamage：
+            // 玩家的力量/虚弱、敌人的易伤/格挡都会在这一句里自动结算。
+            playerRole.dealDamage(*enemy, card.amount);
             break;
         case CardEffectEnum::BLOCK:
             playerRole.addBlock(card.amount);
+            break;
+        case CardEffectEnum::NOTHING:
+            // 「黏液」：占手牌、吃能量，什么都不做。
             break;
     }
     discardPile.push_back(id);
@@ -58,8 +63,13 @@ bool Battle::tryPlayCard(std::size_t handIndex) {
 
 /**
  * @brief 结束当前回合。
- * @details 弃掉剩余手牌，结算敌人意图。玩家存活时进入下一回合。
+ * @details 弃掉剩余手牌，结算敌人意图，然后统一处理 buff 的减层。
  * @note 战斗结束后调用此函数无效。
+ *
+ * buff 的结算顺序是这里最需要注意的地方：
+ *   敌人「先触发、再行动、最后减层」，玩家「先被攻击、最后减层」。
+ *   把玩家的减层放在敌人行动之后，才能保证「N 层 = N 次敌方行动」——
+ *   否则 2 层易伤只顶得住 1 次攻击。
  */
 void Battle::endTurn() {
     if (isOver()) {
@@ -68,9 +78,38 @@ void Battle::endTurn() {
 
     discardPile.insert(discardPile.end(), hand.begin(), hand.end());
     hand.clear();
-    // 敌人的格挡保留到下一次敌方行动。
-    enemyRole->clearBlock();
-    enemyRole->takeTurn(field);
+
+    // 玩家侧的回合结束结算，和敌人 takeTurn 末尾的 tickBuffs(TURN_END) 对称。
+    // 位置放在敌人行动之前：玩家主动出牌到此为止，后面发生的都属于敌人的回合。
+    // 这样「回合结束获得格挡」这类效果能挡住紧接着打过来的这一轮攻击，
+    // 和杀戮尖塔里「覆甲」的结算时机一致。
+    playerRole.tickBuffs(BuffTimingEnum::TURN_END);
+
+    // 敌人阶段分三步，每一步都遍历全体敌人：
+    //   1. 清格挡 —— 必须在行动之前，否则敌人刚加的格挡会被自己清掉；
+    //   2. 回合开始结算（中毒扣血），也要在行动之前；
+    //   3. 依次执行意图。
+    // 之所以拆成三个循环、而不是「每只敌人走完三步再换下一只」：
+    // 「格挡」意图可以给别的站位加格挡，先全体清空再全体行动，那份格挡才留得住。
+    for (Enemy* foe : field.enemies) {
+        if (foe == nullptr || !foe->isAlive()) continue;
+        foe->clearBlock();
+        foe->tickBuffs(BuffTimingEnum::TURN_START);
+    }
+    for (Enemy* foe : field.enemies) {
+        if (foe == nullptr || !foe->isAlive()) continue;
+        foe->takeTurn(field);
+    }
+    // 全部行动完毕后统一减层，语义是「一轮结束」。
+    for (Enemy* foe : field.enemies) {
+        if (foe == nullptr || !foe->isAlive()) continue;
+        foe->decayBuffs();
+    }
+
+    // 玩家层数也在这里减，位置在敌人行动之后：
+    // 这样本轮敌人打过来时玩家的易伤还在，N 层正好覆盖 N 次攻击。
+    playerRole.decayBuffs();
+
     if (playerRole.isAlive()) {
         ++field.turn;
         startTurn();
@@ -79,13 +118,26 @@ void Battle::endTurn() {
 
 /**
  * @brief 开始新的一回合。
- * @details 清除格挡、回满能量，然后抽取至多 CARDS_PER_TURN 张牌。
+ * @details 先结算回合开始的 buff（中毒），再清除格挡、回满能量、抽牌。
  * @note 抽牌堆用尽时洗入弃牌堆。两堆均为空时停止抽牌。
  */
 void Battle::startTurn() {
+    // 中毒在这里扣血，且无视格挡，所以必须放在 clearBlock 之前——
+    // 其实顺序不影响结果（中毒不看格挡），但语义上更清楚。
+    playerRole.tickBuffs(BuffTimingEnum::TURN_START);
+    if (!playerRole.isAlive()) {
+        return;  // 被中毒打死，不再抽牌
+    }
+
     playerRole.clearBlock();
     playerRole.resetEnergy();
-    enemyRole->rollIntent(field.turn);
+    // 每只存活敌人各自决定这一回合的意图。
+    // 传下标是因为有的怪物按站位决定起手（比特啃咬虫两只同时出场时）。
+    for (std::size_t i = 0; i < field.enemies.size(); ++i) {
+        Enemy* foe = field.enemies[i];
+        if (foe == nullptr || !foe->isAlive()) continue;
+        foe->rollIntent(field, static_cast<int>(i));
+    }
     for (int drawn = 0; drawn < CARDS_PER_TURN; ++drawn) {
         if (drawPile.empty()) {
             drawPile.swap(discardPile);

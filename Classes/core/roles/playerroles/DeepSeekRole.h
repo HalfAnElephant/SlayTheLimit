@@ -1,6 +1,6 @@
-﻿// Classes/core/roles/DeepSeekRole.h
-#ifndef SLAY_THE_LIMIT_CORE_ROLES_DEEP_SEEK_ROLE_H
-#define SLAY_THE_LIMIT_CORE_ROLES_DEEP_SEEK_ROLE_H
+﻿// Classes/core/roles/playerroles/DeepSeekRole.h
+#ifndef SLAY_THE_LIMIT_CORE_ROLES_PLAYERROLES_DEEP_SEEK_ROLE_H
+#define SLAY_THE_LIMIT_CORE_ROLES_PLAYERROLES_DEEP_SEEK_ROLE_H
 
 #include "core/roles/BaseRole.h"
 
@@ -14,4 +14,4 @@ class DeepSeekRole final : public BasePlayerRole {
     }
 };
 
-#endif  // SLAY_THE_LIMIT_CORE_ROLES_DEEP_SEEK_ROLE_H
+#endif  // SLAY_THE_LIMIT_CORE_ROLES_PLAYERROLES_DEEP_SEEK_ROLE_H

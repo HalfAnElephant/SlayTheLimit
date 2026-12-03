@@ -12,9 +12,9 @@ def git_paths(*args: str) -> set[str]:
 
 tracked = git_paths("ls-files", "-z")
 event = os.environ["EVENT"]
-base = os.environ.get("BASE", "")
+# The first parent is the base used to build the checked-out PR merge commit.
 changed = (
-    git_paths("diff", "--name-only", "--no-renames", "-z", base, "HEAD")
+    git_paths("diff", "--name-only", "--no-renames", "-z", "HEAD^1", "HEAD")
     if event == "pull_request" else tracked
 )
 errors = []
