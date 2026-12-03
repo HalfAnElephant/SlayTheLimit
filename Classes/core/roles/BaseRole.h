@@ -10,6 +10,7 @@
 #include <vector>
 
 #include "core/buffs/Buff.h"
+#include "core/roles/enemies/MonsterId.h"
 
 // 玩家角色 0~99，敌人用四位编号（1001 起），和 MonsterIdEnum 对齐。
 enum class RoleIdEnum {
@@ -34,16 +35,36 @@ enum class RoleIdEnum {
     FERAL_PARSER = 1181,         // 原始解析兽
     COMPUTE_JAXFRUIT = 1191,     // 算力果实
     TOKEN_LEECH = 1201,          // Token 吸血虫
+    THROTTLE_VINE = 1211,        // 限流藤蔓
     COMPUTE_CONSTRUCT = 1221,    // 算力构装体
     SCRAPER_AXE = 1231,          // 抓取斧手
     SCRAPER_ASSASSIN = 1232,     // 抓取刺客
     SCRAPER_BRUTE = 1233,        // 抓取暴徒
     SCRAPER_CROSSBOW = 1234,     // 抓取弩手
     SCRAPER_TRACKER = 1235,      // 抓取追踪手
+    WRIGGLER_PROCESS = 1241,     // 蠕虫进程
+    KIN_FOLLOWER = 1251,         // 同族信徒（爪牙）
 
     // ---- 噪声密林 · 精英 ----
     PATROL_RAPTOR = 1012,  // 巡检猛禽
+
+    // ---- 噪声密林 · Boss ----
+    // 编号比精英小，但这里按「小怪 / 精英 / Boss」分段，方便对照遭遇表。
+    KIN_PRIEST = 1002,   // 同族神官（「同源集群」遭遇的主位）
+    INK_PHANTOM = 1003,  // 墨影幻灵
 };
+
+/** @brief 把怪物编号翻译成角色编号。
+ *
+ *  两套枚举的数值是一一对应的——都直接用四位编号，这是它们之间唯一的约定。
+ *  加怪物时 MonsterIdEnum 和 RoleIdEnum 必须同时加，否则这里会翻出一个
+ *  没有工厂分支的值，createRole 抛异常。
+ *
+ *  之所以不合并成一个枚举：MonsterIdEnum 是「图鉴/遭遇表」用的静态资料，
+ *  RoleIdEnum 是「造对象」用的工厂键，两者将来可能分家
+ *  （比如同一只怪有两种形态，图鉴算一种、工厂要两个键）。
+ */
+RoleIdEnum toRoleId(MonsterIdEnum monsterId);
 
 enum class AnimationTypeEnum { IDLE, ATTACK, SKILL, HURT, DIE };
 
@@ -66,6 +87,18 @@ class BaseRole {
 
     // 这两个会修改 health，所以不能加 const。
     void takeDamage(int amount);
+
+    /** @brief 固定伤害：数值写死，不经过任何伤害修正。
+     *
+     *  和 takeDamage 的区别只有一条：不查易伤。
+     *  格挡照样吸收、滑溜照样削成 1 点——这两条约束的是「掉血」这个结果，
+     *  和伤害从哪来无关。
+     *
+     *  适用场景：荆棘反伤、手牌里的「感染」这类「就是掉 N 点」的效果。
+     *  它们不该因为被打的人身上有易伤就变成 1.5N。
+     */
+    void takeFixedDamage(int amount);
+
     void heal(int amount);
 
     /** @brief 对目标造成一次「普通伤害」。
@@ -156,9 +189,17 @@ class BaseRole {
     Buff* findBuff(BuffTypeEnum type);
     const Buff* findBuff(BuffTypeEnum type) const;
 
+    /** @brief 两条伤害通道共用的结算：格挡吸收 → 滑溜削减 → 扣血。
+     *
+     *  抽出来是为了让「哪些修正生效」只由入口函数决定：
+     *  takeDamage 先过易伤再进来，takeFixedDamage 直接进来。
+     *  结算里不再判断「这次该不该吃易伤」，避免以后加通道时到处打补丁。
+     */
+    void applyDamage(int amount);
+
     /** @brief 滑溜结算：有滑溜就把这次掉血压成 1 点，并消耗一层。
      *
-     *  只在 takeDamage（攻击、反伤）里调用，中毒走 loseHealth 不经过这里。
+     *  只在 applyDamage 里调用，中毒、紧缠走 loseHealth 不经过这里。
      *  @return 实际应该扣掉的生命值。
      */
     int applySlippery(int hpLoss);

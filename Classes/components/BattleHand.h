@@ -49,10 +49,12 @@ class BattleHand : public cocos2d::Node {
         return hand.release();
     }
 
-    // 刷新手牌，并在点击时传出手牌索引和卡牌效果。
+    // 刷新手牌，并在点击时传出手牌索引和卡牌类型。
+    // 传类型而不是效果：一张牌可以有多个效果，类型只有一个，
+    // 而且 UI 想知道的本来就是「这是攻击牌还是技能牌」。
     void refresh(
         const Battle& battle,
-        const std::function<void(std::size_t, CardEffectEnum)>& onCardClicked) {
+        const std::function<void(std::size_t, CardTypeEnum)>& onCardClicked) {
         hoveredCard = nullptr;
         handCards.clear();
         removeAllChildren();
@@ -83,7 +85,10 @@ class BattleHand : public cocos2d::Node {
         const bool battleOver = battle.isOver();
         for (std::size_t handIndex = 0; handIndex < cards.size(); ++handIndex) {
             const Card& card = getCard(cards[handIndex]);
-            const bool playable = !battleOver && player.canAfford(card.cost);
+            // 用 getCardCost 而不是 card.cost：缠结会让攻击牌多花 1 费。
+            // 这里和 tryPlayCard 必须一致，否则卡片会亮着却打不出去。
+            const bool playable =
+                !battleOver && player.canAfford(battle.getCardCost(handIndex));
             auto* button =
                 CardButton::create(card, playable, handIndex, onCardClicked);
             if (!button) {

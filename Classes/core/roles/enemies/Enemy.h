@@ -41,6 +41,8 @@ class Intent {
         ADD_CARD,            // 往玩家的弃牌堆洗入状态牌，例如「黏液」
         ATTACK_AND_DEBUFF,   // 打一下顺便给玩家上状态，例如「脆弱孢子」
         ATTACK_AND_BUFF,     // 打一下顺便给自己上状态，例如「能量球」
+        ATTACK_AND_ADD_CARD,  // 打一下顺便往弃牌堆洗入状态牌，例如「肢解」
+        ADD_CARD_AND_BUFF,    // 洗牌顺便给自己上状态，例如「扭动」
     };
 
     Intent() = default;  // 默认 NONE，表示“还没决定”
@@ -83,6 +85,17 @@ class Intent {
 
     static Intent defend(int block, int slot);  // 给 slot 号位的敌人加格挡
 
+    /** @brief 攻击全体玩家，同时往玩家的弃牌堆洗入状态牌。
+     *
+     *  墨影幻灵的「肢解」是 26 点伤害 + 3 张伤口，两件事在同一个意图里。
+     *  和 ADD_CARD 的区别是它同时造成伤害；和 ATTACK_AND_DEBUFF 的区别
+     *  是它塞进牌堆的是牌，而不是挂在人身上的状态。
+     *
+     *  执行顺序同样是「先打后塞」：这一下不会吃到本次才洗进来的伤口
+     *  （伤口本来也没有即时效果，但保持和另外两个复合意图一致的语义）。
+     */
+    static Intent attackAndAddCard(int damage, CardIdEnum card, int count);
+
     // 给自己上状态，例如「力量 +3」。
     static Intent buffSelf(BuffTypeEnum type, int stacks);
 
@@ -95,6 +108,16 @@ class Intent {
      *  实际往哪个堆里塞由 BattleField::discardPile 决定，意图本身不持有牌库。
      */
     static Intent addCards(CardIdEnum card, int count);
+
+    /** @brief 往玩家的弃牌堆洗入状态牌，同时给自己上状态。
+     *
+     *  蠕虫进程的「扭动」是「洗入 1 张感染 + 2 点力量」：
+     *  它不造成伤害，所以不能复用 ATTACK_AND_ADD_CARD。
+     *
+     *  张数存在 value 里（和 ADD_CARD 一致），层数存在 statusStacks 里。
+     */
+    static Intent addCardsAndBuff(CardIdEnum card, int count, BuffTypeEnum type,
+                                  int stacks);
 
     // ---- 查询 ----
     IntentTypeEnum getKind() const { return kind; }
@@ -120,6 +143,11 @@ class Intent {
     // ADD_CARD 专用：洗入哪张牌。
     CardIdEnum getCardId() const { return card; }
 
+    // ATTACK_AND_ADD_CARD 专用：洗入几张。
+    // ADD_CARD 的张数存在 value 里，但复合意图的 value 已经被伤害占用了，
+    // 所以单独开一个字段，避免两件事挤在同一个数字上。
+    int getCardCount() const { return cardCount; }
+
     std::string describe() const;  // 日志用，如“攻击 5 点”
 
     // ---- 执行：只负责“做”，不负责“记账” ----
@@ -140,6 +168,7 @@ class Intent {
     int hits = 1;             // ATTACK 专用：打几段，普通攻击为 1
     int statusStacks = 0;     // ATTACK_AND_DEBUFF / ATTACK_AND_BUFF 共用：附带几层状态
     CardIdEnum card = CardIdEnum::SLIME;  // ADD_CARD 专用：洗入哪张牌
+    int cardCount = 0;  // ATTACK_AND_ADD_CARD 专用：洗入几张
 };
 
 /** @brief 敌方单位：在 BaseRole 之上增加“意图”和每回合的行动。
@@ -153,6 +182,15 @@ class Enemy : public BaseRole {
 
     // 让基类指针能认出“我是敌人”，对应 BasePlayerRole 的 asPlayer()。
     Enemy* asEnemy() override { return this; }
+
+    /** @brief 是不是「爪牙」。
+     *
+     *  爪牙不构成胜利条件：只要场上还有非爪牙的敌人活着，战斗就不结束；
+     *  反过来，非爪牙全死了就算赢，爪牙还剩多少血都不管。
+     *
+     *  默认 false。同族信徒、幻觉之眼这类跟着别人出场的怪才重写成 true。
+     */
+    virtual bool isMinion() const { return false; }
 
     // 本回合意图，永远是有效对象；isNone() 表示还没决定。
     const Intent& getCurrentIntent() const { return intent; }

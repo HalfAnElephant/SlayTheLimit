@@ -2,10 +2,12 @@
 
 #include "cocos2d.h"
 #include "core/cards/Card.h"
+#include "core/route/EncounterDirector.h"
 #include "core/route/RouteMap.h"
 
 #include <array>
 #include <functional>
+#include <optional>
 #include <string>
 #include <utility>
 
@@ -50,6 +52,14 @@ class RouteMapScene : public cocos2d::Scene {
     std::uint32_t seed = 0;
     std::mt19937 random;
     RouteMap map{0, 0};
+
+    /** @brief 一局一套出怪调度。
+     *
+     *  用 optional 是因为它没有默认构造：必须等 startRun() 摇出种子才能建。
+     *  整局只建一次，种子固定；换章只调用 startChapter()，不重新播种。
+     */
+    std::optional<EncounterDirector> director;
+
     UnknownRoomRoller unknownRooms;
     int chapter = 0;
     int maxHealth = 0;

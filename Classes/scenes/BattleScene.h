@@ -31,6 +31,23 @@ class BattleScene : public cocos2d::Scene {
                                        RouteBattleResult onBattleFinished,
                                        std::function<void(int)> showMap);
 
+    /** @brief 按遭遇开一场战斗。
+     *
+     *  正式流程走这个重载：遭遇和种子都由地图层的 EncounterDirector 决定，
+     *  BattleScene 只负责把它们转交给 Battle。
+     *
+     *  @param encounter 本场要打的遭遇（编队和站位写在遭遇表里）。
+     *  @param seed      本场战斗的随机种子，控制敌人血量掷点。
+     */
+    static cocos2d::Scene* createScene(BattleChapterEnum chapter,
+                                       EncounterIdEnum encounter,
+                                       std::uint32_t seed,
+                                       const std::vector<CardIdEnum>& deck,
+                                       int health,
+                                       int credits,
+                                       RouteBattleResult onBattleFinished,
+                                       std::function<void(int)> showMap);
+
     bool init() override;
     void onEnter() override;
 
@@ -50,6 +67,16 @@ class BattleScene : public cocos2d::Scene {
                 int health,
                 int credits)
         : chapter(chapter), battle(enemyId, deck, health), credits(credits) {}
+
+    BattleScene(BattleChapterEnum chapter,
+                EncounterIdEnum encounter,
+                std::uint32_t seed,
+                const std::vector<CardIdEnum>& deck,
+                int health,
+                int credits)
+        : chapter(chapter),
+          battle(encounter, deck, health, seed),
+          credits(credits) {}
 
     BattleChapterEnum chapter = BattleChapterEnum::PROMPT_GATEWAY;
     Battle battle;

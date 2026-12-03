@@ -14,6 +14,9 @@
 #include "core/roles/enemies/noise_overgrowth/ContextCrawlerRole.h"
 #include "core/roles/enemies/noise_overgrowth/BugSporeRole.h"
 #include "core/roles/enemies/noise_overgrowth/FeralParserRole.h"
+#include "core/roles/enemies/noise_overgrowth/InkPhantomRole.h"
+#include "core/roles/enemies/noise_overgrowth/KinFollowerRole.h"
+#include "core/roles/enemies/noise_overgrowth/KinPriestRole.h"
 #include "core/roles/enemies/noise_overgrowth/LogSlimeMediumRole.h"
 #include "core/roles/enemies/noise_overgrowth/LogSlimeSmallRole.h"
 #include "core/roles/enemies/noise_overgrowth/RequestNoiseSwarmRole.h"
@@ -24,7 +27,9 @@
 #include "core/roles/enemies/noise_overgrowth/ScraperBruteRole.h"
 #include "core/roles/enemies/noise_overgrowth/ScraperCrossbowRole.h"
 #include "core/roles/enemies/noise_overgrowth/ScraperTrackerRole.h"
+#include "core/roles/enemies/noise_overgrowth/ThrottleVineRole.h"
 #include "core/roles/enemies/noise_overgrowth/TokenLeechRole.h"
+#include "core/roles/enemies/noise_overgrowth/WrigglerProcessRole.h"
 #include "core/roles/playerroles/ClaudeRole.h"
 #include "core/roles/playerroles/DeepSeekRole.h"
 #include "core/roles/playerroles/GPTRole.h"
@@ -39,7 +44,18 @@ BaseRole::BaseRole(RoleIdEnum id, std::string name, int maxHealth)
 void BaseRole::takeDamage(int amount) {
     // 先过守方修正：易伤在这里把伤害放大，然后才轮到格挡吸收。
     // 顺序很重要——先放大再减格挡，易伤才会让格挡变得更不值钱。
-    amount = modifyIncomingDamage(amount);
+    applyDamage(modifyIncomingDamage(amount));
+}
+
+void BaseRole::takeFixedDamage(int amount) {
+    // 固定伤害不过易伤，其余和常规伤害一样。
+    // 单独开一个入口，而不是给 takeDamage 加一个 bool 参数：
+    // 调用处写 takeFixedDamage(3) 一眼就能看出「这 3 点不会被放大」，
+    // 而 takeDamage(3, false) 要回去查参数含义。
+    applyDamage(amount);
+}
+
+void BaseRole::applyDamage(int amount) {
     if (amount <= 0)
         return;
     // 先由格挡吸收，剩下的部分才扣血。
@@ -100,11 +116,13 @@ void BaseRole::dealDamage(BaseRole& target, int amount) {
     target.takeDamage(outgoing);
 
     // 第三步：荆棘反伤。
-    // 注意这里调的是 takeDamage 而不是 dealDamage，所以反伤本身不会
-    // 再触发对方的荆棘，两个都有荆棘的单位不会互相弹到死循环。
+    // 注意这里调的是 takeFixedDamage 而不是 dealDamage，所以反伤
+    //   （a）不会再过一遍攻方修正——反伤是固定值，不涨力量；
+    //   （b）不会吃守方的易伤——被打的人身上有易伤，反伤也不会变成 1.5 倍。
+    // 也不会再触发对方的荆棘，两个都有荆棘的单位不会互相弹到死循环。
     const int thorns = target.getBuffStacks(BuffTypeEnum::THORNS);
     if (thorns > 0) {
-        takeDamage(thorns);
+        takeFixedDamage(thorns);
     }
 }
 
@@ -346,6 +364,10 @@ std::unique_ptr<BaseRole> createRole(RoleIdEnum id, std::mt19937& random) {
             return std::make_unique<TokenLeechRole>(
                 rollInRange(random, TokenLeechRole::MIN_MAX_HEALTH,
                             TokenLeechRole::MAX_MAX_HEALTH));
+        case RoleIdEnum::THROTTLE_VINE:
+            // 血量是固定的 61，没有区间，所以不走 rollInRange。
+            return std::make_unique<ThrottleVineRole>(
+                ThrottleVineRole::MAX_HEALTH);
         case RoleIdEnum::SCRAPER_AXE:
             return std::make_unique<ScraperAxeRole>(
                 rollInRange(random, ScraperAxeRole::MIN_MAX_HEALTH,
@@ -366,6 +388,28 @@ std::unique_ptr<BaseRole> createRole(RoleIdEnum id, std::mt19937& random) {
             return std::make_unique<ScraperTrackerRole>(
                 rollInRange(random, ScraperTrackerRole::MIN_MAX_HEALTH,
                             ScraperTrackerRole::MAX_MAX_HEALTH));
+        case RoleIdEnum::INK_PHANTOM:
+            // Boss 血量固定，不掷点：这样同一场 Boss 战可以复现。
+            return std::make_unique<InkPhantomRole>(
+                InkPhantomRole::MAX_HEALTH);
+        case RoleIdEnum::WRIGGLER_PROCESS:
+            return std::make_unique<WrigglerProcessRole>(
+                rollInRange(random, WrigglerProcessRole::MIN_MAX_HEALTH,
+                            WrigglerProcessRole::MAX_MAX_HEALTH));
+        case RoleIdEnum::KIN_PRIEST:
+            // Boss 血量固定，不掷点：这样同一场 Boss 战可以复现。
+            return std::make_unique<KinPriestRole>(KinPriestRole::MAX_HEALTH);
+        case RoleIdEnum::KIN_FOLLOWER:
+            return std::make_unique<KinFollowerRole>(
+                rollInRange(random, KinFollowerRole::MIN_MAX_HEALTH,
+                            KinFollowerRole::MAX_MAX_HEALTH));
     }
     throw std::invalid_argument("unknown role ID");
+}
+
+RoleIdEnum toRoleId(MonsterIdEnum monsterId) {
+    // 两套枚举的数值一一对应，直接转。
+    // 这里不做校验：查不到对应角色时，createRole 会抛「unknown role ID」，
+    // 报错位置比在这里静默返回一个兜底值更好定位。
+    return static_cast<RoleIdEnum>(static_cast<int>(monsterId));
 }

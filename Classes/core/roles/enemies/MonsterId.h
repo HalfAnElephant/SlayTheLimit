@@ -17,7 +17,7 @@
 enum class MonsterIdEnum : int {
     // ---- Boss：1001-1009 ----
     PROTOCOL_BEAST = 1001,  // 协议巨兽
-    THE_KINDRED = 1002,     // 同源集群
+    KIN_PRIEST = 1002,      // 同族神官（「同源集群」遭遇的主位）
     INK_PHANTOM = 1003,     // 墨影幻灵
 
     // ---- 精英：1011-1099 ----
@@ -48,6 +48,7 @@ enum class MonsterIdEnum : int {
     SCRAPER_CROSSBOW = 1234,     // 抓取弩手
     SCRAPER_TRACKER = 1235,      // 抓取追踪手
     WRIGGLER_PROCESS = 1241,     // 蠕虫进程
+    KIN_FOLLOWER = 1251,         // 同族信徒（爪牙，不单独构成遭遇）
 };
 
 /** @brief 怪物档次。由编号落在哪个号段决定，和表里的 tier 必须一致。 */

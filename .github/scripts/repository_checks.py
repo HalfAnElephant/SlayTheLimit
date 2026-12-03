@@ -5,6 +5,15 @@ import subprocess
 from urllib.parse import unquote, urlsplit
 
 
+# Match literals alongside comments so a URL or quoted delimiter stays intact.
+CPP_LITERAL_OR_COMMENT = re.compile(
+    r'''(?P<literal>R"(?P<delimiter>[^\s()\\]{0,16})\(.*?\)(?P=delimiter)"'''
+    r'''|"(?:\\.|[^"\\\n])*"|(?<!\w)(?:u8|[LuU])?'(?:\\.|[^'\\\n])+')'''
+    r'''|//[^\n]*|/\*.*?\*/''',
+    re.DOTALL,
+)
+
+
 def git_paths(*args: str) -> set[str]:
     output = subprocess.check_output(["git", *args])
     return {path.decode() for path in output.split(b"\0") if path}
@@ -31,7 +40,8 @@ for path in sorted((registered - project_sources) | unregistered):
 
 for path in sorted(project_sources):
     source = Path(path).read_text(encoding="utf-8-sig")
-    for resource in re.findall(r'"((?:backgrounds|cards|cg|characters|effects|fonts|hud)/[^"\n]+\.[a-zA-Z0-9]+)"', source):
+    code = CPP_LITERAL_OR_COMMENT.sub(lambda match: match["literal"] or " ", source)
+    for resource in re.findall(r'"((?:backgrounds|cards|cg|characters|effects|fonts|hud)/[^"\n]+\.[a-zA-Z0-9]+)"', code):
         if f"Resources/{resource}" not in tracked:
             errors.append(f"{path}: missing resource or case mismatch: {resource}")
 

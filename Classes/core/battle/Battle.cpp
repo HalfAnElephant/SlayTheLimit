@@ -9,23 +9,76 @@
 Battle::Battle(RoleIdEnum enemyId)
     : Battle(enemyId,
              createStarterDeck(),
-             createRole(RoleIdEnum::DEEP_SEEK)->getMaxHealth()) {}
+             createRole(RoleIdEnum::CLAUDE)->getMaxHealth()) {}
 
 std::vector<CardIdEnum> Battle::createStarterDeck() {
-    // shortcut: 原型牌组使用八张基础牌，接入角色专属牌后换成正式牌组。
-    std::vector<CardIdEnum> deck(4, CardIdEnum::TOKEN_THROW);
-    deck.insert(deck.end(), 4, CardIdEnum::ANALYZE_AND_DEFEND);
-    return deck;
+    // 玩家角色目前固定为 Claude，起手牌组也跟着用她的：
+    // 审慎反击 ×5、条理防御 ×4、裁定 ×1。
+    // 等「按角色选牌组」接进来后，这里改成按 RoleIdEnum 分派到
+    // getClaudeStarterDeck / getDeepSeekStarterDeck。
+    return getClaudeStarterDeck();
+}
+
+std::uint32_t Battle::makeRandomSeed() {
+    // random_device 只在第一次调用时构造，之后复用同一个源。
+    static std::random_device device;
+    return static_cast<std::uint32_t>(device());
 }
 
 Battle::Battle(RoleIdEnum enemyId,
                const std::vector<CardIdEnum>& deck,
-               int startingHealth)
-    : enemy(createRole(enemyId)), drawPile(deck) {
-    if (!enemyRole || deck.empty() || startingHealth <= 0) {
+               int startingHealth,
+               std::uint32_t seed)
+    : randomEngine(seed), drawPile(deck) {
+    // 单怪遭遇：造一只怪，摆在 0 号位。
+    // 这条路径是给测试和旧界面用的，正式流程走下面那个按遭遇摆场的构造。
+    auto role = createRole(enemyId, randomEngine);
+    if (!role || role->asEnemy() == nullptr) {
+        throw std::invalid_argument("Battle requires an enemy");
+    }
+    enemies.push_back(role->asEnemy());
+    enemyPositions.push_back(0);
+    enemyStorage.push_back(std::move(role));
+
+    finishSetup(startingHealth);
+}
+
+Battle::Battle(EncounterIdEnum encounter,
+               const std::vector<CardIdEnum>& deck,
+               int startingHealth,
+               std::uint32_t seed)
+    : randomEngine(seed), drawPile(deck) {
+    // 多怪遭遇：编队和站位全部来自遭遇表，Battle 不做任何取舍。
+    // 随机编队（5 选 3、随机中型史莱姆）在这里才真正摇出来，
+    // 所以同一场战斗的编队也受 seed 控制，可以复现。
+    const EncounterInfo& info = getEncounter(encounter);
+    const std::vector<EnemySlot> slots = resolveEncounter(info, randomEngine);
+    if (slots.empty()) {
+        throw std::invalid_argument("encounter has an empty formation");
+    }
+
+    for (const EnemySlot& slot : slots) {
+        auto role = createRole(toRoleId(slot.monster), randomEngine);
+        if (!role || role->asEnemy() == nullptr) {
+            throw std::invalid_argument("encounter slot is not an enemy");
+        }
+        enemies.push_back(role->asEnemy());
+        enemyPositions.push_back(slot.position);
+        enemyStorage.push_back(std::move(role));
+    }
+
+    finishSetup(startingHealth);
+}
+
+void Battle::finishSetup(int startingHealth) {
+    if (enemies.empty() || drawPile.empty() || startingHealth <= 0) {
         throw std::invalid_argument(
             "Battle requires an enemy, a deck and positive health");
     }
+
+    // field.enemies 只能在这里填：成员初始化的时候 enemies 还是空的。
+    field.enemies = enemies;
+
     playerRole.takeDamage(playerRole.getMaxHealth() - startingHealth);
     std::shuffle(drawPile.begin(), drawPile.end(), randomEngine);
 
@@ -41,14 +94,102 @@ Battle::Battle(RoleIdEnum enemyId,
     startTurn();
 }
 
+Enemy& Battle::getEnemyAt(int index) {
+    return *enemies.at(static_cast<std::size_t>(index));
+}
+
+const Enemy& Battle::getEnemyAt(int index) const {
+    return *enemies.at(static_cast<std::size_t>(index));
+}
+
+int Battle::getEnemyPosition(int index) const {
+    return enemyPositions.at(static_cast<std::size_t>(index));
+}
+
+/**
+ * @brief 这张牌当前的实际费用。
+ * @details 目前唯一的变数来源是「缠结」：玩家身上有缠结时，攻击牌 +1 费。
+ * @note 出牌判定和手牌 UI 都走这里，两边必须一致。
+ */
+int Battle::getCardCost(std::size_t handIndex) const {
+    if (handIndex >= hand.size()) {
+        return 0;
+    }
+    const Card& card = getCard(hand[handIndex]);
+    // 缠结只加攻击牌。这里用 CardTypeEnum 而不是 effect：
+    // 类型才是「这张牌算不算攻击牌」的权威来源，
+    // 效果是「打出去做什么」——以后出现「攻击 + 格挡」的复合牌时，
+    // 它的 effect 只能填一个值，但 type 仍然是 ATTACK。
+    if (card.type == CardTypeEnum::ATTACK &&
+        playerRole.hasBuff(BuffTypeEnum::ENTANGLE)) {
+        return card.cost + 1;
+    }
+    return card.cost;
+}
+
+/**
+ * @brief 结算一条卡牌效果。
+ * @details 一张牌可以有多条效果，tryPlayCard 按顺序逐条调这里。
+ *          加新的效果种类时只需要在这个 switch 里加一个 case。
+ */
+void Battle::resolveEffect(const CardEffect& effect, Enemy& target) {
+    switch (effect.kind) {
+        case CardEffectEnum::DAMAGE:
+            // 走 dealDamage 而不是 target.takeDamage：
+            // 玩家的力量/虚弱、敌人的易伤/格挡都会在这一句里自动结算。
+            playerRole.dealDamage(target, effect.amount);
+            break;
+
+        case CardEffectEnum::BLOCK:
+            playerRole.addBlock(effect.amount);
+            break;
+
+        case CardEffectEnum::DRAW:
+            // 抽牌走 drawCards：一张一张抽，手牌满了多出来的部分进弃牌堆。
+            drawCards(effect.amount);
+            break;
+
+        case CardEffectEnum::APPLY_BUFF:
+            // 走 BaseRole::addBuff 而不是直接操作 buffs 容器：
+            // 「人工制品挡一次」「同类 buff 叠层」「缩小/紧缠绑定施加者」
+            // 这三件事都在 addBuff 里统一处理，卡牌这边不该重复实现。
+            //
+            // 不传 fresh：玩家在自己回合施加的状态，本轮敌人行动结束后
+            // 就该减一层，这样「2 层易伤」正好覆盖 2 个回合。
+            // （敌人给玩家上状态时才需要 fresh=true，因为它是在敌方阶段
+            //   施加、紧接着就被 decayBuffs 结算，不 fresh 会当场掉一层。）
+            //
+            // 来源传 &playerRole：缩小、紧缠这类「直到施加者死亡」的
+            // buff 靠它判断是否失效。
+            if (target.isAlive()) {
+                target.addBuff(effect.buff, effect.amount, &playerRole);
+            }
+            break;
+
+        case CardEffectEnum::NOTHING:
+            break;
+    }
+}
+
 /**
  * @brief 尝试使用手牌中的卡牌。
  * @param handIndex 手牌索引，表示要使用的卡牌在手牌中的位置。
+ * @param target    目标敌人的下标，默认 0 号位（主位）。
  * @return 如果成功使用卡牌，返回 true；否则返回 false。
- * @details 战斗已结束、索引越界或能量不足时，出牌失败。
+ * @details 战斗已结束、索引越界、目标非法或能量不足时，出牌失败。
  */
-bool Battle::tryPlayCard(std::size_t handIndex) {
+bool Battle::tryPlayCard(std::size_t handIndex, int target) {
     if (isOver() || handIndex >= hand.size()) {
+        return false;
+    }
+
+    // 目标必须存在且还活着。放在扣费之前判断，
+    // 否则点一个已经倒下的目标会白掉能量。
+    if (target < 0 || target >= getEnemyCount()) {
+        return false;
+    }
+    Enemy* targetEnemy = enemies[static_cast<std::size_t>(target)];
+    if (targetEnemy == nullptr || !targetEnemy->isAlive()) {
         return false;
     }
 
@@ -61,23 +202,20 @@ bool Battle::tryPlayCard(std::size_t handIndex) {
         return false;
     }
 
-    if (!playerRole.spendEnergy(card.cost)) {
+    // 走 getCardCost 而不是 card.cost：缠结会让攻击牌多花 1 费。
+    // 手牌 UI 用的是同一个函数，两边不会打架。
+    if (!playerRole.spendEnergy(getCardCost(handIndex))) {
         return false;  // 如果玩家没有足够的能量，出牌失败
     }
 
     hand.erase(hand.begin() + handIndex);  // 使用手牌
-    switch (card.effect) {
-        case CardEffectEnum::DAMAGE:
-            // 走 dealDamage 而不是 enemy->takeDamage：
-            // 玩家的力量/虚弱、敌人的易伤/格挡都会在这一句里自动结算。
-            playerRole.dealDamage(*enemy, card.amount);
-            break;
-        case CardEffectEnum::BLOCK:
-            playerRole.addBlock(card.amount);
-            break;
-        case CardEffectEnum::NOTHING:
-            // 「黏液」：占手牌、吃能量，什么都不做。
-            break;
+
+    // 按卡表里写的顺序逐条执行。
+    // 顺序是有意义的：「裁定」先造成伤害再上易伤；反过来写的话，
+    // 本张牌的 8 点伤害自己就能吃到 +50%，变成 12 点。
+    // 所以这里不做任何排序，卡表写什么顺序就什么顺序。
+    for (int i = 0; i < card.effectCount; ++i) {
+        resolveEffect(card.effects[i], *targetEnemy);
     }
     // 打出后去哪，由标签决定：
     //   带「消耗」的牌进消耗堆，本场战斗不再回到任何牌堆；
@@ -103,6 +241,20 @@ bool Battle::tryPlayCard(std::size_t handIndex) {
 void Battle::endTurn() {
     if (isOver()) {
         return;
+    }
+
+    // 先结算「留在手上就会掉额度」的牌（感染）。
+    // 必须在下面清空手牌之前，因为它的触发条件正是「回合结束时还在手上」。
+    // 走 takeFixedDamage 而不是 loseHealth：这 3 点是伤害，会被格挡吃掉；
+    // 但它是固定值，不因为玩家身上有易伤就变成 4 点。
+    for (CardIdEnum id : hand) {
+        const int damage = getCard(id).endTurnDamage;
+        if (damage > 0) {
+            playerRole.takeFixedDamage(damage);
+        }
+    }
+    if (!playerRole.isAlive()) {
+        return;  // 被感染打死，后面的敌人行动没有意义
     }
 
     // 回合结束时逐张判断手牌去向，优先级从高到低：
@@ -167,6 +319,76 @@ void Battle::endTurn() {
 }
 
 /**
+ * @brief 往指定区域加牌。
+ * @details 逐张放：手牌每放一张都重新判断上限，满了就转进弃牌堆。
+ *          另外三个区域（抽牌堆顶、弃牌堆）直接追加。
+ * @note 只改本场战斗的四个容器，和全局卡组无关。
+ */
+void Battle::addCard(CardIdEnum card, CardZoneEnum zone, int count) {
+    if (count <= 0) {
+        return;
+    }
+
+    for (int i = 0; i < count; ++i) {
+        switch (zone) {
+            case CardZoneEnum::DRAW_PILE_TOP:
+                // 抽牌堆的「顶」是 back()——drawCards 就是从 back() 取的。
+                drawPile.push_back(card);
+                break;
+
+            case CardZoneEnum::HAND:
+                if (static_cast<int>(hand.size()) < MAX_HAND_SIZE) {
+                    hand.push_back(card);
+                } else {
+                    // 手牌满了，这张进弃牌堆——不是丢掉。
+                    // 否则「生成 3 张牌」在手牌满时会白亏 3 张。
+                    discardPile.push_back(card);
+                }
+                break;
+
+            case CardZoneEnum::DISCARD_PILE:
+                discardPile.push_back(card);
+                break;
+        }
+    }
+}
+
+/**
+ * @brief 抽牌：一张一张抽。
+ * @details 每抽一张都单独判断手牌上限。手牌满了的话，这张牌照样被抽出
+ *          抽牌堆，只是放不进手牌，直接进弃牌堆——也就是「抽了，但没留住」。
+ *          抽牌堆空了则把弃牌堆洗回来继续。
+ * @note 为什么不「手牌满了就停」：那样牌会一直留在抽牌堆，抽牌效果等于
+ *       被手牌上限吞掉了。按原版语义，抽牌效果是「抽 N 张」，手牌满了
+ *       只是留不住，抽牌这个动作本身已经发生。
+ */
+void Battle::drawCards(int count) {
+    for (int i = 0; i < count; ++i) {
+        // 抽牌堆空了，把弃牌堆洗回来再继续。
+        // 这一步必须在取牌之前：手牌满时抽到的牌会进弃牌堆，
+        // 它有可能在同一轮抽牌里被重新洗回抽牌堆。
+        if (drawPile.empty()) {
+            drawPile.swap(discardPile);
+            std::shuffle(drawPile.begin(), drawPile.end(), randomEngine);
+        }
+        if (drawPile.empty()) {
+            return;  // 两堆都空，抽不出来了
+        }
+
+        // 先把牌从抽牌堆取出来，再决定它去哪。
+        const CardIdEnum drawn = drawPile.back();
+        drawPile.pop_back();
+
+        if (static_cast<int>(hand.size()) >= MAX_HAND_SIZE) {
+            // 手牌已满：这张牌确实被抽出来了，但放不进手牌，直接进弃牌堆。
+            discardPile.push_back(drawn);
+        } else {
+            hand.push_back(drawn);
+        }
+    }
+}
+
+/**
  * @brief 开始新的一回合。
  * @details 先结算回合开始的 buff（中毒），再清除格挡、回满能量、抽牌。
  * @note 抽牌堆用尽时洗入弃牌堆。两堆均为空时停止抽牌。
@@ -182,21 +404,14 @@ void Battle::startTurn() {
     playerRole.clearBlock();
     playerRole.resetEnergy();
     // 每只存活敌人各自决定这一回合的意图。
-    // 传下标是因为有的怪物按站位决定起手（比特啃咬虫两只同时出场时）。
-    for (std::size_t i = 0; i < field.enemies.size(); ++i) {
-        Enemy* foe = field.enemies[i];
+    // 传的是遭遇表里登记的站位号，不是数组下标——站位决定起手
+    // （比特啃咬虫两只同时出场、蠕虫进程按奇偶错开）。
+    for (std::size_t i = 0; i < enemies.size(); ++i) {
+        Enemy* foe = enemies[i];
         if (foe == nullptr || !foe->isAlive()) continue;
-        foe->rollIntent(field, static_cast<int>(i));
+        foe->rollIntent(field, enemyPositions[i]);
     }
-    for (int drawn = 0; drawn < CARDS_PER_TURN; ++drawn) {
-        if (drawPile.empty()) {
-            drawPile.swap(discardPile);
-            std::shuffle(drawPile.begin(), drawPile.end(), randomEngine);
-        }
-        if (drawPile.empty()) {
-            break;
-        }
-        hand.push_back(drawPile.back());
-        drawPile.pop_back();
-    }
+    // 原来是无条件抽 5 张，手里有「保留」牌时会超过上限。
+    // 换成 drawCards 后顺带把手牌上限也修了。
+    drawCards(CARDS_PER_TURN);
 }

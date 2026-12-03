@@ -1,5 +1,11 @@
 ﻿#pragma once
 
+#include <array>
+#include <initializer_list>
+#include <vector>
+
+#include "core/buffs/Buff.h"
+
 /**
  * @brief 卡牌标签。
  * @details 用位标志而不是普通枚举：一张牌可以同时拥有多个标签
@@ -25,9 +31,13 @@ enum class CardKeywordEnum : unsigned {
  * 用法：
  * @code
  * // 单标签
- * Card{"焚稿", "...", 2, CardEffectEnum::DAMAGE, 18, CardKeywordEnum::EXHAUST};
+ * Card{"焚稿", "cards/Claude/cinder.png", 2,
+ *      CardTypeEnum::ATTACK, CardRarityEnum::COMMON,
+ *      {{CardEffectEnum::DAMAGE, 18}}, CardKeywordEnum::EXHAUST};
  * // 多标签
- * Card{"某牌", "...", 1, CardEffectEnum::BLOCK, 5,
+ * Card{"某牌", "cards/x.png", 1,
+ *      CardTypeEnum::SKILL, CardRarityEnum::COMMON,
+ *      {{CardEffectEnum::BLOCK, 5}},
  *      CardKeywords{CardKeywordEnum::INNATE} | CardKeywordEnum::EXHAUST};
  * // 判断
  * if (card.keywords.contains(CardKeywordEnum::EXHAUST)) { ... }
@@ -60,28 +70,151 @@ class CardKeywords {
 };
 
 enum class CardIdEnum {
-    TOKEN_THROW,
-    ANALYZE_AND_DEFEND,
-    SLIME,  // 「黏液」：敌人洗入弃牌堆的状态牌
+    // ---- 通用 / 状态牌：0-99 ----
+    SLIME = 0,      // 「黏液」：敌人洗入弃牌堆的状态牌
+    WOUND = 1,      // 「伤口」：Boss 肢解洗入的不可打出牌
+    INFECTION = 2,  // 「感染」：蠕虫进程洗入的不可打出牌，留在手上会掉额度
+
+    // ---- Claude：1000 起，卡表在 ClaudeCards.cpp ----
+    CLAUDE_STRIKE = 1000,        // 审慎反击
+    CLAUDE_DEFEND = 1001,        // 条理防御
+    CLAUDE_BASH = 1002,          // 裁定
+    CLAUDE_EVIDENCE_CHAIN = 1003,  // 证据链
+
+    // 区间结束标记：不是真实卡牌，只用来校验卡表长度。
+    CLAUDE_END = 1004,
+
+    // ---- DeepSeek：2000 起，卡表在 DeepSeekCards.cpp ----
+    // 这两个名字暂时不带 DEEPSEEK_ 前缀：Battle::createStarterDeck 和
+    // RouteMapScene 已经在用它们，等那两处统一改成「按角色选牌组」时再一起改名。
+    TOKEN_THROW = 2000,         // Token 投掷
+    ANALYZE_AND_DEFEND = 2001,  // 分析与防御
+
+    // 区间结束标记。
+    DEEPSEEK_END = 2002,
 };
 
 enum class CardEffectEnum {
     DAMAGE,
     BLOCK,
-    NOTHING,  // 没有效果，目前只有「黏液」用
+    DRAW,        // 抽牌：从抽牌堆顶摸 amount 张，手牌满了则直接进弃牌堆
+    APPLY_BUFF,  // 给敌人施加 buff：种类看 CardEffect::buff，层数看 amount
+    NOTHING,     // 没有效果。状态牌用它表示「真的什么都不做」
+};
+
+/** @brief 卡牌的一条效果。
+ *
+ *  一张牌由「效果数组」组成，按书写顺序逐条执行。
+ *  例如「裁定」= 造成 8 伤害 + 施加 2 层易伤，就是两条效果。
+ *
+ *  @note 这里的字段都带默认值，所以只写 kind + amount 就能表示最简单的效果，
+ *        不会逼着每张牌都把三个字段填满。
+ */
+struct CardEffect {
+    CardEffectEnum kind;                            // 做什么
+    int amount = 0;                                 // 数值：伤害 / 层数 / 张数
+    BuffTypeEnum buff = BuffTypeEnum::VULNERABLE;   // APPLY_BUFF 专用：哪种 buff
+};
+
+/**
+ * @brief 卡牌类型。
+ * @details 描述「这张牌是什么」，决定两件事：
+ *          1. 卡面边框颜色（UI 层）；
+ *          2. 是否算作「攻击牌」——三审制、自动执行、清理门户、
+ *             翻查卷宗、主动出击、临时授权都靠它判定。
+ * @note 和 CardEffectEnum 不是一回事：
+ *       CardEffectEnum 说「打出去做什么」，CardTypeEnum 说「它属于哪一类」。
+ *       例如「裁定」是攻击牌，效果是「伤害 + 易伤」。
+ */
+enum class CardTypeEnum {
+    ATTACK,  // 攻击
+    SKILL,   // 技能
+    POWER,   // 能力：打出后持续生效，靠事件监听，不进弃牌堆
+    STATUS,  // 状态：战斗中由敌人洗入牌堆，战斗结束不带走
+    CURSE,   // 诅咒：负面牌，跟着牌组走，通常无法主动移除
+};
+
+/**
+ * @brief 卡牌稀有度。
+ * @details 决定这张牌出现在哪些奖励池和商店池里。
+ *          前五档对应设计文档的「基础 / 普通 / 非凡 / 稀有 / 远古」。
+ * @note SPECIAL 是状态牌和诅咒牌专用：它们不进任何奖励池，
+ *       用 BASIC 会混淆「起手牌组」和「敌人塞给你的垃圾」。
+ */
+enum class CardRarityEnum {
+    BASIC,     // 基础：起手牌组里的牌
+    COMMON,    // 普通
+    UNCOMMON,  // 非凡
+    RARE,      // 稀有
+    ANCIENT,   // 远古
+    SPECIAL,   // 特殊：状态牌 / 诅咒牌专用，不参与掉落
 };
 
 class Card {
    public:
+    // 一张牌最多几条效果。
+    // 核对过 Claude 的 90 张，最多的是 3 条（「驳斥」= 伤害 + 虚弱 + 易伤），
+    // 留一格余量取 4。超出的部分在构造函数里被丢弃，不会越界。
+    static constexpr int MAX_EFFECTS = 4;
+
+    /** @brief 用初始化列表构造一张牌。
+     *  @details 用构造函数而不是聚合初始化，是为了让卡表写起来干净：
+     *           效果直接写成 {{...}, {...}}，既不用手数 effectCount，
+     *           也不用在 std::array 外面套三层大括号。
+     *
+     *  @param effects       效果列表，按顺序执行。
+     *  @param keywords      卡牌标签，默认「没有任何标签」。
+     *  @param endTurnDamage 回合结束时仍在手牌要失去的额度，默认 0。
+     */
+    constexpr Card(const char* name, const char* imagePath, int cost,
+                   CardTypeEnum type, CardRarityEnum rarity,
+                   std::initializer_list<CardEffect> effects,
+                   CardKeywords keywords = {}, int endTurnDamage = 0)
+        : name(name), imagePath(imagePath), cost(cost), type(type),
+          rarity(rarity), keywords(keywords), endTurnDamage(endTurnDamage) {
+        for (const CardEffect& effect : effects) {
+            if (effectCount >= MAX_EFFECTS) {
+                break;
+            }
+            this->effects[effectCount++] = effect;
+        }
+    }
+
     const char* name;
     const char* imagePath;
     int cost;
-    CardEffectEnum effect;
-    int amount;
+
+    // 类型和稀有度不给默认值：卡表漏写会编译报错，
+    // 而不是悄悄取到 ATTACK / COMMON 这种错误的值。
+    CardTypeEnum type;
+    CardRarityEnum rarity;
+
+    // 效果数组。实际有几条看 effectCount，不要直接遍历 MAX_EFFECTS——
+    // 未使用的槽位是值初始化的，读它们没有意义。
+    std::array<CardEffect, MAX_EFFECTS> effects{};
+    int effectCount = 0;
 
     // 卡牌标签：消耗 / 固有 / 虚无 / 保留 / 不可打出。
-    // 放在最后且带默认构造，现有卡表不写这一项也能照常编译。
     CardKeywords keywords;
+
+    // 回合结束时若仍在手牌，失去多少额度。0 表示没有这个效果。
+    // 单独开一个字段而不是塞进 effects：effects 描述「打出去做什么」，
+    // 而「感染」这类牌根本打不出去，它的效果发生在手牌里。
+    int endTurnDamage = 0;
 };
 
 const Card& getCard(CardIdEnum id);
+
+// Claude 的卡表实现，定义在 ClaudeCards.cpp。
+// 参数是区间内的下标（编号 - 1000），不是 CardIdEnum 本身。
+const Card& getClaudeCard(int index);
+
+// Claude 的起手牌组：审慎反击 ×5、条理防御 ×4、裁定 ×1。
+std::vector<CardIdEnum> getClaudeStarterDeck();
+
+// DeepSeek 的卡表实现，定义在 DeepSeekCards.cpp。
+// 参数是区间内的下标（编号 - 2000），不是 CardIdEnum 本身。
+const Card& getDeepSeekCard(int index);
+
+// DeepSeek 的起手牌组：Token 投掷 ×4、分析与防御 ×4。
+std::vector<CardIdEnum> getDeepSeekStarterDeck();

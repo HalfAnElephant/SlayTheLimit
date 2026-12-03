@@ -11,7 +11,7 @@ const MonsterInfo MONSTER_TABLE[] = {
     // ---- Boss：1001-1009 ----
     {MonsterIdEnum::PROTOCOL_BEAST, 1001, "协议巨兽", "Protocol Beast",
      MonsterTierEnum::BOSS, false},
-    {MonsterIdEnum::THE_KINDRED, 1002, "同源集群", "The Kindred",
+    {MonsterIdEnum::KIN_PRIEST, 1002, "同族神官", "Kin Priest",
      MonsterTierEnum::BOSS, false},
     {MonsterIdEnum::INK_PHANTOM, 1003, "墨影幻灵", "Ink Phantom",
      MonsterTierEnum::BOSS, false},
@@ -69,6 +69,9 @@ const MonsterInfo MONSTER_TABLE[] = {
      MonsterTierEnum::NORMAL, false},
     {MonsterIdEnum::WRIGGLER_PROCESS, 1241, "蠕虫进程", "Wriggler Process",
      MonsterTierEnum::NORMAL, false},
+    // 爪牙：只跟着「同源集群」出场，不单独构成遭遇。
+    {MonsterIdEnum::KIN_FOLLOWER, 1251, "同族信徒", "Kin Follower",
+     MonsterTierEnum::NORMAL, true},
 };
 
 constexpr int MONSTER_COUNT = static_cast<int>(sizeof(MONSTER_TABLE) / sizeof(MONSTER_TABLE[0]));

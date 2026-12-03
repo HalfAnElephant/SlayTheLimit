@@ -71,6 +71,9 @@ list(APPEND GAME_SOURCE
      Classes/core/roles/enemies/noise_overgrowth/RequestNoiseSwarmRole.cpp
      Classes/core/roles/enemies/noise_overgrowth/BugSporeRole.cpp
      Classes/core/roles/enemies/noise_overgrowth/PatrolRaptorRole.cpp
+     Classes/core/roles/enemies/noise_overgrowth/InkPhantomRole.cpp
+     Classes/core/roles/enemies/noise_overgrowth/KinPriestRole.cpp
+     Classes/core/roles/enemies/noise_overgrowth/KinFollowerRole.cpp
      Classes/core/roles/enemies/noise_overgrowth/FeralParserRole.cpp
      Classes/core/roles/enemies/noise_overgrowth/ComputeJaxfruitRole.cpp
      Classes/core/roles/enemies/noise_overgrowth/ComputeConstructRole.cpp
@@ -79,11 +82,17 @@ list(APPEND GAME_SOURCE
      Classes/core/roles/enemies/noise_overgrowth/ScraperBruteRole.cpp
      Classes/core/roles/enemies/noise_overgrowth/ScraperCrossbowRole.cpp
      Classes/core/roles/enemies/noise_overgrowth/ScraperTrackerRole.cpp
+     Classes/core/roles/enemies/noise_overgrowth/ThrottleVineRole.cpp
      Classes/core/roles/enemies/noise_overgrowth/TokenLeechRole.cpp
+     Classes/core/roles/enemies/noise_overgrowth/WrigglerProcessRole.cpp
      Classes/core/battle/Battle.cpp
      Classes/core/buffs/Buff.cpp
      Classes/core/route/RouteMap.cpp
+     Classes/core/route/Encounter.cpp
+     Classes/core/route/EncounterDirector.cpp
      Classes/core/cards/Card.cpp
+     Classes/core/cards/ClaudeCards.cpp
+     Classes/core/cards/DeepSeekCards.cpp
      Classes/core/roles/BaseRole.cpp
      Classes/core/roles/playerroles/BasePlayerRole.cpp
      Classes/core/roles/playerroles/DeepSeekRole.cpp
@@ -108,6 +117,9 @@ list(APPEND GAME_HEADER
      Classes/core/roles/enemies/noise_overgrowth/RequestNoiseSwarmRole.h
      Classes/core/roles/enemies/noise_overgrowth/BugSporeRole.h
      Classes/core/roles/enemies/noise_overgrowth/PatrolRaptorRole.h
+     Classes/core/roles/enemies/noise_overgrowth/InkPhantomRole.h
+     Classes/core/roles/enemies/noise_overgrowth/KinPriestRole.h
+     Classes/core/roles/enemies/noise_overgrowth/KinFollowerRole.h
      Classes/core/roles/enemies/noise_overgrowth/FeralParserRole.h
      Classes/core/roles/enemies/noise_overgrowth/ComputeJaxfruitRole.h
      Classes/core/roles/enemies/noise_overgrowth/ComputeConstructRole.h
@@ -116,10 +128,14 @@ list(APPEND GAME_HEADER
      Classes/core/roles/enemies/noise_overgrowth/ScraperBruteRole.h
      Classes/core/roles/enemies/noise_overgrowth/ScraperCrossbowRole.h
      Classes/core/roles/enemies/noise_overgrowth/ScraperTrackerRole.h
+     Classes/core/roles/enemies/noise_overgrowth/ThrottleVineRole.h
      Classes/core/roles/enemies/noise_overgrowth/TokenLeechRole.h
+     Classes/core/roles/enemies/noise_overgrowth/WrigglerProcessRole.h
      Classes/core/battle/Battle.h
      Classes/core/buffs/Buff.h
      Classes/core/route/RouteMap.h
+     Classes/core/route/Encounter.h
+     Classes/core/route/EncounterDirector.h
      Classes/core/cards/Card.h
      Classes/core/roles/BaseRole.h
      Classes/core/roles/playerroles/BasePlayerRole.h
