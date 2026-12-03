@@ -126,6 +126,11 @@ class BattleView : public cocos2d::Node {
 
         enemySprite->setScale(0.62f);
         enemySprite->setPosition(width * 0.77f, height * 0.43f);
+        constexpr float ENEMY_HP_BAR_Y_BIAS = -175.0f;
+        if (!enemySprite->enableHpBar(enemy.getMaxHealth(), enemy.getHealth(),
+                                     ENEMY_HP_BAR_Y_BIAS)) {
+            return false;
+        }
         addChild(enemySprite, 1);
 
         // 监听动画帧显示事件，以便在敌人攻击时触发受击动画。
@@ -198,6 +203,7 @@ class BattleView : public cocos2d::Node {
         const auto& enemy = battle.getEnemy();
         const bool battleOver = battle.isOver();
         topBar->setHealth(player.getHealth());
+        enemySprite->updateHpBar(enemy.getHealth());
         endTurnButton->setEnabled(!battleOver ||
                                   (canReturnToMap && animations.empty()));
         if (battleOver && canReturnToMap) {

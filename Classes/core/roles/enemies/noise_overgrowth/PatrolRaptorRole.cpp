@@ -26,6 +26,5 @@ std::string PatrolRaptorRole::getSpritePath() const {
 }
 
 const char* PatrolRaptorRole::getAnimationFile() const {
-    // 还没有专属帧动画，走静态立绘。
-    return "";
+    return "characters/enemies/noise_overgrowth/PatrolRaptor/sheets/animations.plist";
 }

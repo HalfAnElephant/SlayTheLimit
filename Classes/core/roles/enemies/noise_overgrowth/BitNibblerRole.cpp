@@ -34,6 +34,5 @@ std::string BitNibblerRole::getSpritePath() const {
 }
 
 const char* BitNibblerRole::getAnimationFile() const {
-    // 还没有专属帧动画，走静态立绘。
-    return "";
+    return "characters/enemies/noise_overgrowth/BitNibbler/sheets/animations.plist";
 }
