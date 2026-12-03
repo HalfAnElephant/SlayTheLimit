@@ -15,7 +15,7 @@
  *    旋风 Whirlwind    2×3 伤害
  *    锐利凝视 Gaze     10 伤害
  *
- *  循环：首回合按站位起手——中间（slot 1）用大动作，两侧用刺击；
+ *  循环：首回合按站位起手——中间（slot 1）用旋风，两侧用刺击；
  *  之后「刺击」和「大动作」交替，大动作在锐利凝视/旋风里随机。
  *
  *  特性：自带滑溜 1，第一次被打时只掉 1 点血。所以打它们不要指望
@@ -27,8 +27,8 @@ class NoiseSwarmRole final : public Enemy {
     static constexpr int MIN_MAX_HEALTH = 11;
     static constexpr int MAX_MAX_HEALTH = 17;
     static constexpr int JAB_DAMAGE = 3;          // 刺击
-    static constexpr int WHIRLWIND_DAMAGE = 3;    // 旋风每段
-    static constexpr int WHIRLWIND_HITS = 2;      // 旋风段数
+    static constexpr int WHIRLWIND_DAMAGE = 2;    // 旋风每段
+    static constexpr int WHIRLWIND_HITS = 3;      // 旋风段数
     static constexpr int GAZE_DAMAGE = 10;        // 锐利凝视
     static constexpr int SLIPPERY_STACKS = 1;     // 自带的滑溜层数
 

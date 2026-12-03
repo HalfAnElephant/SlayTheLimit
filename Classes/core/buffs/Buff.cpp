@@ -1,6 +1,7 @@
 ﻿// Classes/core/buffs/Buff.cpp
 #include "core/buffs/Buff.h"
 
+#include <algorithm>
 #include <stdexcept>
 
 #include "core/roles/BaseRole.h"
@@ -58,23 +59,31 @@ const BuffInfo& getBuffInfo(BuffTypeEnum type) {
     throw std::invalid_argument("unknown buff type");
 }
 
-Buff::Buff(BuffTypeEnum type, int stacks, BaseRole* source)
-    : type(type), stacks(stacks), source(source) {}
+Buff::Buff(BuffTypeEnum type, int stacks, BaseRole* source, bool fresh)
+    : type(type), source(source) {
+    addStacks(stacks, fresh);
+}
 
-void Buff::addStacks(int amount) {
+void Buff::addStacks(int amount, bool fresh) {
     if (amount <= 0) {
         return;
     }
-    // 不叠加的 buff（缩小）再上几次也只有一份效果，
-    // 层数固定为 1，避免「缩小 3 层」这种不存在的状态出现在 UI 上。
+    const int previousStacks = stacks;
     if (!getBuffInfo(type).stacks) {
         stacks = 1;
-        return;
+    } else {
+        stacks += std::min(amount, MAX_BUFF_STACKS - stacks);
     }
-    stacks += amount;
-    if (stacks > MAX_BUFF_STACKS) {
-        stacks = MAX_BUFF_STACKS;  // 截断，避免数值溢出
+    if (fresh) {
+        freshStacks += stacks - previousStacks;
     }
+}
+
+void Buff::decayAtTurnEnd() {
+    if (stacks > freshStacks) {
+        decay();
+    }
+    freshStacks = 0;
 }
 
 void Buff::trigger(BaseRole& owner) const {

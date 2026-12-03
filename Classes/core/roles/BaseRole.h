@@ -86,8 +86,10 @@ class BaseRole {
      *  @param stacks 施加的层数，<= 0 时忽略。
      *  @param source 施加者，只有 linkedToSource 的 buff（缩小、紧缠）会用到。
      *                这类 buff 在施加者死亡后自动失效，不需要手动清除。
+     *  @param fresh 玩家减层前刚收到的层数，首次轮末结算时免减。
      */
-    void addBuff(BuffTypeEnum type, int stacks, BaseRole* source = nullptr);
+    void addBuff(BuffTypeEnum type, int stacks, BaseRole* source = nullptr,
+                 bool fresh = false);
 
     // 移除整条 buff，不看层数。给「净化」类效果用。
     void removeBuff(BuffTypeEnum type);
@@ -99,13 +101,6 @@ class BaseRole {
 
     // 给 UI 遍历用。
     const std::vector<Buff>& getBuffs() const { return buffs; }
-
-    /** @brief 把一条 buff 标记为「本轮刚施加」。
-     *
-     *  只有敌人意图上 debuff 时才需要调：敌人的行动排在玩家减层之前，
-     *  不打这个标记，玩家会白白少一层持续时间。
-     */
-    void markBuffFresh(BuffTypeEnum type);
 
     /** @brief 按时机结算主动效果，由 Battle 在回合边界调用。
      *  只有 timing 匹配的 buff 会被触发，比如 TURN_START 只结算中毒。
@@ -147,7 +142,7 @@ class BaseRole {
 
     // 找不到返回 nullptr。同名 buff 只会有一份，层数都记在这一份上。
     // 查找一条 buff。施加者已经倒下的「绑定型」buff 一律当作不存在，
-    // 所以 hasBuff / getBuffStacks / markBuffFresh 都自动跟着正确。
+    // 所以 hasBuff 和 getBuffStacks 都自动跟着正确。
     // 层数已经归零的 buff 同样跳过：它只是还没被回收，效果上已经没了。
     Buff* findBuff(BuffTypeEnum type);
     const Buff* findBuff(BuffTypeEnum type) const;

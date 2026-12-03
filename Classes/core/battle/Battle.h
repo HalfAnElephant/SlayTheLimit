@@ -23,6 +23,7 @@ class Battle {
     // 默认遭遇是 1111 比特啃咬虫；等遭遇系统接进来后由路线决定具体怪物。
     explicit Battle(RoleIdEnum enemyId = RoleIdEnum::BIT_NIBBLER);
     Battle(RoleIdEnum enemyId, const std::vector<CardIdEnum>& deck, int startingHealth);
+    Battle(Battle&&) = delete;  // field 指向本对象的弃牌堆和随机源。
     static std::vector<CardIdEnum> createStarterDeck();
 
     const BasePlayerRole& getPlayer() const { return playerRole; }
@@ -63,5 +64,5 @@ class Battle {
     std::vector<CardIdEnum> drawPile;
     std::vector<CardIdEnum> hand;
     std::vector<CardIdEnum> discardPile;
-    BattleField field{{&playerRole}, {enemyRole}};
+    BattleField field{{&playerRole}, {enemyRole}, 1, &discardPile, &randomEngine};
 };

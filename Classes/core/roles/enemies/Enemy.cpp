@@ -119,6 +119,7 @@ void Intent::execute(Enemy& self, BattleField& field) const {
                     // 走 dealDamage 而不是 player->takeDamage：
                     // 这样敌人身上的力量/虚弱、玩家身上的易伤/格挡都会自动结算。
                     self.dealDamage(*player, value);
+                    if (!self.isAlive()) return;
                 }
             }
             // 打完再架住。放在伤害之后，是因为「先打再格挡」和「先格挡再打」
@@ -136,12 +137,12 @@ void Intent::execute(Enemy& self, BattleField& field) const {
                 for (BasePlayerRole* player : field.players) {
                     if (player == nullptr || !player->isAlive()) continue;
                     self.dealDamage(*player, value);
+                    if (!self.isAlive()) return;
                 }
             }
             for (BasePlayerRole* player : field.players) {
                 if (player == nullptr || !player->isAlive()) continue;
-                player->addBuff(buffType, debuffStacks, &self);
-                player->markBuffFresh(buffType);
+                player->addBuff(buffType, debuffStacks, &self, true);
             }
             return;
         }
@@ -167,10 +168,8 @@ void Intent::execute(Enemy& self, BattleField& field) const {
                 if (player == nullptr || !player->isAlive()) continue;
                 // 第三个参数是施加者：缩小这类「直到施加者死亡」的 buff
                 // 靠它判断失效。易伤、虚弱这些不绑定来源的 buff 会忽略它。
-                player->addBuff(buffType, value, &self);
-                // 关键：敌人的行动排在玩家减层之前，这里必须打个「刚施加」标记，
-                // 否则玩家还没吃到易伤就先掉一层，2 层只能顶 1 次攻击。
-                player->markBuffFresh(buffType);
+                // 玩家减层排在敌人行动之后，这次新增的层数到下一轮再减。
+                player->addBuff(buffType, value, &self, true);
             }
             return;
         }

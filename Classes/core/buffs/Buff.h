@@ -83,7 +83,8 @@ class Buff {
     /** @param source 施加者。只有 linkedToSource 的 buff 会用到它，
      *                其余 buff 传 nullptr 即可。
      */
-    Buff(BuffTypeEnum type, int stacks, BaseRole* source = nullptr);
+    Buff(BuffTypeEnum type, int stacks, BaseRole* source = nullptr,
+         bool fresh = false);
 
     BuffTypeEnum getType() const { return type; }
 
@@ -99,25 +100,13 @@ class Buff {
     bool isExpired() const { return stacks <= 0; }
 
     // 叠加层数。重复施加同种 buff 时一律走这里累加，超过上限则截断。
-    void addStacks(int amount);
+    void addStacks(int amount, bool fresh = false);
 
     // 减一层。只有 BuffInfo::decays 为 true 的 buff 才会被调用。
     void decay() { --stacks; }
 
-    /** @brief 是否「本轮刚施加」。
-     *
-     *  这个标记解决一个时序问题：敌人在自己的行动里给玩家上易伤，
-     *  而玩家的减层结算就排在这次行动之后。不打标记的话，
-     *  玩家还没被易伤影响过就先掉了一层，2 层只顶得住 1 次攻击。
-     *  打了标记后，本轮结束不减层，从下一轮开始倒计时。
-     */
-    bool isFresh() const { return fresh; }
-
-    // 由 BaseRole::markBuffFresh 调用。
-    void markFresh() { fresh = true; }
-
-    // 减层结算时清掉标记。
-    void clearFresh() { fresh = false; }
+    // 轮末只消耗旧层，新层从下一轮开始参与减层。
+    void decayAtTurnEnd();
 
     /** @brief 执行主动效果。
      *
@@ -129,8 +118,8 @@ class Buff {
 
    private:
     BuffTypeEnum type;
-    int stacks;
-    bool fresh = false;  // 本轮刚施加：本轮结束不减层
+    int stacks = 0;
+    int freshStacks = 0;
 
     // 施加者。不拥有对方，只是观察者——对方由 Battle 的 unique_ptr 持有，
     // 生命期覆盖整场战斗，所以这里不会悬空。

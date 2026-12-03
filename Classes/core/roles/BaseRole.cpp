@@ -169,20 +169,20 @@ const Buff* BaseRole::findBuff(BuffTypeEnum type) const {
     return nullptr;
 }
 
-void BaseRole::addBuff(BuffTypeEnum type, int stacks, BaseRole* source) {
+void BaseRole::addBuff(BuffTypeEnum type, int stacks, BaseRole* source, bool fresh) {
     if (stacks <= 0)
         return;
 
     // 同类 buff 只保留一份，层数记在这一份上。
     // 易伤 2 层 + 再上 1 层 = 3 层（持续时间变长，强度不变）。
     if (Buff* existing = findBuff(type)) {
-        existing->addStacks(stacks);
+        existing->addStacks(stacks, fresh);
         // 来源换成最后施加的那只：两只量化甲虫先后上缩小，
         // 前一只死了不该解除后一只挂着的状态。
         existing->setSource(source);
         return;
     }
-    buffs.emplace_back(type, stacks, source);
+    buffs.emplace_back(type, stacks, source, fresh);
 }
 
 void BaseRole::removeBuff(BuffTypeEnum type) {
@@ -213,13 +213,6 @@ void BaseRole::tickBuffs(BuffTimingEnum timing) {
     }
 }
 
-void BaseRole::markBuffFresh(BuffTypeEnum type) {
-    // 敌人刚上的 debuff 打这个标记，本轮结束不减层。
-    if (Buff* buff = findBuff(type)) {
-        buff->markFresh();
-    }
-}
-
 void BaseRole::decayBuffs() {
     // 先把施加者已经倒下的 buff 真正删掉。
     // 查询层（findBuff）已经把它们当成不存在了，这里只是回收内存，
@@ -229,13 +222,8 @@ void BaseRole::decayBuffs() {
 
     // 只减「有时限」的 buff，力量和敏捷这类永久 buff 层数不动。
     for (Buff& buff : buffs) {
-        if (buff.isFresh()) {
-            // 本轮刚施加的：本轮不结算，只把标记清掉，下一轮才开始倒计时。
-            buff.clearFresh();
-            continue;
-        }
         if (getBuffInfo(buff.getType()).decays) {
-            buff.decay();
+            buff.decayAtTurnEnd();
         }
     }
     // 减到 0 的移除。这里用 remove_if + erase，是 C++ 里删除元素的惯用写法。

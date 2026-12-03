@@ -9,11 +9,11 @@ NoiseSwarmRole::NoiseSwarmRole(int maxHealth)
 }
 
 void NoiseSwarmRole::rollIntent(BattleField& field, int slot) {
-    // 首回合按站位决定起手：中间那只用大动作，两侧用刺击。
+    // 首回合按站位决定起手：中间那只用旋风，两侧用刺击。
     // 站位固定取 slot == 1，不管场上实际有几只。
     if (field.turn == 1) {
         if (slot == 1) {
-            useBigMove(field);
+            setIntent(Intent::attackMulti(WHIRLWIND_DAMAGE, WHIRLWIND_HITS));
             // 大动作刚用过，下一手该刺击了。
             nextIsBig = false;
         } else {
@@ -34,8 +34,7 @@ void NoiseSwarmRole::rollIntent(BattleField& field, int slot) {
 }
 
 void NoiseSwarmRole::useBigMove(BattleField& field) {
-    // 锐利凝视是单发高伤，旋风是两段小伤。
-    // 后者更怕格挡，前者更怕易伤，两种手感不一样。
+    // 锐利凝视是单发高伤，旋风是三段小伤。
     if (nextRandom(field, 2) == 0) {
         setIntent(Intent::attack(GAZE_DAMAGE));
     } else {
