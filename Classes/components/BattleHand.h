@@ -2,24 +2,14 @@
 
 #include "2d/CCNode.h"
 #include "CardButton.h"
-#include "base/CCEventDispatcher.h"
-#include "base/CCEventListenerMouse.h"
-#include "base/CCEventMouse.h"
+#include "HoverListener.h"
 #include "core/battle/Battle.h"
-
-#if CC_TARGET_PLATFORM == CC_PLATFORM_MAC ||   \
-    CC_TARGET_PLATFORM == CC_PLATFORM_WIN32 || \
-    CC_TARGET_PLATFORM == CC_PLATFORM_LINUX
-#include "base/CCDirector.h"
-#include "platform/desktop/CCGLViewImpl-desktop.h"
-#endif
 
 #include <algorithm>
 #include <cmath>
 #include <cstddef>
 #include <functional>
 #include <memory>
-#include <optional>
 #include <vector>
 
 // 显示战斗手牌，并将卡牌点击交给战斗界面处理。
@@ -48,7 +38,13 @@ class BattleHand : public cocos2d::Node {
             return nullptr;
         }
         hand->setContentSize(size);
-        hand->listenForHover();
+        hand->hoverListener.attach(*hand, [owner = hand.get()](auto cursor) {
+            if (cursor) {
+                owner->updateHover(*cursor);
+            } else {
+                owner->setHoveredCard(nullptr, true);
+            }
+        });
         hand->autorelease();
         return hand.release();
     }
@@ -98,7 +94,7 @@ class BattleHand : public cocos2d::Node {
                 {button, (static_cast<float>(handIndex) - middle) * angleStep});
         }
         setHoveredCard(nullptr, false);
-        if (cursor) {
+        if (auto cursor = hoverListener.getCursor()) {
             updateHover(*cursor);
         }
     }
@@ -113,7 +109,7 @@ class BattleHand : public cocos2d::Node {
     std::vector<HandCard> handCards;
     cocos2d::Vec2 circleCenter;
     CardButton* hoveredCard = nullptr;
-    std::optional<cocos2d::Vec2> cursor;
+    HoverListener hoverListener;
 
     static cocos2d::Vec2 getFanDirection(float degrees) {
         const float radians = CC_DEGREES_TO_RADIANS(degrees);
@@ -121,55 +117,7 @@ class BattleHand : public cocos2d::Node {
         return {std::sin(radians), std::cos(radians)};
     }
 
-    /**
-     * @brief 监听鼠标悬停事件，并在鼠标移动时更新手牌的悬浮状态。
-     * 该方法会在 BattleHand
-     * 节点被创建后调用，以确保手牌能够正确响应鼠标悬停事件。
-     */
-    void listenForHover() {
-        auto mouse = cocos2d::EventListenerMouse::create();
-        const auto updateCursor = [this](cocos2d::EventMouse* event) {
-            // 桌面事件的光标坐标已经转换为游戏坐标。
-            cursor = cocos2d::Vec2(event->getCursorX(), event->getCursorY());
-            updateHover(*cursor);
-        };
-        mouse->onMouseUp = updateCursor;
-        mouse->onMouseMove = [updateCursor](cocos2d::EventMouse* event) {
-            using MouseButton = cocos2d::EventMouse::MouseButton;
-            if (event->getMouseButton() == MouseButton::BUTTON_UNSET) {
-                updateCursor(event);
-            }
-        };
-        getEventDispatcher()->addEventListenerWithSceneGraphPriority(mouse,
-                                                                     this);
-#if CC_TARGET_PLATFORM == CC_PLATFORM_MAC ||   \
-    CC_TARGET_PLATFORM == CC_PLATFORM_WIN32 || \
-    CC_TARGET_PLATFORM == CC_PLATFORM_LINUX
-        scheduleUpdate();
-#endif
-    }
-
-#if CC_TARGET_PLATFORM == CC_PLATFORM_MAC ||   \
-    CC_TARGET_PLATFORM == CC_PLATFORM_WIN32 || \
-    CC_TARGET_PLATFORM == CC_PLATFORM_LINUX
-    void update(float) override {
-        if (!cursor) {
-            return;
-        }
-        // Cocos 的鼠标移动事件不会通知手牌鼠标已离开窗口。
-        auto view = static_cast<cocos2d::GLViewImpl*>(
-            cocos2d::Director::getInstance()->getOpenGLView());
-        auto window = view->getWindow();
-        if (!glfwGetWindowAttrib(window, GLFW_HOVERED) ||
-            !glfwGetWindowAttrib(window, GLFW_FOCUSED)) {
-            cursor.reset();
-            setHoveredCard(nullptr, true);
-        }
-    }
-#endif
-
     void onExit() override {
-        cursor.reset();
         setHoveredCard(nullptr, false);
         Node::onExit();
     }
