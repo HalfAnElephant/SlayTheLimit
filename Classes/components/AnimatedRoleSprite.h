@@ -28,12 +28,21 @@ class AnimatedRoleSprite : public cocos2d::Sprite {
                         bool rotated,
                         const cocos2d::Size& untrimmedSize) override;
 
-    // speed 为有限正数，1.0f 是原速，2.0f 是两倍速。
-    // onComplete 仅在单次动画正常播完时调用。
+    /**
+     * @brief 播放指定的动画。
+     * @param name 动画名称。
+     * @param playback 播放模式，ONCE 停在最后一帧，ONCE_THEN_IDLE
+     * 播完恢复待机，LOOP 循环播放。
+     * @param speed 有限正数，1.0f 是原速，2.0f 是两倍速。
+     * @param onComplete 在单次动画正常播完时调用。
+     */
     bool playAnimation(const std::string& name,
                        PlaybackModeEnum playback = PlaybackModeEnum::LOOP,
                        float speed = 1.0f,
                        const std::function<void()>& onComplete = {});
+
+    // 从锚点到战斗动作最左端的距离，用来给后仰和倒地留空间。
+    float getLeftExtent() const;
 
     // ONCE 停在最后一帧，ONCE_THEN_IDLE 播完恢复待机。
     void stopAnimation();

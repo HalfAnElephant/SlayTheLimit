@@ -1,9 +1,12 @@
 ﻿#pragma once
 
+#include "2d/CCAnimation.h"
 #include "2d/CCLayer.h"
+#include "base/CCEventListenerCustom.h"
 #include "components/AnimatedRoleSprite.h"
 #include "components/BattleHand.h"
 #include "components/BattleTopbar.h"
+#include "components/EndTurnButton.h"
 #include "components/ToolKits.h"
 #include "core/battle/Battle.h"
 #include "ui/CocosGUI.h"
@@ -13,6 +16,7 @@
 #include <functional>
 #include <memory>
 #include <string>
+#include <utility>
 
 class BattleView : public cocos2d::Node {
    public:
@@ -38,17 +42,19 @@ class BattleView : public cocos2d::Node {
     AnimatedRoleSprite* roleSprite = nullptr;
     AnimatedRoleSprite* enemySprite = nullptr;
     cocos2d::Label* statusLabel = nullptr;
-    cocos2d::ui::Button* endTurnButton = nullptr;
+    EndTurnButton* endTurnButton = nullptr;
     BattleHand* hand = nullptr;
     bool canReturnToMap = false;
 
     using Playback = AnimatedRoleSprite::PlaybackModeEnum;
-    struct RoleAnimation {
-        AnimatedRoleSprite* sprite;
-        const char* name;
-        Playback playback;
+    struct BattleAnimation {
+        AnimatedRoleSprite* actor;
+        const char* action;
+        AnimatedRoleSprite* target;
+        bool targetAlive;
     };
-    std::deque<RoleAnimation> animations;
+    std::deque<BattleAnimation> animations;
+    int unfinishedActions = 0;
 
     /**
      * @brief 初始化 BattleView。
@@ -76,8 +82,8 @@ class BattleView : public cocos2d::Node {
         const auto& player = battle.getPlayer();
         const auto& enemy = battle.getEnemy();
         topBar = BattleTopBar::create(player.getHealth(), credits);
-        roleSprite = AnimatedRoleSprite::create(
-            player.getSpritePath(), player.getAnimationFile(), 1.5f);
+        roleSprite = AnimatedRoleSprite::create(player.getSpritePath(),
+                                                player.getAnimationFile());
         enemySprite = AnimatedRoleSprite::create(enemy.getSpritePath(),
                                                  enemy.getAnimationFile());
         statusLabel = cocos2d::Label::createWithSystemFont("", "Arial", 22);
@@ -89,6 +95,7 @@ class BattleView : public cocos2d::Node {
         topBar->setPosition(0.0f, height);
         addChild(topBar, 10);
 
+        // 显示路线图按钮和快捷键 M，前提是提供了 showMap 回调函数。
         if (showMap) {
             const auto openMap = [&battle, showMap] {
                 showMap(battle.getPlayer().getHealth());
@@ -111,11 +118,10 @@ class BattleView : public cocos2d::Node {
         }
 
         // 管理角色
-        roleSprite->setScale(0.8f);
-        const float leftExtent = roleSprite->getAnchorPointInPoints().x -
-                                 roleSprite->getOffsetPosition().x;
+        roleSprite->setScale(0.6f);
+        const float leftExtent = roleSprite->getLeftExtent();
         roleSprite->setPosition(16.0f + leftExtent * roleSprite->getScaleX(),
-                                height * 0.60f);
+                                height * 0.45f);
         addChild(roleSprite, 1);
 
         enemySprite->setScale(0.62f);
@@ -127,15 +133,31 @@ class BattleView : public cocos2d::Node {
         }
         addChild(enemySprite, 1);
 
+        // 监听动画帧显示事件，以便在敌人攻击时触发受击动画。
+        auto impactListener = cocos2d::EventListenerCustom::create(
+            AnimationFrameDisplayedNotification,
+            [this, &battle](cocos2d::EventCustom* event) {
+                const auto* frame =
+                    static_cast<cocos2d::AnimationFrame::DisplayedEventInfo*>(
+                        event->getUserData());
+                if (!animations.empty() &&
+                    frame->target == animations.front().actor &&
+                    frame->userInfo->count("impact")) {
+                    playReaction(battle);
+                }
+            });
+        getEventDispatcher()->addEventListenerWithSceneGraphPriority(
+            impactListener, this);
+
         statusLabel->enableShadow(cocos2d::Color4B(11, 20, 32, 255));
         statusLabel->setPosition(width * 0.53f, height * 0.63f);
         addChild(statusLabel, 2);
 
         canReturnToMap = static_cast<bool>(onBattleFinished);
-        endTurnButton = TOOLKITS::addTextButton(
-            *this, "结束回合", {width - 74.0f, 72.0f}, 20,
-            [this, &battle, onBattleFinished] {
+        endTurnButton =
+            EndTurnButton::create([this, &battle, onBattleFinished] {
                 if (battle.isOver()) {
+                    // 战斗结束后，玩家点击「继续」或「战斗奖励」按钮时触发回调。
                     if (canReturnToMap && animations.empty()) {
                         canReturnToMap = false;
                         endTurnButton->setEnabled(false);
@@ -144,13 +166,16 @@ class BattleView : public cocos2d::Node {
                     }
                     return;
                 }
+                // 记录玩家血量和敌人意图，以便在动画播放后刷新 UI。
                 const int previousHealth = battle.getPlayer().getHealth();
                 const auto intent = battle.getEnemyIntent().getKind();
                 battle.endTurn();
                 const char* action = nullptr;
                 if (intent != Intent::IntentTypeEnum::NONE) {
-                    action = intent == Intent::IntentTypeEnum::ATTACK ? "attack"
-                                                                      : "skill";
+                    const bool attacks =
+                        intent == Intent::IntentTypeEnum::ATTACK ||
+                        intent == Intent::IntentTypeEnum::ATTACK_AND_DEBUFF;
+                    action = attacks ? "attack" : "skill";
                 }
                 const auto& player = battle.getPlayer();
                 queueAnimations(
@@ -158,11 +183,12 @@ class BattleView : public cocos2d::Node {
                     player.getHealth() < previousHealth ? roleSprite : nullptr,
                     player.isAlive());
                 refresh(battle);
-            },
-            2);
+            });
         if (!endTurnButton) {
             return false;
         }
+        endTurnButton->setPosition({width - 74.0f, 72.0f});
+        addChild(endTurnButton, 2);
         addChild(hand, 2);
         refresh(battle);
         return true;
@@ -181,7 +207,7 @@ class BattleView : public cocos2d::Node {
         endTurnButton->setEnabled(!battleOver ||
                                   (canReturnToMap && animations.empty()));
         if (battleOver && canReturnToMap) {
-            endTurnButton->setTitleText(player.isAlive() ? "战斗奖励" : "继续");
+            endTurnButton->showBattleResult(player.isAlive());
         }
 
         std::string status = "算力 " + std::to_string(player.getEnergy()) +
@@ -199,6 +225,7 @@ class BattleView : public cocos2d::Node {
         }
         statusLabel->setString(status);
 
+        // 刷新手牌区域
         hand->refresh(battle, [this, &battle](std::size_t handIndex,
                                               CardEffectEnum effect) {
             const auto& enemy = battle.getEnemy();
@@ -221,31 +248,51 @@ class BattleView : public cocos2d::Node {
                          AnimatedRoleSprite* target,
                          bool targetAlive) {
         const bool wasIdle = animations.empty();
-        if (action) {
-            animations.push_back({actor, action, Playback::ONCE_THEN_IDLE});
-        }
-        if (target) {
-            animations.push_back(
-                {target, targetAlive ? "hurt" : "die",
-                 targetAlive ? Playback::ONCE_THEN_IDLE : Playback::ONCE});
-        }
+        animations.push_back({actor, action, target, targetAlive});
         if (wasIdle) {
             playNextAnimation(battle);
         }
     }
 
     void playNextAnimation(Battle& battle) {
-        while (!animations.empty()) {
-            const auto& [sprite, name, playback] = animations.front();
-            if (sprite->playAnimation(name, playback, 1.0f, [this, &battle] {
-                    animations.pop_front();
-                    playNextAnimation(battle);
-                })) {
-                return;
-            }
-            animations.pop_front();
+        const auto& [actor, action, target, targetAlive] = animations.front();
+        // 出手和受击可以重叠，两边都收招后才能播放下一次出牌。
+        unfinishedActions = target ? 2 : 1;
+        const auto finishActor = [this, &battle] {
+            // 旧图集、静态立绘或没有命中标记的技能仍能触发受击。
+            playReaction(battle);
+            finishAction(battle);
+        };
+        if (!action || !actor->playAnimation(action, Playback::ONCE_THEN_IDLE,
+                                             1.0f, finishActor)) {
+            finishActor();
         }
-        if (battle.isOver()) {
+    }
+
+    void playReaction(Battle& battle) {
+        auto& animation = animations.front();
+        auto* target = std::exchange(animation.target, nullptr);
+        if (!target) {
+            return;
+        }
+        const bool alive = animation.targetAlive;
+        if (!target->playAnimation(
+                alive ? "hurt" : "die",
+                alive ? Playback::ONCE_THEN_IDLE : Playback::ONCE, 1.0f,
+                [this, &battle] { finishAction(battle); })) {
+            finishAction(battle);
+        }
+    }
+
+    void finishAction(Battle& battle) {
+        CCASSERT(unfinishedActions > 0, "Battle animation completed twice");
+        if (--unfinishedActions > 0) {
+            return;
+        }
+        animations.pop_front();
+        if (!animations.empty()) {
+            playNextAnimation(battle);
+        } else if (battle.isOver()) {
             endTurnButton->setEnabled(canReturnToMap);
         }
     }

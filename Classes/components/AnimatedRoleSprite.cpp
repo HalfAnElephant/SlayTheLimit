@@ -11,6 +11,7 @@
 #include "renderer/CCTexture2D.h"
 #include "renderer/CCTextureCache.h"
 
+#include <algorithm>
 #include <cmath>
 #include <memory>
 #include <new>
@@ -48,8 +49,8 @@ void loadAnimations(const std::string& animationFile,
 }
 
 AnimatedRoleSprite* AnimatedRoleSprite::create(const std::string& imageFile,
-                           const std::string& animationFile,
-                           float idleSpeed) {
+                                               const std::string& animationFile,
+                                               float idleSpeed) {
     std::unique_ptr<AnimatedRoleSprite> sprite(new AnimatedRoleSprite);
     if (!sprite || !sprite->init()) {
         return nullptr;
@@ -133,10 +134,11 @@ void AnimatedRoleSprite::updateHpBarPosition() {
     hpBar->setPosition(size.width / 2.0f, size.height / 2.0f + hpBarYBias);
 }
 
-bool AnimatedRoleSprite::playAnimation(const std::string& name,
-                                      PlaybackModeEnum playback,
-                                      float speed,
-                                      const std::function<void()>& onComplete) {
+bool AnimatedRoleSprite::playAnimation(
+    const std::string& name,
+    PlaybackModeEnum playback,
+    float speed,
+    const std::function<void()>& onComplete) {
     if (animationPrefix.empty()) {
         return false;
     }
@@ -186,6 +188,34 @@ bool AnimatedRoleSprite::playAnimation(const std::string& name,
     CCASSERT(getActionByTag(ANIMATION_ACTION_TAG) == action,
              "Animation must be registered on this sprite");
     return true;
+}
+
+/**
+ * @brief 获取从锚点到战斗动作最左端的距离。
+ * @return 返回从锚点到战斗动作最左端的距离。
+ */
+float AnimatedRoleSprite::getLeftExtent() const {
+    float extent = getAnchorPointInPoints().x - getOffsetPosition().x;
+    if (animationPrefix.empty()) {
+        return extent;
+    }
+    auto* cache = AnimationCache::getInstance();
+    for (const char* name : {"idle", "attack", "skill", "hurt", "die"}) {
+        auto* animation = cache->getAnimation(animationPrefix + name);
+        if (!animation) {
+            continue;
+        }
+        for (auto* pose : animation->getFrames()) {
+            auto* frame = pose->getSpriteFrame();
+            const float width = frame->getOriginalSize().width;
+            const float anchor = width * getAnchorPoint().x;
+            const float left =
+                (width - frame->getRect().size.width) * 0.5f +
+                frame->getOffset().x;
+            extent = std::max(extent, anchor - left);
+        }
+    }
+    return extent;
 }
 
 void AnimatedRoleSprite::stopAnimation() {
