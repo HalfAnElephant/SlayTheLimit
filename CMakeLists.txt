@@ -149,8 +149,10 @@ list(APPEND GAME_HEADER
      Classes/components/HoverListener.h
      Classes/components/BattleHand.h
      Classes/components/BattleTopbar.h
+     Classes/components/EndTurnButton.h
      Classes/components/RouteTopbar.h
      Classes/components/CardButton.h
+     Classes/components/HpBar.h
      Classes/components/ToolKits.h
      Classes/contents/RouteMapContent.h
      )

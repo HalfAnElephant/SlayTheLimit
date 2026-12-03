@@ -22,6 +22,5 @@ std::string ScraperTrackerRole::getSpritePath() const {
 }
 
 const char* ScraperTrackerRole::getAnimationFile() const {
-    // 还没有专属帧动画，走静态立绘。
-    return "";
+    return "characters/enemies/noise_overgrowth/ScraperTracker/sheets/animations.plist";
 }
