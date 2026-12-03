@@ -17,6 +17,5 @@ std::string ComputeJaxfruitRole::getSpritePath() const {
 }
 
 const char* ComputeJaxfruitRole::getAnimationFile() const {
-    // 还没有专属帧动画，走静态立绘。
-    return "";
+    return "characters/enemies/noise_overgrowth/ComputeJaxfruit/sheets/animations.plist";
 }
