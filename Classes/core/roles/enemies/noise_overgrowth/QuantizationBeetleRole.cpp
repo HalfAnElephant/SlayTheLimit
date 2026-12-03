@@ -1,0 +1,28 @@
+﻿// Classes/core/roles/enemies/noise_overgrowth/QuantizationBeetleRole.cpp
+#include "core/roles/enemies/noise_overgrowth/QuantizationBeetleRole.h"
+
+QuantizationBeetleRole::QuantizationBeetleRole(int maxHealth)
+    : Enemy(RoleIdEnum::QUANTIZATION_BEETLE, "量化甲虫", maxHealth) {}
+
+void QuantizationBeetleRole::rollIntent(BattleField& field, int) {
+    // 第 1 回合先缩小，之后才进入攻击循环。
+    if (field.turn == 1) {
+        setIntent(Intent::debuffPlayers(BuffTypeEnum::SHRINK, SHRINK_STACKS));
+        return;
+    }
+    // 大啃 ↔ 践踏 交替：turn 2 大啃，turn 3 践踏，turn 4 大啃……
+    if ((field.turn - 2) % 2 == 0) {
+        setIntent(Intent::attack(CHOMP_DAMAGE));
+    } else {
+        setIntent(Intent::attack(STOMP_DAMAGE));
+    }
+}
+
+std::string QuantizationBeetleRole::getSpritePath() const {
+    // TODO: 量化甲虫的立绘还没画，先借请求噪声团的图占位。
+    return "characters/NoiseSwarm/portrait.png";
+}
+
+const char* QuantizationBeetleRole::getAnimationFile() const {
+    return "characters/NoiseSwarm/sheets/animations.plist";
+}

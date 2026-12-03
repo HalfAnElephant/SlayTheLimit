@@ -1,0 +1,175 @@
+﻿// Classes/core/roles/enemies/Enemy.h
+// 敌方单位：在 BaseRole 之上增加意图和每回合行动。本文件不 include 任何 cocos2d 头文件。
+
+#ifndef SLAY_THE_LIMIT_CORE_ROLES_ENEMIES_ENEMY_H
+#define SLAY_THE_LIMIT_CORE_ROLES_ENEMIES_ENEMY_H
+
+#include <random>
+#include <string>
+#include <vector>
+
+#include "core/cards/Card.h"
+#include "core/roles/BaseRole.h"
+
+/** @brief 战场：一次战斗中所有参战单位。下标即站位，0 表示最左。 */
+struct BattleField {
+    std::vector<BasePlayerRole*> players;  // 全体玩家：下标即站位
+    std::vector<Enemy*> enemies;           // 全体敌人：下标即站位
+    int turn = 1;                          // 当前第几回合：从 1 开始
+
+    // 敌人往弃牌堆洗入状态牌用。没接上时为空，意图会直接跳过。
+    std::vector<CardIdEnum>* discardPile = nullptr;
+
+    // 战斗持有的随机源。为空时所有随机都退化成固定值，方便测试。
+    std::mt19937* randomEngine = nullptr;
+};
+
+/** @brief 从战场的随机源取一个 [0, bound) 的整数。
+ *  没有随机源（或 bound <= 1）时返回 0，保证行为可预测。
+ */
+int nextRandom(BattleField& field, int bound);
+
+/** @brief 敌人这一回合要做的事。所有意图都收在这一个类里。 */
+class Intent {
+   public:
+    /** @brief 意图种类。加新意图时在这里加一项。 */
+    enum class IntentTypeEnum {
+        NONE,                // 还没决定
+        ATTACK,              // 攻击：对全体玩家，不选目标
+        DEFEND,              // 格挡：给指定站位的敌人
+        BUFF,                // 上状态：给自己，或给全体玩家
+        ADD_CARD,            // 往玩家的弃牌堆洗入状态牌，例如「黏液」
+        ATTACK_AND_DEBUFF,   // 打一下顺便给玩家上状态，例如「脆弱孢子」
+    };
+
+    Intent() = default;  // 默认 NONE，表示“还没决定”
+
+    // ---- 造意图：敌人按需调用 ----
+    static Intent attack(int damage);  // 攻击全体玩家
+
+    /** @brief 多段攻击：打 hits 下，每下 damage 点。
+     *
+     *  旋风、狂乱撕扯这类招式是「2×3」而不是「一次 6 点」——
+     *  区别在于每一段都会单独结算格挡和易伤，拆成多段后
+     *  格挡薄的单位会多掉血，这是原版的结算方式。
+     */
+    static Intent attackMulti(int damage, int hits);
+
+    /** @brief 攻击全体玩家，同时给全体玩家上 buff。
+     *
+     *  飞蝇菌子的「脆弱孢子」是 8 点伤害 + 2 层脆弱，两件事在同一个意图里。
+     */
+    static Intent attackAndDebuff(int damage, BuffTypeEnum type, int stacks);
+
+    /** @brief 攻击全体玩家，同时给自己加格挡。
+     *
+     *  有些招式是「打一下顺便架住」，比如比特啃咬虫的「犹豫斩击」：
+     *  6 点伤害 + 5 点格挡。拆成两个意图会让意图栏显示成两件事，
+     *  所以合成一个意图、多带一个格挡值。
+     */
+    static Intent attackAndBlock(int damage, int selfBlock);
+
+
+    static Intent defend(int block, int slot);  // 给 slot 号位的敌人加格挡
+
+    // 给自己上状态，例如「力量 +3」。
+    static Intent buffSelf(BuffTypeEnum type, int stacks);
+
+    // 给全体存活玩家上状态，例如「易伤 2 层」。和攻击一样不区分站位。
+    static Intent debuffPlayers(BuffTypeEnum type, int stacks);
+
+    /** @brief 往玩家的弃牌堆洗入 N 张状态牌。
+     *
+     *  黏体类怪物靠这招污染牌库：洗进去的「黏液」会占手牌、吃能量。
+     *  实际往哪个堆里塞由 BattleField::discardPile 决定，意图本身不持有牌库。
+     */
+    static Intent addCards(CardIdEnum card, int count);
+
+    // ---- 查询 ----
+    IntentTypeEnum getKind() const { return kind; }
+    bool isNone() const { return kind == IntentTypeEnum::NONE; }
+    int getValue() const { return value; }  // 伤害值 / 格挡值 / buff 层数
+    int getSlot() const { return slot; }    // 格挡目标站位：只有 DEFEND 用
+
+    // ATTACK 附带给自己加的格挡，没有附带时为 0。
+    int getBlock() const { return block; }
+
+    // ATTACK 的段数，普通单段攻击为 1。
+    int getHits() const { return hits; }
+
+    // ATTACK_AND_DEBUFF 附带上的 debuff 层数，其余意图为 0。
+    int getDebuffStacks() const { return debuffStacks; }
+
+    // 上的哪种 buff，只有 BUFF 意图有意义。
+    BuffTypeEnum getBuffType() const { return buffType; }
+
+    // BUFF 意图的作用对象：true 是自己，false 是全体玩家。
+    bool isSelfTarget() const { return selfTarget; }
+
+    // ADD_CARD 专用：洗入哪张牌。
+    CardIdEnum getCardId() const { return card; }
+
+    std::string describe() const;  // 日志用，如“攻击 5 点”
+
+    // ---- 执行：只负责“做”，不负责“记账” ----
+    void execute(Enemy& self, BattleField& field) const;
+
+   private:
+    Intent(IntentTypeEnum kind, int value, int slot = 0,
+           BuffTypeEnum buffType = BuffTypeEnum::VULNERABLE,
+           bool selfTarget = false, int block = 0);
+
+    IntentTypeEnum kind = IntentTypeEnum::NONE;  // 意图种类：默认还没决定
+    int value = 0;                               // 数值：伤害、格挡或 buff 层数
+    int slot = 0;                                // 格挡目标站位：只有 DEFEND 用
+    // 上的哪种 buff。只有 BUFF 意图读它，其余意图的取值没有意义。
+    BuffTypeEnum buffType = BuffTypeEnum::VULNERABLE;
+    bool selfTarget = false;  // BUFF 专用：给自己还是给全体玩家
+    int block = 0;            // ATTACK 专用：打完顺手给自己加的格挡
+    int hits = 1;             // ATTACK 专用：打几段，普通攻击为 1
+    int debuffStacks = 0;     // ATTACK_AND_DEBUFF 专用：附带几层 buff
+    CardIdEnum card = CardIdEnum::SLIME;  // ADD_CARD 专用：洗入哪张牌
+};
+
+/** @brief 敌方单位：在 BaseRole 之上增加“意图”和每回合的行动。
+ *
+ *  站位不在对象里存，统一由 BattleField 的下标表达，避免两份真相。
+ */
+class Enemy : public BaseRole {
+   public:
+    // 所有敌人都是敌人，派生类不用再各自重写一遍。
+    bool isEnemy() const override { return true; }
+
+    // 让基类指针能认出“我是敌人”，对应 BasePlayerRole 的 asPlayer()。
+    Enemy* asEnemy() override { return this; }
+
+    // 本回合意图，永远是有效对象；isNone() 表示还没决定。
+    const Intent& getCurrentIntent() const { return intent; }
+
+    /** @brief 回合开始时由战斗流程调用，决定本回合出什么意图。
+     *
+     *  @param field 当前战场，可以读到回合数、场上还有几个敌人。
+     *  @param slot  自己在 field.enemies 里的下标（0 表示最左）。
+     *
+     *  为什么要把 slot 传进来：有些怪物的起手招式取决于站位，
+     *  比如比特啃咬虫两只同时出场时，1 号位从「犹豫斩击」起手、
+     *  2 号位从「哈气」起手。站位本身不存进对象，仍然只有 BattleField 一份真相。
+     *
+     *  field 不是 const：黏体这类怪要抽随机数决定出招，随机源挂在 BattleField 上。
+     */
+    virtual void rollIntent(BattleField& field, int slot) = 0;
+
+    // 执行当前意图。
+    virtual void takeTurn(BattleField& field);
+
+   protected:
+    Enemy(RoleIdEnum id, std::string name, int maxHealth);
+
+    // 派生类在 rollIntent() 里用它公布意图。
+    void setIntent(Intent next) { intent = next; }
+
+   private:
+    Intent intent;  // 本回合意图：默认 NONE
+};
+
+#endif  // SLAY_THE_LIMIT_CORE_ROLES_ENEMIES_ENEMY_H

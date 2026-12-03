@@ -397,11 +397,8 @@ void RouteMapScene::enterRoom(int row, int lane) {
 }
 
 void RouteMapScene::openBattle(int row, int lane, RoomKind kind) {
-    // shortcut: 目前只有两种敌人，章节敌人与首领实现后替换原型遭遇。
-    const auto enemy =
-        kind == RoomKind::COMBAT && (row < 3 || (lane + row) % 2 == 0)
-            ? RoleIdEnum::NOISE_SWARM
-            : RoleIdEnum::TOKEN_LEECH;
+    // shortcut: 目前只实现了 1111 比特啃咬虫，其余遭遇等对应怪物实现后替换。
+    const auto enemy = RoleIdEnum::BIT_NIBBLER;
     auto scene = BattleScene::createScene(
         CHAPTERS[chapter].battleChapter, enemy, deck, health, credits,
         [this, row, lane, kind](bool won, int remaining) {

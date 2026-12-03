@@ -35,7 +35,6 @@ jobs:
         id: scope
         env:
           EVENT: ${{ github.event_name }}
-          BASE: ${{ github.event.pull_request.base.sha }}
         run: python3 .github/scripts/repository_checks.py
       - name: Lint workflows
         if: steps.scope.outputs.workflow == 'true'

@@ -1,6 +1,7 @@
 # 本地构建目录与可执行产物
 /bin/
 /build/
+/tests/build/
 /mac-build/
 /win-build/
 /win32-build/

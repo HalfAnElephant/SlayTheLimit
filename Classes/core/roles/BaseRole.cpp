@@ -6,11 +6,19 @@
 #include <utility>
 
 // 工厂是唯一需要认识所有具体角色的地方。
-#include "core/roles/ClaudeRole.h"
-#include "core/roles/DeepSeekRole.h"
-#include "core/roles/GPTRole.h"
-#include "core/roles/NoiseSwarmRole.h"
-#include "core/roles/TokenLeechRole.h"
+#include "core/roles/enemies/noise_overgrowth/BitNibblerRole.h"
+#include "core/roles/enemies/noise_overgrowth/CacheSlimeMediumRole.h"
+#include "core/roles/enemies/noise_overgrowth/CacheSlimeSmallRole.h"
+#include "core/roles/enemies/noise_overgrowth/ContextCrawlerRole.h"
+#include "core/roles/enemies/noise_overgrowth/DefectSporeRole.h"
+#include "core/roles/enemies/noise_overgrowth/LogSlimeMediumRole.h"
+#include "core/roles/enemies/noise_overgrowth/LogSlimeSmallRole.h"
+#include "core/roles/enemies/noise_overgrowth/NoiseSwarmRole.h"
+#include "core/roles/enemies/noise_overgrowth/PatrolRaptorRole.h"
+#include "core/roles/enemies/noise_overgrowth/QuantizationBeetleRole.h"
+#include "core/roles/playerroles/ClaudeRole.h"
+#include "core/roles/playerroles/DeepSeekRole.h"
+#include "core/roles/playerroles/GPTRole.h"
 
 BaseRole::BaseRole(RoleIdEnum id, std::string name, int maxHealth)
     : id(id),
@@ -20,20 +28,210 @@ BaseRole::BaseRole(RoleIdEnum id, std::string name, int maxHealth)
       block(0) {}
 
 void BaseRole::takeDamage(int amount) {
+    // 先过守方修正：易伤在这里把伤害放大，然后才轮到格挡吸收。
+    // 顺序很重要——先放大再减格挡，易伤才会让格挡变得更不值钱。
+    amount = modifyIncomingDamage(amount);
     if (amount <= 0)
         return;
     // 先由格挡吸收，剩下的部分才扣血。
     const int absorbed = std::min(block, amount);
     block -= absorbed;
-    health -= amount - absorbed;
+    const int hpLoss = amount - absorbed;
+    if (hpLoss <= 0)
+        return;  // 全被格挡吃掉，没有失去生命，不消耗滑溜
+    health -= applySlippery(hpLoss);
     if (health < 0)
         health = 0;  // 不允许负数血量
+}
+
+int BaseRole::applySlippery(int hpLoss) {
+    if (hpLoss <= 0)
+        return hpLoss;
+    if (!hasBuff(BuffTypeEnum::SLIPPERY))
+        return hpLoss;
+    // 滑溜不是按回合消耗的，而是「用一次减一层」，
+    // 所以这里直接改层数，不依赖 decayBuffs。
+    if (Buff* buff = findBuff(BuffTypeEnum::SLIPPERY)) {
+        buff->decay();
+    }
+    // 无论原本该掉多少，这一下只掉 1 点。
+    return 1;
 }
 
 void BaseRole::addBlock(int amount) {
     if (amount <= 0)
         return;
-    block += amount;
+    // 敏捷只加在「获得格挡」这一步，不加在已有格挡上，
+    // 所以同一个回合里连续加两次格挡会吃到两次敏捷，这是预期行为。
+    int result = amount + getBuffStacks(BuffTypeEnum::DEXTERITY);
+    if (hasBuff(BuffTypeEnum::FRAIL)) {
+        // 脆弱 -25%。和敏捷的顺序是「先加敏捷再打折」，
+        // 否则 3 点格挡配 1 点敏捷会先被 0.75 打成 2 点再 +1，数值更碎。
+        result = result * 3 / 4;
+    }
+    block += result;
+}
+
+void BaseRole::loseHealth(int amount) {
+    if (amount <= 0)
+        return;
+    // 不查格挡、不查易伤：DOT 走的是另一条通道。
+    health -= amount;
+    if (health < 0)
+        health = 0;
+}
+
+void BaseRole::dealDamage(BaseRole& target, int amount) {
+    // 第一步：攻方修正（力量、虚弱）。
+    const int outgoing = modifyOutgoingDamage(amount);
+    if (outgoing <= 0)
+        return;
+
+    // 第二步：交给目标结算（易伤、格挡）。
+    target.takeDamage(outgoing);
+
+    // 第三步：荆棘反伤。
+    // 注意这里调的是 takeDamage 而不是 dealDamage，所以反伤本身不会
+    // 再触发对方的荆棘，两个都有荆棘的单位不会互相弹到死循环。
+    const int thorns = target.getBuffStacks(BuffTypeEnum::THORNS);
+    if (thorns > 0) {
+        takeDamage(thorns);
+    }
+}
+
+int BaseRole::modifyOutgoingDamage(int amount) const {
+    if (amount <= 0)
+        return 0;
+    // 顺序按原版：先加力量，再乘缩小的 0.7，最后乘虚弱的 0.75。
+    int result = amount + getBuffStacks(BuffTypeEnum::STRENGTH);
+    if (hasBuff(BuffTypeEnum::SHRINK)) {
+        // 缩小 -30%。和虚弱是乘算关系，不是把百分比相加：
+        // 两个同时存在时是 ×0.7 ×0.75 = ×0.525，而不是 -55%。
+        result = result * 7 / 10;
+    }
+    if (hasBuff(BuffTypeEnum::WEAK)) {
+        // 虚弱 -25%。整数除法向下取整：8 → 6，5 → 3。
+        result = result * 3 / 4;
+    }
+    return result < 0 ? 0 : result;
+}
+
+int BaseRole::modifyIncomingDamage(int amount) const {
+    if (amount <= 0)
+        return 0;
+    if (hasBuff(BuffTypeEnum::VULNERABLE)) {
+        // 易伤 +50%。只看有没有，不看层数：3 层易伤依然是 +50%，
+        // 层数只决定这个效果还能持续几轮。
+        return amount * 3 / 2;
+    }
+    return amount;
+}
+
+namespace {
+
+/** @brief 这条 buff 是否已经「失效」——施加者倒下，且它绑定了施加者。
+ *
+ *  缩小、紧缠这类状态没有持续回合，只跟着施加者的死活走。
+ *  这里用惰性判定而不是在 Battle 里做死亡回调，是因为
+ *  「谁死了」这件事不需要额外传进战场，查询的时候顺手看一眼就够。
+ */
+bool isOrphaned(const Buff& buff) {
+    const BuffInfo& info = getBuffInfo(buff.getType());
+    return info.linkedToSource && buff.getSource() != nullptr &&
+           !buff.getSource()->isAlive();
+}
+
+}  // namespace
+
+Buff* BaseRole::findBuff(BuffTypeEnum type) {
+    for (Buff& buff : buffs) {
+        if (buff.getType() != type)
+            continue;
+        if (buff.isExpired())
+            continue;  // 0 层等于已经没了，只是还没被回收
+        if (isOrphaned(buff))
+            continue;  // 施加者已经倒下，这条当不存在
+        return &buff;
+    }
+    return nullptr;
+}
+
+const Buff* BaseRole::findBuff(BuffTypeEnum type) const {
+    for (const Buff& buff : buffs) {
+        if (buff.getType() != type)
+            continue;
+        if (buff.isExpired())
+            continue;
+        if (isOrphaned(buff))
+            continue;
+        return &buff;
+    }
+    return nullptr;
+}
+
+void BaseRole::addBuff(BuffTypeEnum type, int stacks, BaseRole* source, bool fresh) {
+    if (stacks <= 0)
+        return;
+
+    // 同类 buff 只保留一份，层数记在这一份上。
+    // 易伤 2 层 + 再上 1 层 = 3 层（持续时间变长，强度不变）。
+    if (Buff* existing = findBuff(type)) {
+        existing->addStacks(stacks, fresh);
+        // 来源换成最后施加的那只：两只量化甲虫先后上缩小，
+        // 前一只死了不该解除后一只挂着的状态。
+        existing->setSource(source);
+        return;
+    }
+    buffs.emplace_back(type, stacks, source, fresh);
+}
+
+void BaseRole::removeBuff(BuffTypeEnum type) {
+    buffs.erase(std::remove_if(buffs.begin(), buffs.end(),
+                               [type](const Buff& buff) {
+                                   return buff.getType() == type;
+                               }),
+                buffs.end());
+}
+
+bool BaseRole::hasBuff(BuffTypeEnum type) const {
+    return findBuff(type) != nullptr;
+}
+
+int BaseRole::getBuffStacks(BuffTypeEnum type) const {
+    const Buff* buff = findBuff(type);
+    return buff == nullptr ? 0 : buff->getStacks();
+}
+
+void BaseRole::tickBuffs(BuffTimingEnum timing) {
+    // 先拷贝一份再遍历。目前中毒只改血量、不动容器，
+    // 但以后可能出现「触发时移除自身」的 buff，拷贝能避免迭代器失效。
+    const std::vector<Buff> snapshot = buffs;
+    for (const Buff& buff : snapshot) {
+        if (getBuffInfo(buff.getType()).timing == timing) {
+            buff.trigger(*this);
+        }
+    }
+}
+
+void BaseRole::decayBuffs() {
+    // 先把施加者已经倒下的 buff 真正删掉。
+    // 查询层（findBuff）已经把它们当成不存在了，这里只是回收内存，
+    // 顺带让 UI 最多只多显示一个回合。
+    buffs.erase(std::remove_if(buffs.begin(), buffs.end(), isOrphaned),
+                buffs.end());
+
+    // 只减「有时限」的 buff，力量和敏捷这类永久 buff 层数不动。
+    for (Buff& buff : buffs) {
+        if (getBuffInfo(buff.getType()).decays) {
+            buff.decayAtTurnEnd();
+        }
+    }
+    // 减到 0 的移除。这里用 remove_if + erase，是 C++ 里删除元素的惯用写法。
+    buffs.erase(std::remove_if(buffs.begin(), buffs.end(),
+                               [](const Buff& buff) {
+                                   return buff.isExpired();
+                               }),
+                buffs.end());
 }
 
 void BaseRole::heal(int amount) {
@@ -44,7 +242,22 @@ void BaseRole::heal(int amount) {
         health = maxHealth;  // 不能超过上限
 }
 
+int rollInRange(std::mt19937& random, int min, int max) {
+    if (min > max) {
+        std::swap(min, max);
+    }
+    std::uniform_int_distribution<int> dist(min, max);
+    return dist(random);
+}
+
 std::unique_ptr<BaseRole> createRole(RoleIdEnum id) {
+    // 没传随机源时用一个静态引擎兜底，
+    // 保证「额度在区间内随机」这条规则对现有调用方也生效。
+    static std::mt19937 fallback{std::random_device{}()};
+    return createRole(id, fallback);
+}
+
+std::unique_ptr<BaseRole> createRole(RoleIdEnum id, std::mt19937& random) {
     switch (id) {
         case RoleIdEnum::DEEP_SEEK:
             return std::make_unique<DeepSeekRole>();
@@ -52,10 +265,46 @@ std::unique_ptr<BaseRole> createRole(RoleIdEnum id) {
             return std::make_unique<GPTRole>();
         case RoleIdEnum::CLAUDE:
             return std::make_unique<ClaudeRole>();
+        case RoleIdEnum::BIT_NIBBLER:
+            return std::make_unique<BitNibblerRole>(
+                rollInRange(random, BitNibblerRole::MIN_MAX_HEALTH,
+                            BitNibblerRole::MAX_MAX_HEALTH));
+        case RoleIdEnum::CACHE_SLIME_S:
+            return std::make_unique<CacheSlimeSmallRole>(
+                rollInRange(random, CacheSlimeSmallRole::MIN_MAX_HEALTH,
+                            CacheSlimeSmallRole::MAX_MAX_HEALTH));
+        case RoleIdEnum::CACHE_SLIME_M:
+            return std::make_unique<CacheSlimeMediumRole>(
+                rollInRange(random, CacheSlimeMediumRole::MIN_MAX_HEALTH,
+                            CacheSlimeMediumRole::MAX_MAX_HEALTH));
+        case RoleIdEnum::LOG_SLIME_S:
+            return std::make_unique<LogSlimeSmallRole>(
+                rollInRange(random, LogSlimeSmallRole::MIN_MAX_HEALTH,
+                            LogSlimeSmallRole::MAX_MAX_HEALTH));
+        case RoleIdEnum::LOG_SLIME_M:
+            return std::make_unique<LogSlimeMediumRole>(
+                rollInRange(random, LogSlimeMediumRole::MIN_MAX_HEALTH,
+                            LogSlimeMediumRole::MAX_MAX_HEALTH));
+        case RoleIdEnum::QUANTIZATION_BEETLE:
+            return std::make_unique<QuantizationBeetleRole>(
+                rollInRange(random, QuantizationBeetleRole::MIN_MAX_HEALTH,
+                            QuantizationBeetleRole::MAX_MAX_HEALTH));
+        case RoleIdEnum::CONTEXT_CRAWLER:
+            return std::make_unique<ContextCrawlerRole>(
+                rollInRange(random, ContextCrawlerRole::MIN_MAX_HEALTH,
+                            ContextCrawlerRole::MAX_MAX_HEALTH));
         case RoleIdEnum::NOISE_SWARM:
-            return std::make_unique<NoiseSwarmRole>();
-        case RoleIdEnum::TOKEN_LEECH:
-            return std::make_unique<TokenLeechRole>();
+            return std::make_unique<NoiseSwarmRole>(
+                rollInRange(random, NoiseSwarmRole::MIN_MAX_HEALTH,
+                            NoiseSwarmRole::MAX_MAX_HEALTH));
+        case RoleIdEnum::DEFECT_SPORE:
+            return std::make_unique<DefectSporeRole>(
+                rollInRange(random, DefectSporeRole::MIN_MAX_HEALTH,
+                            DefectSporeRole::MAX_MAX_HEALTH));
+        case RoleIdEnum::PATROL_RAPTOR:
+            return std::make_unique<PatrolRaptorRole>(
+                rollInRange(random, PatrolRaptorRole::MIN_MAX_HEALTH,
+                            PatrolRaptorRole::MAX_MAX_HEALTH));
     }
     throw std::invalid_argument("unknown role ID");
 }

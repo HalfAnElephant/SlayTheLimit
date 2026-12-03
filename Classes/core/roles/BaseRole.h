@@ -5,15 +5,35 @@
 #define SLAY_THE_LIMIT_CORE_BASE_ROLE_H
 
 #include <memory>
+#include <random>
 #include <string>
+#include <vector>
 
-// 玩家角色 0~99，敌人 100+，方便一眼看出阵营。
+#include "core/buffs/Buff.h"
+
+// 玩家角色 0~99，敌人用四位编号（1001 起），和 MonsterIdEnum 对齐。
 enum class RoleIdEnum {
-    DEEP_SEEK = 0,      // DeepSeek 娘（玩家）
-    GPT = 1,           // ChatGPT 娘（玩家）
-    CLAUDE = 2,        // Claude 娘（玩家）
-    NOISE_SWARM = 100,  // 请求噪声团（第一章普通敌人）
-    TOKEN_LEECH = 101,  // Token 吸血虫（第一章普通敌人）
+    DEEP_SEEK = 0,  // DeepSeek 娘（玩家）
+    GPT = 1,        // ChatGPT 娘（玩家）
+    CLAUDE = 2,     // Claude 娘（玩家）
+
+    // 敌人占位。给暂时还没有专属枚举值的怪物用。
+    ENEMY = 100,
+
+    // ---- 噪声密林 · 小怪 ----
+    // 数值直接等于 MonsterIdEnum 里对应的四位编号，方便对照。
+    BIT_NIBBLER = 1111,    // 比特啃咬虫
+    CACHE_SLIME_S = 1121,  // 缓存黏体（小）
+    CACHE_SLIME_M = 1122,  // 缓存黏体（中）
+    LOG_SLIME_S = 1123,    // 日志黏体（小）
+    LOG_SLIME_M = 1124,    // 日志黏体（中）
+    QUANTIZATION_BEETLE = 1131,  // 量化甲虫
+    CONTEXT_CRAWLER = 1141,      // 上下文蠕虫
+    NOISE_SWARM = 1151,          // 请求噪声团（墨宝，遭遇时 ×3）
+    DEFECT_SPORE = 1161,         // 缺陷孢子（飞蝇菌子）
+
+    // ---- 噪声密林 · 精英 ----
+    PATROL_RAPTOR = 1012,  // 巡检猛禽
 };
 
 enum class AnimationTypeEnum { IDLE, ATTACK, SKILL, HURT, DIE };
@@ -39,10 +59,58 @@ class BaseRole {
     void takeDamage(int amount);
     void heal(int amount);
 
+    /** @brief 对目标造成一次「普通伤害」。
+     *
+     *  这是攻击方发起伤害的唯一入口。和直接调 takeDamage 的区别是：
+     *  它会先应用攻击方自己的修正（力量 +N、虚弱 -25%），再交给目标结算。
+     *  卡牌伤害、敌人意图都走这里，这样力量/虚弱只需要在 modifier 里写一次。
+     */
+    void dealDamage(BaseRole& target, int amount);
+
+    /** @brief 直接扣血，无视格挡、无视易伤。
+     *
+     *  中毒这类 DOT 专用通道。之所以不塞进 takeDamage 加一个 bool 参数，
+     *  是因为「无视格挡」和「不吃易伤」是两个独立的规则，
+     *  分成两条通道后，每条通道的行为都是确定的，不需要在调用处判断。
+     */
+    void loseHealth(int amount);
+
     // 格挡：受伤时先扣格挡，扣完才扣血。回合开始时由战斗流程调用 clearBlock()。
     int getBlock() const { return block; }
-    void addBlock(int amount);  // amount <= 0 时忽略
+    void addBlock(int amount);  // 实际增加量 = amount + 敏捷层数
     void clearBlock() { block = 0; }
+
+    // ---------- buff ----------
+
+    /** @brief 施加 buff。同类 buff 一律累加层数。
+     *  @param stacks 施加的层数，<= 0 时忽略。
+     *  @param source 施加者，只有 linkedToSource 的 buff（缩小、紧缠）会用到。
+     *                这类 buff 在施加者死亡后自动失效，不需要手动清除。
+     *  @param fresh 玩家减层前刚收到的层数，首次轮末结算时免减。
+     */
+    void addBuff(BuffTypeEnum type, int stacks, BaseRole* source = nullptr,
+                 bool fresh = false);
+
+    // 移除整条 buff，不看层数。给「净化」类效果用。
+    void removeBuff(BuffTypeEnum type);
+
+    bool hasBuff(BuffTypeEnum type) const;
+
+    // 没有这条 buff 时返回 0，调用方不用先 hasBuff 再取。
+    int getBuffStacks(BuffTypeEnum type) const;
+
+    // 给 UI 遍历用。
+    const std::vector<Buff>& getBuffs() const { return buffs; }
+
+    /** @brief 按时机结算主动效果，由 Battle 在回合边界调用。
+     *  只有 timing 匹配的 buff 会被触发，比如 TURN_START 只结算中毒。
+     */
+    void tickBuffs(BuffTimingEnum timing);
+
+    /** @brief 每轮结束减一层，并把到期的 buff 移除。
+     *  只有 BuffInfo::decays 为 true 的 buff 会减层。
+     */
+    void decayBuffs();
 
     // 敌人重写它返回 true；基类给默认实现，所以不是纯虚函数。
     virtual bool isEnemy() const { return false; }
@@ -61,11 +129,37 @@ class BaseRole {
     BaseRole(RoleIdEnum id, std::string name, int maxHealth);
 
    private:
+    /** @brief 攻方修正：力量 +N，虚弱 ×3/4。
+     *  只关心「我打出去的伤害」，和对面有什么 buff 无关。
+     */
+    int modifyOutgoingDamage(int amount) const;
+
+    /** @brief 守方修正：易伤 ×3/2。
+     *  只关心「我受到的伤害」，和谁打的无关——这正是易伤该在的位置：
+     *  放在这里，所有伤害来源都会自动经过，不会漏。
+     */
+    int modifyIncomingDamage(int amount) const;
+
+    // 找不到返回 nullptr。同名 buff 只会有一份，层数都记在这一份上。
+    // 查找一条 buff。施加者已经倒下的「绑定型」buff 一律当作不存在，
+    // 所以 hasBuff 和 getBuffStacks 都自动跟着正确。
+    // 层数已经归零的 buff 同样跳过：它只是还没被回收，效果上已经没了。
+    Buff* findBuff(BuffTypeEnum type);
+    const Buff* findBuff(BuffTypeEnum type) const;
+
+    /** @brief 滑溜结算：有滑溜就把这次掉血压成 1 点，并消耗一层。
+     *
+     *  只在 takeDamage（攻击、反伤）里调用，中毒走 loseHealth 不经过这里。
+     *  @return 实际应该扣掉的生命值。
+     */
+    int applySlippery(int hpLoss);
+
     RoleIdEnum id;
     std::string name;
     int maxHealth;
     int health;
     int block;
+    std::vector<Buff> buffs;  // 身上的状态效果，同类只有一份
 };
 
 /** @brief 我方角色：在 BaseRole 之上增加“费用”这一战斗资源。
@@ -100,6 +194,16 @@ class BasePlayerRole : public BaseRole {
     int energy;
 };
 
+/** @brief 在 [min, max] 闭区间内均匀取一个整数。怪物额度用它掷点。 */
+int rollInRange(std::mt19937& random, int min, int max);
+
 std::unique_ptr<BaseRole> createRole(RoleIdEnum id);
+
+/** @brief 带随机源的工厂：怪物额度会在各自区间内随机。
+ *
+ *  需要可复现时传一个固定种子的 mt19937 进来；
+ *  不传的那一版用一个静态引擎兜底。
+ */
+std::unique_ptr<BaseRole> createRole(RoleIdEnum id, std::mt19937& random);
 
 #endif  // SLAY_THE_LIMIT_CORE_BASE_ROLE_H

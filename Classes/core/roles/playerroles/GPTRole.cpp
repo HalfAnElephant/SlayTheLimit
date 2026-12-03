@@ -1,5 +1,5 @@
-﻿// Classes/core/roles/GPTRole.cpp
-#include "core/roles/GPTRole.h"
+﻿// Classes/core/roles/playerroles/GPTRole.cpp
+#include "core/roles/playerroles/GPTRole.h"
 
 GPTRole::GPTRole() : BasePlayerRole(RoleIdEnum::GPT, "ChatGPT 娘", 72) {}
 
