@@ -68,12 +68,19 @@ bool AppDelegate::applicationDidFinishLaunching() {
     auto director = Director::getInstance();
     auto glView = director->getOpenGLView();
     if (!glView) {
-#if (CC_TARGET_PLATFORM == CC_PLATFORM_WIN32) || \
-    (CC_TARGET_PLATFORM == CC_PLATFORM_MAC) ||   \
-    (CC_TARGET_PLATFORM == CC_PLATFORM_LINUX)
-        glView = GLViewImpl::createWithRect(
+#ifdef CC_PLATFORM_PC
+        auto desktopView = GLViewImpl::createWithRect(
             "SlayTheLimit", cocos2d::Rect(0, 0, DESIGN_RESOLUTION_SIZE.width,
-                                          DESIGN_RESOLUTION_SIZE.height));
+                                          DESIGN_RESOLUTION_SIZE.height),
+            1.0f, true);
+        if (!desktopView) {
+            return false;
+        }
+        glfwSetWindowAspectRatio(
+            desktopView->getWindow(),
+            static_cast<int>(DESIGN_RESOLUTION_SIZE.width),
+            static_cast<int>(DESIGN_RESOLUTION_SIZE.height));
+        glView = desktopView;
 #else
         glView = GLViewImpl::create("SlayTheLimit");
 #endif
@@ -86,9 +93,14 @@ bool AppDelegate::applicationDidFinishLaunching() {
     director->setAnimationInterval(1.0f / 60);
 
     // 设置游戏布局使用的设计分辨率。
+#ifdef CC_PLATFORM_PC
+    constexpr auto resolutionPolicy = ResolutionPolicy::SHOW_ALL;
+#else
+    constexpr auto resolutionPolicy = ResolutionPolicy::NO_BORDER;
+#endif
     glView->setDesignResolutionSize(DESIGN_RESOLUTION_SIZE.width,
                                     DESIGN_RESOLUTION_SIZE.height,
-                                    ResolutionPolicy::NO_BORDER);
+                                    resolutionPolicy);
     auto frameSize = glView->getFrameSize();
     // 窗口高度大于中档分辨率时，按高档尺寸计算内容缩放。
     if (frameSize.height > MEDIUM_RESOLUTION_SIZE.height) {
