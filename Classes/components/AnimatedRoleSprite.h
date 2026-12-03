@@ -4,6 +4,8 @@
 #include <string>
 #include "2d/CCSprite.h"
 
+class HpBar;
+
 class AnimatedRoleSprite : public cocos2d::Sprite {
    public:
     enum class PlaybackModeEnum { ONCE, LOOP, ONCE_THEN_IDLE };
@@ -15,6 +17,16 @@ class AnimatedRoleSprite : public cocos2d::Sprite {
 
     // 图片或动画不存在时保留当前画面和播放状态。
     bool setImage(const std::string& filename);
+
+    // yBias 以精灵中心为基准，使用精灵的局部坐标。
+    bool enableHpBar(int maxHealth, int currentHealth, float yBias);
+    void setHpBarVisible(bool visible);
+    void updateHpBar(int currentHealth);
+
+    using cocos2d::Sprite::setTextureRect;
+    void setTextureRect(const cocos2d::Rect& rect,
+                        bool rotated,
+                        const cocos2d::Size& untrimmedSize) override;
 
     // speed 为有限正数，1.0f 是原速，2.0f 是两倍速。
     // onComplete 仅在单次动画正常播完时调用。
@@ -28,6 +40,10 @@ class AnimatedRoleSprite : public cocos2d::Sprite {
     bool isAnimationPlaying();
 
    private:
+    void updateHpBarPosition();
+
     std::string animationPrefix;
     float idleSpeed = 1.0f;
+    HpBar* hpBar = nullptr;
+    float hpBarYBias = 0.0f;
 };

@@ -1,4 +1,5 @@
 ﻿#include "AnimatedRoleSprite.h"
+#include "HpBar.h"
 
 #include "2d/CCActionInstant.h"
 #include "2d/CCActionInterval.h"
@@ -88,6 +89,48 @@ bool AnimatedRoleSprite::setImage(const std::string& filename) {
     stopAnimation();
     setSpriteFrame(frame);
     return true;
+}
+
+bool AnimatedRoleSprite::enableHpBar(int maxHealth, int currentHealth,
+                                    float yBias) {
+    auto* bar = HpBar::create(maxHealth, currentHealth);
+    if (!bar) {
+        return false;
+    }
+    if (hpBar) {
+        removeChild(hpBar, true);
+    }
+    hpBar = bar;
+    hpBarYBias = yBias;
+    updateHpBarPosition();
+    addChild(hpBar, 1);
+    return true;
+}
+
+void AnimatedRoleSprite::setHpBarVisible(bool visible) {
+    if (hpBar) {
+        hpBar->setVisible(visible);
+    }
+}
+
+void AnimatedRoleSprite::updateHpBar(int currentHealth) {
+    if (hpBar) {
+        hpBar->updateHealth(currentHealth);
+    }
+}
+
+void AnimatedRoleSprite::setTextureRect(const Rect& rect,
+                                        bool rotated,
+                                        const Size& untrimmedSize) {
+    Sprite::setTextureRect(rect, rotated, untrimmedSize);
+    if (hpBar) {
+        updateHpBarPosition();
+    }
+}
+
+void AnimatedRoleSprite::updateHpBarPosition() {
+    const auto size = getContentSize();
+    hpBar->setPosition(size.width / 2.0f, size.height / 2.0f + hpBarYBias);
 }
 
 bool AnimatedRoleSprite::playAnimation(const std::string& name,

@@ -4,7 +4,6 @@
 #include "components/AnimatedRoleSprite.h"
 #include "components/BattleHand.h"
 #include "components/BattleTopbar.h"
-#include "components/HpBar.h"
 #include "components/ToolKits.h"
 #include "core/battle/Battle.h"
 #include "ui/CocosGUI.h"
@@ -40,7 +39,6 @@ class BattleView : public cocos2d::Node {
     AnimatedRoleSprite* enemySprite = nullptr;
     cocos2d::Label* statusLabel = nullptr;
     cocos2d::ui::Button* endTurnButton = nullptr;
-    HpBar* enemyHpBar = nullptr;
     BattleHand* hand = nullptr;
     bool canReturnToMap = false;
 
@@ -82,11 +80,9 @@ class BattleView : public cocos2d::Node {
             player.getSpritePath(), player.getAnimationFile(), 1.5f);
         enemySprite = AnimatedRoleSprite::create(enemy.getSpritePath(),
                                                  enemy.getAnimationFile());
-        enemyHpBar = HpBar::create(enemy.getMaxHealth(), enemy.getHealth());
         statusLabel = cocos2d::Label::createWithSystemFont("", "Arial", 22);
         hand = BattleHand::create(visible.size);
-        if (!topBar || !roleSprite || !enemySprite || !enemyHpBar ||
-            !statusLabel || !hand) {
+        if (!topBar || !roleSprite || !enemySprite || !statusLabel || !hand) {
             return false;
         }
         topBar->setAnchorPoint({0.0f, 1.0f});
@@ -124,9 +120,12 @@ class BattleView : public cocos2d::Node {
 
         enemySprite->setScale(0.62f);
         enemySprite->setPosition(width * 0.77f, height * 0.43f);
+        constexpr float ENEMY_HP_BAR_Y_BIAS = -175.0f;
+        if (!enemySprite->enableHpBar(enemy.getMaxHealth(), enemy.getHealth(),
+                                     ENEMY_HP_BAR_Y_BIAS)) {
+            return false;
+        }
         addChild(enemySprite, 1);
-        enemyHpBar->setPosition(enemySprite->getPositionX(), height * 0.28f);
-        addChild(enemyHpBar, 2);
 
         statusLabel->enableShadow(cocos2d::Color4B(11, 20, 32, 255));
         statusLabel->setPosition(width * 0.53f, height * 0.63f);
@@ -178,7 +177,7 @@ class BattleView : public cocos2d::Node {
         const auto& enemy = battle.getEnemy();
         const bool battleOver = battle.isOver();
         topBar->setHealth(player.getHealth());
-        enemyHpBar->updateHealth(enemy.getHealth());
+        enemySprite->updateHpBar(enemy.getHealth());
         endTurnButton->setEnabled(!battleOver ||
                                   (canReturnToMap && animations.empty()));
         if (battleOver && canReturnToMap) {
