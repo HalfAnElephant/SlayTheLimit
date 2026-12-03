@@ -40,6 +40,7 @@ class Intent {
         BUFF,                // 上状态：给自己，或给全体玩家
         ADD_CARD,            // 往玩家的弃牌堆洗入状态牌，例如「黏液」
         ATTACK_AND_DEBUFF,   // 打一下顺便给玩家上状态，例如「脆弱孢子」
+        ATTACK_AND_BUFF,     // 打一下顺便给自己上状态，例如「能量球」
     };
 
     Intent() = default;  // 默认 NONE，表示“还没决定”
@@ -57,9 +58,19 @@ class Intent {
 
     /** @brief 攻击全体玩家，同时给全体玩家上 buff。
      *
-     *  飞蝇菌子的「脆弱孢子」是 8 点伤害 + 2 层脆弱，两件事在同一个意图里。
+     *  缺陷孢子的「脆弱孢子」是 8 点伤害 + 2 层脆弱，两件事在同一个意图里。
      */
     static Intent attackAndDebuff(int damage, BuffTypeEnum type, int stacks);
+
+    /** @brief 攻击全体玩家，同时给自己上状态。
+     *
+     *  「打一下 + 自己涨力量」这类招式，例如算力果实的「能量球」：
+     *  3 点伤害 + 2 点力量。拆成两个意图会让意图栏显示成两件事。
+     *
+     *  执行顺序是先打后上，所以这一下不会吃到本次才涨的力量，
+     *  和 attackAndDebuff「先打后上状态」保持一致。
+     */
+    static Intent attackAndBuff(int damage, BuffTypeEnum type, int stacks);
 
     /** @brief 攻击全体玩家，同时给自己加格挡。
      *
@@ -97,8 +108,8 @@ class Intent {
     // ATTACK 的段数，普通单段攻击为 1。
     int getHits() const { return hits; }
 
-    // ATTACK_AND_DEBUFF 附带上的 debuff 层数，其余意图为 0。
-    int getDebuffStacks() const { return debuffStacks; }
+    // ATTACK_AND_DEBUFF / ATTACK_AND_BUFF 附带的状态层数，其余意图为 0。
+    int getStatusStacks() const { return statusStacks; }
 
     // 上的哪种 buff，只有 BUFF 意图有意义。
     BuffTypeEnum getBuffType() const { return buffType; }
@@ -127,7 +138,7 @@ class Intent {
     bool selfTarget = false;  // BUFF 专用：给自己还是给全体玩家
     int block = 0;            // ATTACK 专用：打完顺手给自己加的格挡
     int hits = 1;             // ATTACK 专用：打几段，普通攻击为 1
-    int debuffStacks = 0;     // ATTACK_AND_DEBUFF 专用：附带几层 buff
+    int statusStacks = 0;     // ATTACK_AND_DEBUFF / ATTACK_AND_BUFF 共用：附带几层状态
     CardIdEnum card = CardIdEnum::SLIME;  // ADD_CARD 专用：洗入哪张牌
 };
 

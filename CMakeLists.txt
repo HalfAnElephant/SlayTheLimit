@@ -68,9 +68,18 @@ list(APPEND GAME_SOURCE
      Classes/core/roles/enemies/noise_overgrowth/LogSlimeMediumRole.cpp
      Classes/core/roles/enemies/noise_overgrowth/QuantizationBeetleRole.cpp
      Classes/core/roles/enemies/noise_overgrowth/ContextCrawlerRole.cpp
-     Classes/core/roles/enemies/noise_overgrowth/NoiseSwarmRole.cpp
-     Classes/core/roles/enemies/noise_overgrowth/DefectSporeRole.cpp
+     Classes/core/roles/enemies/noise_overgrowth/RequestNoiseSwarmRole.cpp
+     Classes/core/roles/enemies/noise_overgrowth/BugSporeRole.cpp
      Classes/core/roles/enemies/noise_overgrowth/PatrolRaptorRole.cpp
+     Classes/core/roles/enemies/noise_overgrowth/FeralParserRole.cpp
+     Classes/core/roles/enemies/noise_overgrowth/ComputeJaxfruitRole.cpp
+     Classes/core/roles/enemies/noise_overgrowth/ComputeConstructRole.cpp
+     Classes/core/roles/enemies/noise_overgrowth/ScraperAxeRole.cpp
+     Classes/core/roles/enemies/noise_overgrowth/ScraperAssassinRole.cpp
+     Classes/core/roles/enemies/noise_overgrowth/ScraperBruteRole.cpp
+     Classes/core/roles/enemies/noise_overgrowth/ScraperCrossbowRole.cpp
+     Classes/core/roles/enemies/noise_overgrowth/ScraperTrackerRole.cpp
+     Classes/core/roles/enemies/noise_overgrowth/TokenLeechRole.cpp
      Classes/core/battle/Battle.cpp
      Classes/core/buffs/Buff.cpp
      Classes/core/route/RouteMap.cpp
@@ -96,9 +105,18 @@ list(APPEND GAME_HEADER
      Classes/core/roles/enemies/noise_overgrowth/LogSlimeMediumRole.h
      Classes/core/roles/enemies/noise_overgrowth/QuantizationBeetleRole.h
      Classes/core/roles/enemies/noise_overgrowth/ContextCrawlerRole.h
-     Classes/core/roles/enemies/noise_overgrowth/NoiseSwarmRole.h
-     Classes/core/roles/enemies/noise_overgrowth/DefectSporeRole.h
+     Classes/core/roles/enemies/noise_overgrowth/RequestNoiseSwarmRole.h
+     Classes/core/roles/enemies/noise_overgrowth/BugSporeRole.h
      Classes/core/roles/enemies/noise_overgrowth/PatrolRaptorRole.h
+     Classes/core/roles/enemies/noise_overgrowth/FeralParserRole.h
+     Classes/core/roles/enemies/noise_overgrowth/ComputeJaxfruitRole.h
+     Classes/core/roles/enemies/noise_overgrowth/ComputeConstructRole.h
+     Classes/core/roles/enemies/noise_overgrowth/ScraperAxeRole.h
+     Classes/core/roles/enemies/noise_overgrowth/ScraperAssassinRole.h
+     Classes/core/roles/enemies/noise_overgrowth/ScraperBruteRole.h
+     Classes/core/roles/enemies/noise_overgrowth/ScraperCrossbowRole.h
+     Classes/core/roles/enemies/noise_overgrowth/ScraperTrackerRole.h
+     Classes/core/roles/enemies/noise_overgrowth/TokenLeechRole.h
      Classes/core/battle/Battle.h
      Classes/core/buffs/Buff.h
      Classes/core/route/RouteMap.h

@@ -44,6 +44,15 @@ const BuffInfo BUFF_TABLE[] = {
     // 领地意识：回合结束时涨力量，所以 timing 是 TURN_END，且不随时间衰减。
     {BuffTypeEnum::TERRITORIAL, "领地意识", "自己回合结束时获得 N 点力量",
      BuffTimingEnum::TURN_END, false, false},
+    // 人工制品：不是负面状态，也不按回合衰减，只在「被上 debuff」时消耗一层。
+    // 拦截逻辑写在 BaseRole::addBuff 里，所以这里没有 trigger。
+    {BuffTypeEnum::ARTIFACT, "人工制品", "抵消下一次施加在自己身上的负面状态",
+     BuffTimingEnum::PASSIVE, false, false},
+    // 紧缠：和缩小一样绑定施加者，但它是「每回合结束时掉血」，
+    // 所以 timing 是 TURN_END、decays 为 false——它不随时间掉层，只跟施加者死活走。
+    // 层数会累加：缠身每 2 回合上 3 层，缠得越久掉血越快。
+    {BuffTypeEnum::CONSTRICT, "紧缠", "回合结束时失去等同层数的生命，直到施加者死亡",
+     BuffTimingEnum::TURN_END, false, true, true, true},
 };
 
 }  // namespace
@@ -57,6 +66,10 @@ const BuffInfo& getBuffInfo(BuffTypeEnum type) {
     }
     // 走到这里说明 BuffTypeEnum 加了值但表里忘了补，属于编程错误。
     throw std::invalid_argument("unknown buff type");
+}
+
+bool isDebuffBuff(BuffTypeEnum type) {
+    return getBuffInfo(type).debuff;
 }
 
 Buff::Buff(BuffTypeEnum type, int stacks, BaseRole* source, bool fresh)
@@ -101,6 +114,14 @@ void Buff::trigger(BaseRole& owner) const {
             owner.addBuff(BuffTypeEnum::STRENGTH, stacks);
             return;
 
+        case BuffTypeEnum::CONSTRICT:
+            // 紧缠：回合结束时按层数掉血。
+            // 和中毒一样走 loseHealth 而不是 takeDamage——紧缠无视格挡，也不吃易伤。
+            // 两者的区别只有触发时机（中毒在回合开始，紧缠在回合结束），
+            // 以及紧缠绑定施加者：吸血虫一死，这条状态立刻失效。
+            owner.loseHealth(stacks);
+            return;
+
         case BuffTypeEnum::VULNERABLE:
         case BuffTypeEnum::WEAK:
         case BuffTypeEnum::STRENGTH:
@@ -109,6 +130,7 @@ void Buff::trigger(BaseRole& owner) const {
         case BuffTypeEnum::SHRINK:
         case BuffTypeEnum::FRAIL:
         case BuffTypeEnum::SLIPPERY:
+        case BuffTypeEnum::ARTIFACT:
             // 查询式 buff：没有「到点了做点什么」这回事，
             // 它们的逻辑分别在 BaseRole 的伤害修正和格挡修正里。
             return;

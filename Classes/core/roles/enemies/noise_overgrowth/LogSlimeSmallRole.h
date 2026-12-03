@@ -1,12 +1,12 @@
 ﻿// Classes/core/roles/enemies/noise_overgrowth/LogSlimeSmallRole.h
-// 1123 日志黏体（小）。本文件不 include 任何 cocos2d 头文件。
+// 1123 日志黏体·小。本文件不 include 任何 cocos2d 头文件。
 
 #ifndef SLAY_THE_LIMIT_CORE_ROLES_ENEMIES_NOISE_OVERGROWTH_LOG_SLIME_SMALL_ROLE_H
 #define SLAY_THE_LIMIT_CORE_ROLES_ENEMIES_NOISE_OVERGROWTH_LOG_SLIME_SMALL_ROLE_H
 
 #include "core/roles/enemies/Enemy.h"
 
-/** @brief 1123 日志黏体（小）（Log Slime (S)）。
+/** @brief 1123 日志黏体·小（Log Slime S）。
  *
  *  全场最单纯的一只：每回合都只会冲撞，4 点伤害。
  *  额度也只有 7-11，属于「打掉就完事」的填充怪。

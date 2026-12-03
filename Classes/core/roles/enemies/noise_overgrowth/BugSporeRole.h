@@ -1,12 +1,12 @@
-﻿// Classes/core/roles/enemies/noise_overgrowth/DefectSporeRole.h
-// 1161 缺陷孢子（飞蝇菌子）。本文件不 include 任何 cocos2d 头文件。
+﻿// Classes/core/roles/enemies/noise_overgrowth/BugSporeRole.h
+// 1161 缺陷孢子。本文件不 include 任何 cocos2d 头文件。
 
-#ifndef SLAY_THE_LIMIT_CORE_ROLES_ENEMIES_NOISE_OVERGROWTH_DEFECT_SPORE_ROLE_H
-#define SLAY_THE_LIMIT_CORE_ROLES_ENEMIES_NOISE_OVERGROWTH_DEFECT_SPORE_ROLE_H
+#ifndef SLAY_THE_LIMIT_CORE_ROLES_ENEMIES_NOISE_OVERGROWTH_BUG_SPORE_ROLE_H
+#define SLAY_THE_LIMIT_CORE_ROLES_ENEMIES_NOISE_OVERGROWTH_BUG_SPORE_ROLE_H
 
 #include "core/roles/enemies/Enemy.h"
 
-/** @brief 1161 缺陷孢子（飞蝇菌子）（Flyconid）。
+/** @brief 1161 缺陷孢子（Bug Spore）。
  *
  *  三招的随机池，每招都有使用限制：
  *    脆弱孢子 Frail Spores       8 伤害 + 2 层脆弱   冷却 2 回合
@@ -18,7 +18,7 @@
  *
  *  冷却按「用过的回合数」算：第 T 回合用过，第 T + 冷却 回合才能再用。
  */
-class DefectSporeRole final : public Enemy {
+class BugSporeRole final : public Enemy {
    public:
     // 额度区间 47-49，具体数值由工厂在区间内掷点决定。
     static constexpr int MIN_MAX_HEALTH = 47;
@@ -30,7 +30,7 @@ class DefectSporeRole final : public Enemy {
     static constexpr int FRAIL_COOLDOWN = 2;           // 脆弱孢子冷却
     static constexpr int VULNERABLE_COOLDOWN = 3;      // 易伤孢子冷却
 
-    explicit DefectSporeRole(int maxHealth = MIN_MAX_HEALTH);
+    explicit BugSporeRole(int maxHealth = MIN_MAX_HEALTH);
 
     void rollIntent(BattleField& field, int slot) override;
 
@@ -50,4 +50,4 @@ class DefectSporeRole final : public Enemy {
     bool lastWasSmash = false;  // 猛砸不能连着用
 };
 
-#endif  // SLAY_THE_LIMIT_CORE_ROLES_ENEMIES_NOISE_OVERGROWTH_DEFECT_SPORE_ROLE_H
+#endif  // SLAY_THE_LIMIT_CORE_ROLES_ENEMIES_NOISE_OVERGROWTH_BUG_SPORE_ROLE_H

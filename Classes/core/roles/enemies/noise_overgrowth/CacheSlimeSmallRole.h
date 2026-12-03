@@ -1,12 +1,12 @@
 ﻿// Classes/core/roles/enemies/noise_overgrowth/CacheSlimeSmallRole.h
-// 1121 缓存黏体（小）。本文件不 include 任何 cocos2d 头文件。
+// 1121 缓存黏体·小。本文件不 include 任何 cocos2d 头文件。
 
 #ifndef SLAY_THE_LIMIT_CORE_ROLES_ENEMIES_NOISE_OVERGROWTH_CACHE_SLIME_SMALL_ROLE_H
 #define SLAY_THE_LIMIT_CORE_ROLES_ENEMIES_NOISE_OVERGROWTH_CACHE_SLIME_SMALL_ROLE_H
 
 #include "core/roles/enemies/Enemy.h"
 
-/** @brief 1121 缓存黏体（小）（Cache Slime (S)）。
+/** @brief 1121 缓存黏体·小（Cache Slime S）。
  *
  *  血量低但会污染牌库：
  *    冲撞  3 点伤害
