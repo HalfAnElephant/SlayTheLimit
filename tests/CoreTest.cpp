@@ -318,8 +318,8 @@ int main() {
     // 多怪战斗：伤害只落在指定目标身上。
     {
         const int fullHealth = createRole(RoleIdEnum::CLAUDE)->getMaxHealth();
-        Battle pair{EncounterIdEnum::PAIR_OF_NIBBITS, {CardIdEnum::CLAUDE_STRIKE},
-                    fullHealth, 777};
+        const std::vector<CardIdEnum> deck(2, CardIdEnum::CLAUDE_STRIKE);
+        Battle pair{EncounterIdEnum::PAIR_OF_NIBBITS, deck, fullHealth, 777};
         require(pair.getEnemyCount() == 2, "pair fields two nibblers");
         const int firstHealth = pair.getEnemyAt(0).getHealth();
         const int secondHealth = pair.getEnemyAt(1).getHealth();
