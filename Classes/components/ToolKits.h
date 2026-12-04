@@ -126,6 +126,18 @@ inline ui::Button* addButton(Node& parent,
 }
 
 /**
+ * @brief 把按钮变成不可点击的灰色状态。
+ * @param button 目标按钮，传 nullptr 时什么也不做。
+ */
+inline void disableButton(ui::Button* button) {
+    if (!button) {
+        return;
+    }
+    button->setEnabled(false);
+    button->setTitleColor(Color3B(110, 110, 110));
+}
+
+/**
  * @brief 在指定的父节点上添加一张图片。
  * @param parent 父节点。
  * @param file 图片文件路径。

@@ -1,4 +1,4 @@
-﻿#include "RouteMapScene.h"
+#include "RouteMapScene.h"
 
 #include "BattleScene.h"
 #include "components/RouteTopbar.h"
@@ -6,6 +6,7 @@
 #include "contents/RouteMapContent.h"
 #include "ui/CocosGUI.h"
 #include "view/SceneSwitch.h"
+#include "storage/SaveStore.h"
 
 #include <algorithm>
 #include <cassert>
@@ -28,6 +29,8 @@ Vec2 roomPosition(int row, int lane) {
     return {FIRST_LANE + lane * LANE_GAP, FIRST_ROW + row * FLOOR_GAP};
 }
 
+//下一次 init() 走恢复分支,用完清零
+bool loadFromSave = false;
 }  // namespace
 
 /**
@@ -119,7 +122,16 @@ bool RouteMapScene::init() {
 
     if (preview) {
         buildMap();
-    } else {
+    }else if(loadFromSave){
+        SaveData data;
+        if(SaveStore::load(data) && restoreFromSave(data)){
+            buildMap();
+            pendingRewardResume = (position == SavePosition::REWARD);
+        }else{
+            SaveStore::clear();//存档不存在或者坏了，直接开一局
+            startRun();
+        }
+    }else {
         startRun();
     }
     return true;
@@ -128,6 +140,18 @@ bool RouteMapScene::init() {
 void RouteMapScene::onEnter() {
     Scene::onEnter();
     TOOLKITS::fadeIn(this);
+
+    if(pendingRewardResume){
+        pendingRewardResume = false;
+        showRoom("待领取的奖励",
+                "上一场战斗的奖励还在等你。领取后回到地图。",nullptr,
+            {{"领取并返回地图",
+            [this]{
+                completeRoom(pendingFloor, pendingLane);
+                position = SavePosition::MAP;
+                saveGame();
+            }}});
+    }
 }
 
 void RouteMapScene::startRun() {
@@ -145,6 +169,8 @@ void RouteMapScene::startRun() {
     finished = false;
     lost = false;
     loadChapter();
+    position = SavePosition::MAP;
+    saveGame();
 }
 
 void RouteMapScene::loadChapter() {
@@ -434,6 +460,8 @@ void RouteMapScene::openBattle(int row, int lane, RoomKind kind) {
                                : kind == RoomKind::ELITE ? 32
                                                          : 17;
             credits += reward;
+            position = SavePosition::REWARD;
+            saveGame();
             const std::string description =
                 "已获得 " + std::to_string(reward) +
                 " Credits。可以从当前牌池补充一张牌。";
@@ -594,6 +622,8 @@ void RouteMapScene::completeRoom(int row, int lane) {
     pendingLane = -1;
     paintMap();
     focusCurrentFloor(true);
+    position = SavePosition::MAP;
+    saveGame();
 }
 
 void RouteMapScene::showRoom(const char* title,
@@ -633,3 +663,115 @@ void RouteMapScene::showRoom(const char* title,
     modal = overlay;
     addChild(overlay, 20);
 }
+
+Scene* RouteMapScene::createFromSave(){
+    loadFromSave = true;
+    auto* scene = RouteMapScene::create();
+    loadFromSave = false;
+    return scene;
+}
+
+void RouteMapScene::saveGame(){
+    if(preview){
+        return;
+    }
+
+    if (finished || lost) {
+        SaveStore::clear();
+        return;
+    }
+
+    SaveData data;
+    data.position = position;
+    data.seed = seed;
+
+    std::ostringstream oss;
+    oss << random;
+    data.randomState = oss.str();
+
+    data.chapter = chapter;
+    data.maxHealth = maxHealth;
+    data.health = health;
+    data.credits = credits;
+    data.deck = deck;
+    data.route = route;
+    data.seenEvents = seenEvents;
+    data.pendingFloor = pendingFloor;
+    data.pendingLane = pendingLane;
+    data.isFinished = finished;
+    data.isLost = lost;
+
+    //地图
+    const auto& floors = map.getFloors();
+    data.roomKinds.reserve(floors.size() * RouteMap::LANES);
+    data.roomNext.reserve(floors.size() * RouteMap::LANES);
+    for (const auto& floor : floors) {
+        for (const auto& room : floor) {
+            data.roomKinds.push_back(static_cast<int>(room.kind));
+            data.roomNext.push_back(static_cast<int>(room.next));
+        }
+    }
+    //拷贝已揭示房型
+    for (const auto& row : revealedRooms) {
+        for (const auto& kind : row) {
+            data.revealedRooms.push_back(static_cast<int>(kind));
+        }
+    }
+
+    SaveStore::save(data);
+}
+
+bool RouteMapScene::restoreFromSave(const SaveData& data){
+    // 地图必须是完整的 层数 × LANES
+    if(data.roomKinds.empty() ||
+        data.roomKinds.size() != data.roomNext.size() ||
+        data.roomKinds.size() % RouteMap::LANES != 0){
+        return false;
+    }
+    // 待完成房间的层号必须等于已走层数，否则 completeRoom 的断言会崩
+    if(data.pendingFloor >= 0 &&
+        data.pendingFloor != static_cast<int>(data.route.size())){
+        return false;
+    }
+    seed = data.seed;
+    std::istringstream iss(data.randomState);
+    iss >> random;
+    chapter = data.chapter;
+    maxHealth = data.maxHealth;
+    health = data.health;
+    credits = data.credits;
+    deck = data.deck;
+    route = data.route;
+    seenEvents = data.seenEvents;
+    pendingFloor = data.pendingFloor;
+    pendingLane = data.pendingLane;
+    finished = data.isFinished;
+    lost = data.isLost;
+    position = data.position;
+
+    //还原地图
+    const std::size_t floorCount = data.roomKinds.size() / RouteMap::LANES;//revealedRooms.assign参数列表需要size_t
+    std::vector<RouteMap::Floor> floors(floorCount);
+    for(std::size_t row = 0; row < floorCount; row++){
+        for(int lane = 0; lane < RouteMap::LANES; lane++){
+            const auto index = row * RouteMap::LANES + static_cast<std::size_t>(lane);
+            auto& room = floors[row][static_cast<std::size_t>(lane)];
+            room.kind = static_cast<RoomKindEnum>(data.roomKinds[index]);
+            room.next = static_cast<std::uint8_t>(data.roomNext[index]);
+        }
+    }
+    map = RouteMap::restore(std::move(floors));
+
+    //还原已揭示房间类型
+    revealedRooms.assign(floorCount, {});
+    for(std::size_t row = 0; row < floorCount; row++){
+        for(int lane = 0; lane < RouteMap::LANES; lane++){
+            const auto index = row * RouteMap::LANES + static_cast<std::size_t>(lane);
+            if(index < data.revealedRooms.size()){
+                revealedRooms[row][static_cast<std::size_t>(lane)] = static_cast<RoomKindEnum>(data.revealedRooms[index]);
+            }
+        }
+    }
+    return true;
+}
+
