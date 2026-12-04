@@ -16,6 +16,8 @@ std::string HallucinationEyeRole::getSpritePath() const {
 }
 
 const char* HallucinationEyeRole::getAnimationFile() const {
-    // 目前没有专属帧动画，走静态立绘。
-    return "";
+    // 爪牙也有专属帧动画，五套齐全。
+    // 静态立绘仍然保留：动画文件缺失时 AnimatedRoleSprite 会退回它。
+    return "characters/enemies/noise_overgrowth/HallucinationEye/sheets/"
+           "animations.plist";
 }

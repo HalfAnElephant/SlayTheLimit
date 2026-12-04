@@ -45,6 +45,8 @@ std::string HallucinationFogcapRole::getSpritePath() const {
 }
 
 const char* HallucinationFogcapRole::getAnimationFile() const {
-    // 目前没有专属帧动画，走静态立绘。
-    return "";
+    // 有专属帧动画，和比特啃咬虫一样是完整五套（idle/attack/skill/hurt/die）。
+    // 静态立绘仍然保留：动画文件缺失时 AnimatedRoleSprite 会退回它。
+    return "characters/enemies/noise_overgrowth/HallucinationFogcap/sheets/"
+           "animations.plist";
 }

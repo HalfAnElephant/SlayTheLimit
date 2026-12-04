@@ -45,6 +45,8 @@ std::string WrigglerProcessRole::getSpritePath() const {
 }
 
 const char* WrigglerProcessRole::getAnimationFile() const {
-    // 还没有专属帧动画，走静态立绘。
-    return "";
+    // 有专属帧动画，五套齐全。
+    // 静态立绘仍然保留：动画文件缺失时 AnimatedRoleSprite 会退回它。
+    return "characters/enemies/noise_overgrowth/WrigglerProcess/sheets/"
+           "animations.plist";
 }
