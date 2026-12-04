@@ -317,14 +317,23 @@ void Enemy::revive() {
     // 只处理「确实死着」的情况：活着时调用不该回血。
     if (isAlive()) return;
 
+    // 复活 = 重新构造一只同样的怪：血量回满、格挡清空、状态全清、意图清空。
+    //
     // heal 会把额度夹在上限内，所以直接传「上限 - 当前」就是回满。
     // 当前额度是 0（死着），传上限即可，但写成差值更直观。
     heal(getMaxHealth() - getHealth());
     clearBlock();
 
+    // 死前挂着的状态一件都不带走。
+    // 尸体在死亡期间不走 tickBuffs / decayBuffs，不清的话这些层数会原样冻住。
+    clearBuffs();
+
     // 上一回合的意图在死亡时已经执行过或被清空，
     // 这里再清一次，保证复活后不会带着一份过期意图进入新回合。
     intent = Intent{};
+
+    // 派生类自己的计数器（连击次数、招式是否用过）也要一起归零。
+    onRevive();
 }
 
 void Enemy::takeTurn(BattleField& field) {

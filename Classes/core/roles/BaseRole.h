@@ -138,6 +138,13 @@ class BaseRole {
     // 移除整条 buff，不看层数。给「净化」类效果用。
     void removeBuff(BuffTypeEnum type);
 
+    /** @brief 清空身上所有状态效果。
+     *
+     *  和 removeBuff 的区别是「全清」而不是「清某一种」。
+     *  目前只有复活会用到：复活 = 重新构造，死前挂的东西一件都不带走。
+     */
+    void clearBuffs();
+
     bool hasBuff(BuffTypeEnum type) const;
 
     // 没有这条 buff 时返回 0，调用方不用先 hasBuff 再取。

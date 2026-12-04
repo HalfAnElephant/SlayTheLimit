@@ -220,10 +220,24 @@ class Enemy : public BaseRole {
     /** @brief 满血复活，并把意图清空。
      *
      *  由战斗流程在回合开始处调用，调用前会先问过 revivesOnDeath()。
-     *  复活只回额度、清格挡、清意图；身上的状态层数保留——
-     *  这个游戏里死亡本来就不清 buff，复活也不该变成一次净化。
+     *
+     *  语义是「重新构造一只同样的怪」：额度回满、格挡清零、意图清空、
+     *  身上的状态全部清掉，派生类自己的计数器也会归零（见 onRevive）。
+     *
+     *  为什么状态必须清掉：Battle::endTurn 的三段循环都是
+     *  if (!foe.isAlive()) continue，尸体在死亡期间既不 tickBuffs 也不
+     *  decayBuffs。不清的话，易伤/虚弱会原样冻到复活那一刻——
+     *  那不是复活，是带着死前的伤接着打。
      */
     void revive();
+
+    /** @brief 复活时重置派生类自己的状态。默认什么都不做。
+     *
+     *  「复活 = 重新构造」这条语义要覆盖到派生类的计数器：
+     *  连击次数、某个招式是否已经用过，都得跟着归零，
+     *  否则「重新构造」只做到血量这一层。
+     */
+    virtual void onRevive() {}
 
     // 本回合意图，永远是有效对象；isNone() 表示还没决定。
     const Intent& getCurrentIntent() const { return intent; }

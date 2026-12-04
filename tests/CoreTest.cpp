@@ -387,6 +387,9 @@ int main() {
 
         // 爪牙不构成胜利条件：把它打死，战斗还得继续。
         Enemy& eye = battle.getEnemyAt(1);
+        // 死前挂点东西，验证复活是「重新构造」而不是「带着伤站起来」。
+        eye.addBuff(BuffTypeEnum::VULNERABLE, 2);
+        eye.addBlock(5);
         eye.loseHealth(eye.getHealth());
         require(!eye.isAlive(), "the eye can be killed");
         require(!battle.isOver(), "killing the minion does not end the fight");
@@ -397,6 +400,10 @@ int main() {
         require(battle.getEnemyAt(1).getHealth() ==
                     battle.getEnemyAt(1).getMaxHealth(),
                 "the eye revives at full health");
+        // 死亡期间不走 decayBuffs，所以这些状态必须由 revive 主动清掉。
+        require(!battle.getEnemyAt(1).hasBuff(BuffTypeEnum::VULNERABLE),
+                "revive clears debuffs");
+        require(battle.getEnemyAt(1).getBlock() == 0, "revive clears block");
     }
 
     // 眩晕意图：蠕虫进程出场就带着它，结算时什么都不做，并且只用一次。

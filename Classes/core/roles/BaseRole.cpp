@@ -232,6 +232,12 @@ void BaseRole::removeBuff(BuffTypeEnum type) {
                 buffs.end());
 }
 
+void BaseRole::clearBuffs() {
+    // 直接清空容器就够了：Buff 不持有任何需要手动释放的资源，
+    // 施加者指针只是观察者，不会因为这里 clear 而受影响。
+    buffs.clear();
+}
+
 bool BaseRole::hasBuff(BuffTypeEnum type) const {
     return findBuff(type) != nullptr;
 }
