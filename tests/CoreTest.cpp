@@ -441,4 +441,92 @@ int main() {
                     Intent::IntentTypeEnum::ADD_CARD_AND_BUFF,
                 "slot 1 opens with wriggle");
     }
+
+    // ================= 卡牌：多段 / 群体 / 随机 / 失去生命 / 能量 / 回复 =================
+    //
+    // 第二批 Claude 牌引入了 6 个新结算机制。这里只验机制，不逐张验数值：
+    // 以后调平衡改了数字不该让测试挂，机制坏了才该挂。
+
+    // 多段：双重质询 5 伤害 ×2。两段各自结算，所以总共 10 点。
+    {
+        const int fullHealth = createRole(RoleIdEnum::CLAUDE)->getMaxHealth();
+        const std::vector<CardIdEnum> deck(5, CardIdEnum::CLAUDE_TWIN_STRIKE);
+        Battle battle{EncounterIdEnum::LONE_NIBBIT, deck, fullHealth, 41};
+        Enemy& foe = battle.getEnemyAt(0);
+        const int before = foe.getHealth();
+        require(battle.tryPlayCard(0, 0), "twin strike is playable");
+        require(foe.getHealth() == before - 10, "twin strike lands both hits");
+    }
+
+    // 群体：公开质询 4 伤害 + 1 易伤，两只怪都要吃到。
+    {
+        const int fullHealth = createRole(RoleIdEnum::CLAUDE)->getMaxHealth();
+        const std::vector<CardIdEnum> deck(5, CardIdEnum::CLAUDE_THUNDERCLAP);
+        Battle battle{EncounterIdEnum::PAIR_OF_NIBBITS, deck, fullHealth, 43};
+        const int first = battle.getEnemyAt(0).getHealth();
+        const int second = battle.getEnemyAt(1).getHealth();
+        require(battle.tryPlayCard(0, 0), "thunderclap is playable");
+        require(battle.getEnemyAt(0).getHealth() == first - 4,
+                "the primary takes the hit");
+        require(battle.getEnemyAt(1).getHealth() == second - 4,
+                "the off-target takes it too");
+        require(battle.getEnemyAt(1).hasBuff(BuffTypeEnum::VULNERABLE),
+                "vulnerable lands on every enemy");
+    }
+
+    // 随机：交叉质询 3 伤害 ×3，每段单独重摇，总共 9 点散在两只身上。
+    // 两只小啃兽血量一样，所以只能断言总和——正好能验证「三段都打出去了」。
+    {
+        const int fullHealth = createRole(RoleIdEnum::CLAUDE)->getMaxHealth();
+        const std::vector<CardIdEnum> deck(5, CardIdEnum::CLAUDE_BOOMERANG);
+        Battle battle{EncounterIdEnum::PAIR_OF_NIBBITS, deck, fullHealth, 47};
+        const int total = battle.getEnemyAt(0).getHealth() +
+                          battle.getEnemyAt(1).getHealth();
+        require(battle.tryPlayCard(0, 0), "boomerang is playable");
+        require(battle.getEnemyAt(0).getHealth() +
+                    battle.getEnemyAt(1).getHealth() ==
+                total - 9,
+                "three random hits add up to nine");
+    }
+
+    // 失去生命：血书先掉自己 2 点额度，再打 15。
+    // 这两点走 loseHealth，不是伤害，所以和缓存、易伤都无关。
+    {
+        const int fullHealth = createRole(RoleIdEnum::CLAUDE)->getMaxHealth();
+        const std::vector<CardIdEnum> deck(5, CardIdEnum::CLAUDE_HEMOKINESIS);
+        Battle battle{EncounterIdEnum::LONE_NIBBIT, deck, fullHealth, 53};
+        Enemy& foe = battle.getEnemyAt(0);
+        const int hp = battle.getPlayer().getHealth();
+        const int before = foe.getHealth();
+        require(battle.tryPlayCard(0, 0), "hemokinesis is playable");
+        require(battle.getPlayer().getHealth() == hp - 2, "it costs 2 health");
+        require(foe.getHealth() == before - 15, "and deals 15");
+    }
+
+    // 能量：预支算力 0 费，失去 3 额度换 2 点算力。
+    // 净赚 2 费——这正是「gainEnergy 不设上限」的意义。
+    {
+        const int fullHealth = createRole(RoleIdEnum::CLAUDE)->getMaxHealth();
+        const std::vector<CardIdEnum> deck(5, CardIdEnum::CLAUDE_BLOODLETTING);
+        Battle battle{EncounterIdEnum::LONE_NIBBIT, deck, fullHealth, 59};
+        const int energy = battle.getPlayer().getEnergy();
+        require(battle.tryPlayCard(0, 0), "bloodletting is playable");
+        require(battle.getPlayer().getEnergy() == energy + 2,
+                "it grants 2 energy");
+    }
+
+    // 回复：尚可挽回回 10 点，并且封顶到最大额度。
+    // 满血时先挨一口，否则 heal 无处可回，测不出东西。
+    {
+        const int fullHealth = createRole(RoleIdEnum::CLAUDE)->getMaxHealth();
+        const std::vector<CardIdEnum> deck(10, CardIdEnum::CLAUDE_NOT_YET);
+        Battle battle{EncounterIdEnum::LONE_NIBBIT, deck, fullHealth, 61};
+        battle.endTurn();  // 让啃咬虫咬一口
+        const int hurt = battle.getPlayer().getHealth();
+        require(hurt < fullHealth, "the nibbler draws blood");
+        require(battle.tryPlayCard(0, 0), "not yet is playable");
+        const int expected = hurt + 10 > fullHealth ? fullHealth : hurt + 10;
+        require(battle.getPlayer().getHealth() == expected,
+                "it heals 10, capped at max");
+    }
 }

@@ -14,21 +14,21 @@ const Card& getCard(CardIdEnum id) {
         // shortcut: 复用损坏数据的卡图，等黏液专用立绘就绪后替换。
         Card{"黏液", "cards/status/corrupted-data.png", 1,
              CardTypeEnum::STATUS, CardRarityEnum::SPECIAL,
-             {{CardEffectEnum::DRAW, 1}}, CardKeywordEnum::EXHAUST},
+             {Effects::draw(1)}, CardKeywordEnum::EXHAUST},
         // 「伤口」：0 费、无效果、不可打出。
         // 它和「黏液」的区别正是那个标签：黏液能吃能量、能被消耗掉，
         // 伤口连打都打不出去，只能靠弃牌甩掉，所以更纯粹地占手牌位。
         // shortcut: 复用噪声卡图，等伤口专用立绘就绪后替换。
         Card{"伤口", "cards/status/noise.png", 0,
              CardTypeEnum::STATUS, CardRarityEnum::SPECIAL,
-             {{CardEffectEnum::NOTHING, 0}}, CardKeywordEnum::UNPLAYABLE},
+             {Effects::nothing()}, CardKeywordEnum::UNPLAYABLE},
         // 「感染」：0 费、不可打出，回合结束还在手上就掉 3 点额度。
         // 和伤口（纯占位）的区别是它有代价，必须尽快弃掉或消耗掉。
         // 这 3 点走 takeFixedDamage：过格挡，但不会被易伤放大。
         // shortcut: 复用上下文污染卡图，等感染专用立绘就绪后替换。
         Card{"感染", "cards/status/context-contamination.png", 0,
              CardTypeEnum::STATUS, CardRarityEnum::SPECIAL,
-             {{CardEffectEnum::NOTHING, 0}}, CardKeywordEnum::UNPLAYABLE, 3},
+             {Effects::nothing()}, CardKeywordEnum::UNPLAYABLE, 3},
         // 「晕眩」：0 费、不可打出、虚无。
         // 和「伤口」的区别就在虚无：回合结束时还在手上就直接烧掉，
         // 只烦你这一回合，不会永久占住手牌位。
@@ -37,7 +37,7 @@ const Card& getCard(CardIdEnum id) {
         // shortcut: 复用噪声卡图，等晕眩专用立绘就绪后替换。
         Card{"晕眩", "cards/status/noise.png", 0,
              CardTypeEnum::STATUS, CardRarityEnum::SPECIAL,
-             {{CardEffectEnum::NOTHING, 0}},
+             {Effects::nothing()},
              CardKeywords{CardKeywordEnum::UNPLAYABLE} |
                  CardKeywordEnum::ETHEREAL},
     };
