@@ -1,4 +1,4 @@
-#include "view/SceneSwitch.h"
+﻿#include "view/SceneSwitch.h"
 
 #include "components/ToolKits.h"
 #include "scenes/RouteMapScene.h"

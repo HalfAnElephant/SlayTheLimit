@@ -1,4 +1,4 @@
-#include "RouteMapScene.h"
+﻿#include "RouteMapScene.h"
 
 #include "BattleScene.h"
 #include "components/RouteTopbar.h"
@@ -126,7 +126,7 @@ bool RouteMapScene::init() {
         SaveData data;
         if(SaveStore::load(data) && restoreFromSave(data)){
             buildMap();
-            pendingRewardResume = (position == SavePosition::REWARD);
+            pendingRewardResume = (position == SavePositionEnum::REWARD);
         }else{
             SaveStore::clear();//存档不存在或者坏了，直接开一局
             startRun();
@@ -143,14 +143,13 @@ void RouteMapScene::onEnter() {
 
     if(pendingRewardResume){
         pendingRewardResume = false;
-        showRoom("待领取的奖励",
-                "上一场战斗的奖励还在等你。领取后回到地图。",nullptr,
-            {{"领取并返回地图",
-            [this]{
-                completeRoom(pendingFloor, pendingLane);
-                position = SavePosition::MAP;
-                saveGame();
-            }}});
+        // credits 在存档里已经发过，这里只重建选牌弹窗，不再加钱。
+        // 用原版的三选一，避免恢复后玩家永久丢掉那张奖励牌。
+        const auto kind = map.getFloors()[pendingFloor][pendingLane].kind;
+        const int reward = kind == RoomKind::BOSS    ? 75
+                         : kind == RoomKind::ELITE ? 32
+                                                   : 17;
+        showBattleReward(pendingFloor, pendingLane, reward);
     }
 }
 
@@ -169,7 +168,7 @@ void RouteMapScene::startRun() {
     finished = false;
     lost = false;
     loadChapter();
-    position = SavePosition::MAP;
+    position = SavePositionEnum::MAP;
     saveGame();
 }
 
@@ -407,6 +406,10 @@ void RouteMapScene::enterRoom(int row, int lane) {
                            ++chapter;
                            health = maxHealth;
                            loadChapter();
+                           // 跨章后立刻落盘：loadChapter 已重置 route 和 pending，
+                           // 不存的话退出会回到上一章 Boss 后的检查点，白打一章。
+                           position = SavePositionEnum::MAP;
+                           saveGame();
                        }}});
             break;
         }
@@ -441,6 +444,9 @@ void RouteMapScene::openBattle(int row, int lane, RoomKind kind) {
             if (!won) {
                 finished = true;
                 lost = true;
+                // 先设标志再存档：saveGame 看到 finished/lost 会清档，
+                // 避免战败后留下一个可以继续的战前检查点。
+                saveGame();
                 paintMap();
                 showRoom("旅程结束", "周额度已耗尽。新的旅程将生成一张新地图。",
                          nullptr, {{"开始新旅程", [this] { startRun(); }}});
@@ -449,6 +455,9 @@ void RouteMapScene::openBattle(int row, int lane, RoomKind kind) {
             if (chapter == 3 && kind == RoomKind::BOSS) {
                 completeRoom(row, lane);
                 finished = true;
+                // completeRoom 存档时 finished 还是 false，这里必须再存一次清档，
+                // 否则通关存档会留在「最后一间房已清、但没有胜利弹窗」的状态。
+                saveGame();
                 paintMap();
                 showRoom("限界塔已通关", "你带着三枚权限碎片穿过了根内核。",
                          "events/tower-gate.png",
@@ -460,26 +469,9 @@ void RouteMapScene::openBattle(int row, int lane, RoomKind kind) {
                                : kind == RoomKind::ELITE ? 32
                                                          : 17;
             credits += reward;
-            position = SavePosition::REWARD;
+            position = SavePositionEnum::REWARD;
             saveGame();
-            const std::string description =
-                "已获得 " + std::to_string(reward) +
-                " Credits。可以从当前牌池补充一张牌。";
-            const auto complete = [this, row, lane] {
-                completeRoom(row, lane);
-            };
-            showRoom("战斗奖励", description.c_str(), nullptr,
-                     {{"拿取 Token 投掷",
-                       [this, complete] {
-                           deck.push_back(CardIdEnum::TOKEN_THROW);
-                           complete();
-                       }},
-                      {"拿取分析与防御",
-                       [this, complete] {
-                           deck.push_back(CardIdEnum::ANALYZE_AND_DEFEND);
-                           complete();
-                       }},
-                      {"跳过卡牌，返回地图", complete}});
+            showBattleReward(row, lane, reward);
         },
         [this](int currentHealth) { openBattleMap(currentHealth); });
     if (scene) {
@@ -622,7 +614,7 @@ void RouteMapScene::completeRoom(int row, int lane) {
     pendingLane = -1;
     paintMap();
     focusCurrentFloor(true);
-    position = SavePosition::MAP;
+    position = SavePositionEnum::MAP;
     saveGame();
 }
 
@@ -669,6 +661,29 @@ Scene* RouteMapScene::createFromSave(){
     auto* scene = RouteMapScene::create();
     loadFromSave = false;
     return scene;
+}
+
+void RouteMapScene::showBattleReward(int row, int lane, int reward){
+    const std::string description =
+        "已获得 " + std::to_string(reward) +
+        " Credits。可以从当前牌池补充一张牌。";
+    const auto complete = [this, row, lane] {
+        completeRoom(row, lane);
+        position = SavePositionEnum::MAP;
+        saveGame();
+    };
+    showRoom("战斗奖励", description.c_str(), nullptr,
+             {{"拿取 Token 投掷",
+               [this, complete] {
+                   deck.push_back(CardIdEnum::TOKEN_THROW);
+                   complete();
+               }},
+              {"拿取分析与防御",
+               [this, complete] {
+                   deck.push_back(CardIdEnum::ANALYZE_AND_DEFEND);
+                   complete();
+               }},
+              {"跳过卡牌，返回地图", complete}});
 }
 
 void RouteMapScene::saveGame(){
@@ -736,6 +751,10 @@ bool RouteMapScene::restoreFromSave(const SaveData& data){
     seed = data.seed;
     std::istringstream iss(data.randomState);
     iss >> random;
+    // 出怪调度器只有 startRun() 会构造，恢复分支必须自己补上，
+    // 否则 openBattle() 的 if (!director) 会直接返回，房间点不进去。
+    // 抽签袋进度按种子重建，和退出时可能不完全一致，但保证可以继续。
+    director.emplace(seed);
     chapter = data.chapter;
     maxHealth = data.maxHealth;
     health = data.health;

@@ -55,6 +55,8 @@ class RouteMapScene : public cocos2d::Scene {
     void saveGame();
     //@brief 从存档数据恢复状态。返回 false 表示数据不合法
     bool restoreFromSave(const SaveData& data);
+    //@brief 显示战斗奖励弹窗。只负责显示，credits 由调用方先发放。
+    void showBattleReward(int row, int lane, int reward);
 
     std::uint32_t seed = 0;
     std::mt19937 random;
@@ -87,7 +89,7 @@ class RouteMapScene : public cocos2d::Scene {
     cocos2d::DrawNode* lines = nullptr;
     RouteTopbar* topbar = nullptr;
     cocos2d::Label* progress = nullptr;
-    SavePosition position = SavePosition::MAP;
+    SavePositionEnum position = SavePositionEnum::MAP;
     bool pendingRewardResume = false;//加载存档后要补弹一个'待领取的奖励'弹窗"
     
 };
