@@ -75,6 +75,8 @@ list(APPEND GAME_SOURCE
      Classes/core/roles/enemies/noise_overgrowth/KinPriestRole.cpp
      Classes/core/roles/enemies/noise_overgrowth/KinFollowerRole.cpp
      Classes/core/roles/enemies/noise_overgrowth/FeralParserRole.cpp
+     Classes/core/roles/enemies/noise_overgrowth/HallucinationFogcapRole.cpp
+     Classes/core/roles/enemies/noise_overgrowth/HallucinationEyeRole.cpp
      Classes/core/roles/enemies/noise_overgrowth/ComputeJaxfruitRole.cpp
      Classes/core/roles/enemies/noise_overgrowth/ComputeConstructRole.cpp
      Classes/core/roles/enemies/noise_overgrowth/ScraperAxeRole.cpp
@@ -86,6 +88,7 @@ list(APPEND GAME_SOURCE
      Classes/core/roles/enemies/noise_overgrowth/TokenLeechRole.cpp
      Classes/core/roles/enemies/noise_overgrowth/WrigglerProcessRole.cpp
      Classes/core/battle/Battle.cpp
+     Classes/core/battle/BattleField.cpp
      Classes/core/buffs/Buff.cpp
      Classes/core/route/RouteMap.cpp
      Classes/core/route/Encounter.cpp
@@ -121,6 +124,8 @@ list(APPEND GAME_HEADER
      Classes/core/roles/enemies/noise_overgrowth/KinPriestRole.h
      Classes/core/roles/enemies/noise_overgrowth/KinFollowerRole.h
      Classes/core/roles/enemies/noise_overgrowth/FeralParserRole.h
+     Classes/core/roles/enemies/noise_overgrowth/HallucinationFogcapRole.h
+     Classes/core/roles/enemies/noise_overgrowth/HallucinationEyeRole.h
      Classes/core/roles/enemies/noise_overgrowth/ComputeJaxfruitRole.h
      Classes/core/roles/enemies/noise_overgrowth/ComputeConstructRole.h
      Classes/core/roles/enemies/noise_overgrowth/ScraperAxeRole.h
@@ -132,6 +137,7 @@ list(APPEND GAME_HEADER
      Classes/core/roles/enemies/noise_overgrowth/TokenLeechRole.h
      Classes/core/roles/enemies/noise_overgrowth/WrigglerProcessRole.h
      Classes/core/battle/Battle.h
+     Classes/core/battle/BattleField.h
      Classes/core/buffs/Buff.h
      Classes/core/route/RouteMap.h
      Classes/core/route/Encounter.h

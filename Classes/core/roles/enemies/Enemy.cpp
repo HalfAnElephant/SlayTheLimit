@@ -9,11 +9,11 @@
 int nextRandom(BattleField& field, int bound) {
     // 没有随机源时不抛异常：测试里搭的最小战场不该因为少接一个指针就崩。
     // 返回 0 让所有「随机」退化成固定选择，行为仍然可预测。
-    if (bound <= 1 || field.randomEngine == nullptr) {
+    if (bound <= 1 || field.getRandomEngine() == nullptr) {
         return 0;
     }
     std::uniform_int_distribution<int> dist(0, bound - 1);
-    return dist(*field.randomEngine);
+    return dist(*field.getRandomEngine());
 }
 
 // ---------- Intent ----------
@@ -94,6 +94,20 @@ Intent Intent::addCardsAndBuff(CardIdEnum card, int count, BuffTypeEnum type,
     return intent;
 }
 
+Intent Intent::summon(MonsterIdEnum monster) {
+    // 这个意图不造成伤害也不上状态，value / slot 都不参与结算。
+    // 站位由战场自己算（永远追加到末尾），所以这里只记「召唤谁」。
+    Intent intent(IntentTypeEnum::SUMMON, 0, 0);
+    intent.monster = monster;
+    return intent;
+}
+
+Intent Intent::stun() {
+    // 眩晕不带任何数值：它唯一的作用就是让 execute 什么都不做。
+    // 没有额外字段要填，三个参数都留 0。
+    return Intent(IntentTypeEnum::STUN, 0, 0);
+}
+
 std::string Intent::describe() const {
     switch (kind) {
         case IntentTypeEnum::ATTACK:
@@ -141,6 +155,14 @@ std::string Intent::describe() const {
             return "洗入 " + std::to_string(value) + " 张" + getCard(card).name +
                    "并给自己上 " + getBuffInfo(buffType).name + " " +
                    std::to_string(statusStacks) + " 层";
+        case IntentTypeEnum::SUMMON:
+            // 玩家要能从意图条看出「这回合它要叫帮手」，
+            // 所以这里把召唤对象的名字写出来。
+            return "召唤 " + std::string(getMonsterInfo(monster).name);
+        case IntentTypeEnum::STUN:
+            // 把「不行动」写清楚，否则玩家会以为是漏了意图。
+            // 顺带和手牌里的「晕眩」区分开：那个是卡，这个是状态。
+            return "眩晕（本回合不行动）";
         case IntentTypeEnum::NONE:
             break;
     }
@@ -155,7 +177,7 @@ void Intent::execute(Enemy& self, BattleField& field) const {
             // 不能把「2×3」直接算成「一次 6 点」——每段都要各自过一遍
             // 格挡和易伤，拆开结算才会和原版一致。
             for (int hit = 0; hit < hits; ++hit) {
-                for (BasePlayerRole* player : field.players) {
+                for (BasePlayerRole* player : field.getPlayers()) {
                     if (player == nullptr || !player->isAlive()) continue;
                     // 走 dealDamage 而不是 player->takeDamage：
                     // 这样敌人身上的力量/虚弱、玩家身上的易伤/格挡都会自动结算。
@@ -175,13 +197,13 @@ void Intent::execute(Enemy& self, BattleField& field) const {
             // 先打伤害，再上状态。顺序和原版一致：
             // 这一下不会吃到本次才上的脆弱/易伤。
             for (int hit = 0; hit < hits; ++hit) {
-                for (BasePlayerRole* player : field.players) {
+                for (BasePlayerRole* player : field.getPlayers()) {
                     if (player == nullptr || !player->isAlive()) continue;
                     self.dealDamage(*player, value);
                     if (!self.isAlive()) return;
                 }
             }
-            for (BasePlayerRole* player : field.players) {
+            for (BasePlayerRole* player : field.getPlayers()) {
                 if (player == nullptr || !player->isAlive()) continue;
                 player->addBuff(buffType, statusStacks, &self, true);
             }
@@ -192,7 +214,7 @@ void Intent::execute(Enemy& self, BattleField& field) const {
             // 先打伤害，再给自己上状态。顺序和 ATTACK_AND_DEBUFF 一致：
             // 这一下不吃本次才涨的力量。
             for (int hit = 0; hit < hits; ++hit) {
-                for (BasePlayerRole* player : field.players) {
+                for (BasePlayerRole* player : field.getPlayers()) {
                     if (player == nullptr || !player->isAlive()) continue;
                     self.dealDamage(*player, value);
                     // 被荆棘反死就直接结束，死了还涨力量没有意义。
@@ -206,8 +228,8 @@ void Intent::execute(Enemy& self, BattleField& field) const {
         case IntentTypeEnum::DEFEND: {
             // 按站位找目标；该位置没有单位、或单位已阵亡，本次意图作废。
             if (slot < 0) return;
-            if (slot >= static_cast<int>(field.enemies.size())) return;
-            Enemy* target = field.enemies[slot];
+            if (slot >= field.getEnemyCount()) return;
+            Enemy* target = &field.getEnemyAt(slot);
             if (target == nullptr || !target->isAlive()) return;
             target->addBlock(value);
             return;
@@ -220,7 +242,7 @@ void Intent::execute(Enemy& self, BattleField& field) const {
                 return;
             }
             // 否则对全体存活玩家生效，和攻击一样不区分站位。
-            for (BasePlayerRole* player : field.players) {
+            for (BasePlayerRole* player : field.getPlayers()) {
                 if (player == nullptr || !player->isAlive()) continue;
                 // 第三个参数是施加者：缩小这类「直到施加者死亡」的 buff
                 // 靠它判断失效。易伤、虚弱这些不绑定来源的 buff 会忽略它。
@@ -232,9 +254,9 @@ void Intent::execute(Enemy& self, BattleField& field) const {
 
         case IntentTypeEnum::ADD_CARD: {
             // 没接弃牌堆就什么都不做，避免空指针。
-            if (field.discardPile == nullptr || value <= 0) return;
+            if (field.getDiscardPile() == nullptr || value <= 0) return;
             for (int i = 0; i < value; ++i) {
-                field.discardPile->push_back(card);
+                field.getDiscardPile()->push_back(card);
             }
             return;
         }
@@ -242,7 +264,7 @@ void Intent::execute(Enemy& self, BattleField& field) const {
         case IntentTypeEnum::ATTACK_AND_ADD_CARD: {
             // 先打伤害，再洗牌。和 ATTACK_AND_DEBUFF 的「先打后上」一致。
             for (int hit = 0; hit < hits; ++hit) {
-                for (BasePlayerRole* player : field.players) {
+                for (BasePlayerRole* player : field.getPlayers()) {
                     if (player == nullptr || !player->isAlive()) continue;
                     self.dealDamage(*player, value);
                     // 被荆棘反死就直接结束，死了还塞牌没有意义。
@@ -250,23 +272,36 @@ void Intent::execute(Enemy& self, BattleField& field) const {
                 }
             }
             // 没接弃牌堆就只结算伤害，避免空指针。
-            if (field.discardPile == nullptr || cardCount <= 0) return;
+            if (field.getDiscardPile() == nullptr || cardCount <= 0) return;
             for (int i = 0; i < cardCount; ++i) {
-                field.discardPile->push_back(card);
+                field.getDiscardPile()->push_back(card);
             }
             return;
         }
 
         case IntentTypeEnum::ADD_CARD_AND_BUFF: {
             // 洗牌和涨力量之间没有先后依赖，按招式描述的语序来。
-            if (field.discardPile != nullptr && value > 0) {
+            if (field.getDiscardPile() != nullptr && value > 0) {
                 for (int i = 0; i < value; ++i) {
-                    field.discardPile->push_back(card);
+                    field.getDiscardPile()->push_back(card);
                 }
             }
             self.addBuff(buffType, statusStacks);
             return;
         }
+
+        case IntentTypeEnum::SUMMON: {
+            // 召唤走战场自己的入口：位置由战场算，调用方不管站位。
+            // 战场负责把新单位放进容器，所以这里不需要再回写任何东西。
+            field.summon(monster);
+            return;
+        }
+
+        case IntentTypeEnum::STUN:
+            // 眩晕：什么都不做。
+            // 意图不需要手动清除——takeTurn 结算完会统一把 intent 置空，
+            // 所以这一层只要「什么都不干」就够，天然只生效一次。
+            return;
 
         case IntentTypeEnum::NONE:
             break;
@@ -277,6 +312,20 @@ void Intent::execute(Enemy& self, BattleField& field) const {
 
 Enemy::Enemy(RoleIdEnum id, std::string name, int maxHealth)
     : BaseRole(id, std::move(name), maxHealth) {}
+
+void Enemy::revive() {
+    // 只处理「确实死着」的情况：活着时调用不该回血。
+    if (isAlive()) return;
+
+    // heal 会把额度夹在上限内，所以直接传「上限 - 当前」就是回满。
+    // 当前额度是 0（死着），传上限即可，但写成差值更直观。
+    heal(getMaxHealth() - getHealth());
+    clearBlock();
+
+    // 上一回合的意图在死亡时已经执行过或被清空，
+    // 这里再清一次，保证复活后不会带着一份过期意图进入新回合。
+    intent = Intent{};
+}
 
 void Enemy::takeTurn(BattleField& field) {
     if (!isAlive()) return;  // 出手前已经倒下就跳过

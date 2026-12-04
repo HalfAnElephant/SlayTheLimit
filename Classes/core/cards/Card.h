@@ -74,6 +74,7 @@ enum class CardIdEnum {
     SLIME = 0,      // 「黏液」：敌人洗入弃牌堆的状态牌
     WOUND = 1,      // 「伤口」：Boss 肢解洗入的不可打出牌
     INFECTION = 2,  // 「感染」：蠕虫进程洗入的不可打出牌，留在手上会掉额度
+    DIZZY = 3,      // 「晕眩」：幻觉之眼洗入，0 费、不可打出、虚无
 
     // ---- Claude：1000 起，卡表在 ClaudeCards.cpp ----
     CLAUDE_STRIKE = 1000,        // 审慎反击

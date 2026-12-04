@@ -14,6 +14,8 @@
 #include "core/roles/enemies/noise_overgrowth/ContextCrawlerRole.h"
 #include "core/roles/enemies/noise_overgrowth/BugSporeRole.h"
 #include "core/roles/enemies/noise_overgrowth/FeralParserRole.h"
+#include "core/roles/enemies/noise_overgrowth/HallucinationEyeRole.h"
+#include "core/roles/enemies/noise_overgrowth/HallucinationFogcapRole.h"
 #include "core/roles/enemies/noise_overgrowth/InkPhantomRole.h"
 #include "core/roles/enemies/noise_overgrowth/KinFollowerRole.h"
 #include "core/roles/enemies/noise_overgrowth/KinPriestRole.h"
@@ -344,6 +346,12 @@ std::unique_ptr<BaseRole> createRole(RoleIdEnum id, std::mt19937& random) {
             return std::make_unique<BugSporeRole>(
                 rollInRange(random, BugSporeRole::MIN_MAX_HEALTH,
                             BugSporeRole::MAX_MAX_HEALTH));
+        case RoleIdEnum::HALLUCINATION_FOGCAP:
+            // 血量固定，不掷点：Boss 级战斗要能复现。
+            return std::make_unique<HallucinationFogcapRole>();
+        case RoleIdEnum::HALLUCINATION_EYE:
+            // 爪牙，血量同样固定。
+            return std::make_unique<HallucinationEyeRole>();
         case RoleIdEnum::PATROL_RAPTOR:
             return std::make_unique<PatrolRaptorRole>(
                 rollInRange(random, PatrolRaptorRole::MIN_MAX_HEALTH,

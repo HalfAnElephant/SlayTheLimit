@@ -3,7 +3,18 @@
 
 WrigglerProcessRole::WrigglerProcessRole(int maxHealth)
     : Enemy(RoleIdEnum::WRIGGLER_PROCESS, "蠕虫进程", maxHealth) {
-    // 没有任何常驻被动：这只怪的全部脾气都在出招顺序和「感染」上。
+    // 出场即眩晕。
+    //
+    // 这只怪只可能被寄生进程死亡时召唤出来，所以「第一回合不行动」
+    // 是它自己的固有属性，不需要召唤方额外做什么——写进构造函数就够了。
+    //
+    // 时机上也刚好对：设完意图之后，中间没有任何地方调 rollIntent，
+    // 它会一路保留到敌人阶段被 takeTurn 消耗掉，于是正好跳过一回合。
+    // 之后 startTurn 会重新掷意图，它就恢复正常。
+    //
+    // 反过来说，如果哪天把这只怪直接写进遭遇表，finishSetup 里的
+    // startTurn 会立刻用 rollIntent 覆盖掉这个意图，开局并不会眩晕。
+    setIntent(Intent::stun());
 }
 
 void WrigglerProcessRole::rollIntent(BattleField& field, int slot) {
@@ -30,7 +41,6 @@ void WrigglerProcessRole::rollIntent(BattleField& field, int slot) {
 }
 
 std::string WrigglerProcessRole::getSpritePath() const {
-    // shortcut: 立绘还没画，路径先占好。文件就位后不用改代码。
     return "characters/enemies/noise_overgrowth/WrigglerProcess/portrait.png";
 }
 

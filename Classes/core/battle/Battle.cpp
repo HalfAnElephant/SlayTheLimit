@@ -32,13 +32,7 @@ Battle::Battle(RoleIdEnum enemyId,
     : randomEngine(seed), drawPile(deck) {
     // 单怪遭遇：造一只怪，摆在 0 号位。
     // 这条路径是给测试和旧界面用的，正式流程走下面那个按遭遇摆场的构造。
-    auto role = createRole(enemyId, randomEngine);
-    if (!role || role->asEnemy() == nullptr) {
-        throw std::invalid_argument("Battle requires an enemy");
-    }
-    enemies.push_back(role->asEnemy());
-    enemyPositions.push_back(0);
-    enemyStorage.push_back(std::move(role));
+    field.addEnemy(enemyId, 0);
 
     finishSetup(startingHealth);
 }
@@ -57,27 +51,20 @@ Battle::Battle(EncounterIdEnum encounter,
         throw std::invalid_argument("encounter has an empty formation");
     }
 
+    // 摆场交给战场：它会校验站位必须紧接在末尾，
+    // 编队写错（跳号、乱序）会在构造阶段就抛出来。
     for (const EnemySlot& slot : slots) {
-        auto role = createRole(toRoleId(slot.monster), randomEngine);
-        if (!role || role->asEnemy() == nullptr) {
-            throw std::invalid_argument("encounter slot is not an enemy");
-        }
-        enemies.push_back(role->asEnemy());
-        enemyPositions.push_back(slot.position);
-        enemyStorage.push_back(std::move(role));
+        field.addEnemy(slot.monster, slot.position);
     }
 
     finishSetup(startingHealth);
 }
 
 void Battle::finishSetup(int startingHealth) {
-    if (enemies.empty() || drawPile.empty() || startingHealth <= 0) {
+    if (getEnemyCount() == 0 || drawPile.empty() || startingHealth <= 0) {
         throw std::invalid_argument(
             "Battle requires an enemy, a deck and positive health");
     }
-
-    // field.enemies 只能在这里填：成员初始化的时候 enemies 还是空的。
-    field.enemies = enemies;
 
     playerRole.takeDamage(playerRole.getMaxHealth() - startingHealth);
     std::shuffle(drawPile.begin(), drawPile.end(), randomEngine);
@@ -92,18 +79,6 @@ void Battle::finishSetup(int startingHealth) {
     });
 
     startTurn();
-}
-
-Enemy& Battle::getEnemyAt(int index) {
-    return *enemies.at(static_cast<std::size_t>(index));
-}
-
-const Enemy& Battle::getEnemyAt(int index) const {
-    return *enemies.at(static_cast<std::size_t>(index));
-}
-
-int Battle::getEnemyPosition(int index) const {
-    return enemyPositions.at(static_cast<std::size_t>(index));
 }
 
 /**
@@ -188,7 +163,7 @@ bool Battle::tryPlayCard(std::size_t handIndex, int target) {
     if (target < 0 || target >= getEnemyCount()) {
         return false;
     }
-    Enemy* targetEnemy = enemies[static_cast<std::size_t>(target)];
+    Enemy* targetEnemy = &field.getEnemyAt(target);
     if (targetEnemy == nullptr || !targetEnemy->isAlive()) {
         return false;
     }
@@ -293,19 +268,27 @@ void Battle::endTurn() {
     //   3. 依次执行意图。
     // 之所以拆成三个循环、而不是「每只敌人走完三步再换下一只」：
     // 「格挡」意图可以给别的站位加格挡，先全体清空再全体行动，那份格挡才留得住。
-    for (Enemy* foe : field.enemies) {
-        if (foe == nullptr || !foe->isAlive()) continue;
-        foe->clearBlock();
-        foe->tickBuffs(BuffTimingEnum::TURN_START);
+    //
+    // 上界用快照而不是实时数量：第 3 步里可能有敌人召唤新单位，
+    // 战场会因此变长，而新单位这一回合不该行动（它还没有意图）。
+    const std::size_t actingCount = field.getActingCount();
+
+    for (std::size_t i = 0; i < actingCount; ++i) {
+        Enemy& foe = field.getEnemyAt(static_cast<int>(i));
+        if (!foe.isAlive()) continue;
+        foe.clearBlock();
+        foe.tickBuffs(BuffTimingEnum::TURN_START);
     }
-    for (Enemy* foe : field.enemies) {
-        if (foe == nullptr || !foe->isAlive()) continue;
-        foe->takeTurn(field);
+    for (std::size_t i = 0; i < actingCount; ++i) {
+        Enemy& foe = field.getEnemyAt(static_cast<int>(i));
+        if (!foe.isAlive()) continue;
+        foe.takeTurn(field);
     }
     // 全部行动完毕后统一减层，语义是「一轮结束」。
-    for (Enemy* foe : field.enemies) {
-        if (foe == nullptr || !foe->isAlive()) continue;
-        foe->decayBuffs();
+    for (std::size_t i = 0; i < actingCount; ++i) {
+        Enemy& foe = field.getEnemyAt(static_cast<int>(i));
+        if (!foe.isAlive()) continue;
+        foe.decayBuffs();
     }
 
     // 玩家层数也在这里减，位置在敌人行动之后：
@@ -403,13 +386,24 @@ void Battle::startTurn() {
 
     playerRole.clearBlock();
     playerRole.resetEnergy();
+
+    // 复活排在掷意图之前：死掉但常驻「幻象」的单位（幻觉之眼）
+    // 在这里满血站起来，同一回合就能正常拿到意图。
+    // 先复活再遍历，也避免遍历时容器里的对象状态中途变化。
+    for (std::size_t i = 0; i < field.getActingCount(); ++i) {
+        Enemy& foe = field.getEnemyAt(static_cast<int>(i));
+        if (!foe.isAlive() && foe.revivesOnDeath()) {
+            foe.revive();
+        }
+    }
+
     // 每只存活敌人各自决定这一回合的意图。
-    // 传的是遭遇表里登记的站位号，不是数组下标——站位决定起手
-    // （比特啃咬虫两只同时出场、蠕虫进程按奇偶错开）。
-    for (std::size_t i = 0; i < enemies.size(); ++i) {
-        Enemy* foe = enemies[i];
-        if (foe == nullptr || !foe->isAlive()) continue;
-        foe->rollIntent(field, enemyPositions[i]);
+    // 传的是站位号：战场稠密，站位号就是下标。
+    // 站位决定起手（比特啃咬虫两只同时出场、蠕虫进程按奇偶错开）。
+    for (std::size_t i = 0; i < field.getActingCount(); ++i) {
+        Enemy& foe = field.getEnemyAt(static_cast<int>(i));
+        if (!foe.isAlive()) continue;
+        foe.rollIntent(field, static_cast<int>(i));
     }
     // 原来是无条件抽 5 张，手里有「保留」牌时会超过上限。
     // 换成 drawCards 后顺带把手牌上限也修了。
