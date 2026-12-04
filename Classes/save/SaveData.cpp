@@ -1,4 +1,4 @@
-#include "save/SaveData.h"
+﻿#include "save/SaveData.h"
 
 #include <map>
 #include <sstream>
@@ -100,9 +100,18 @@ bool SaveData::deserialize(const std::string& text, SaveData& out){
             }
             return it->second;
         };
+        //@brief 读 uint32 值。种子来自 std::random_device，会超过 INT_MAX，
+        //       用 std::stoi 会抛 out_of_range，所以单独走 stoul。
+        auto readUint32 = [&values](const std::string& key, std::uint32_t deFault) {
+            const auto it = values.find(key);
+            if (it == values.end() || it->second.empty()) {
+                return deFault;
+            }
+            return static_cast<std::uint32_t>(std::stoul(it->second));
+        };
 
-        out.position = static_cast<SavePosition>(readInt("save.position", 0));
-        out.seed = static_cast<std::uint32_t>(readInt("save.seed", 0));
+        out.position = static_cast<SavePositionEnum>(readInt("save.position", 0));
+        out.seed = readUint32("save.seed", 0);
         out.randomState = readText("save.random", "");
         out.chapter = readInt("save.chapter", 0);
         out.maxHealth = readInt("save.maxHealth", 0);
