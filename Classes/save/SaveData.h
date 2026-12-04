@@ -1,4 +1,4 @@
-#pragma once
+﻿#pragma once
 
 #include <cstdint>
 #include <string>
@@ -7,13 +7,13 @@
 #include "core/cards/Card.h"
 #include "core/route/RouteMap.h"
 
-enum class SavePosition{
+enum class SavePositionEnum{
     MAP,
     REWARD
 };
 
 struct SaveData {
-    SavePosition position = SavePosition::MAP;
+    SavePositionEnum position = SavePositionEnum::MAP;
     //seed
     std::uint32_t seed = 0;// 地图种子，用于同种子重开
     std::string randomState;//完整状态，用于精确恢复随机序列
