@@ -106,6 +106,8 @@ list(APPEND GAME_SOURCE
      Classes/core/roles/playerroles/ClaudeRole.cpp
      Classes/components/AnimatedRoleSprite.cpp
      Classes/view/SceneSwitch.cpp
+     Classes/save/SaveData.cpp
+     Classes/storage/SaveStore.cpp
      )
 list(APPEND GAME_HEADER
      Classes/AppDelegate.h
@@ -166,6 +168,9 @@ list(APPEND GAME_HEADER
      Classes/components/CardButton.h
      Classes/components/HpBar.h
      Classes/components/ToolKits.h
+     Classes/components/ConfirmDialog.h
+     Classes/save/SaveData.h
+     Classes/storage/SaveStore.h
      Classes/contents/RouteMapContent.h
      )
 

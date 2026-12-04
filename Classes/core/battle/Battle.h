@@ -194,11 +194,19 @@ class Battle {
      *  遍历本身在 tryPlayCard 里，这里只负责「一条效果怎么落地」。
      *  加新的 CardEffectEnum 时只需要在这里加一个 case。
      *
-     *  @param effect 要结算的效果。
-     *  @param target 这张牌指向的敌人。格挡、抽牌这类不需要目标的
-     *                效果会忽略它。
+     *  @param effect  要结算的效果。
+     *  @param primary 这张牌打出去时选中的敌人。作为
+     *                 CardTargetEnum::ENEMY 的解析依据。
      */
-    void resolveEffect(const CardEffect& effect, Enemy& target);
+    void resolveEffect(const CardEffect& effect, Enemy& primary);
+
+    /** @brief 把一个目标标记解析成实际要作用的角色列表。
+     *  @details 多段伤害每段都会重新调一次，所以：
+     *           - 随机目标每段单独重摇，可能打到不同的敌人；
+     *           - 上一段打死的敌人在下一段自动被跳过。
+     *  @return 存活的目标列表。全死光时返回空列表。
+     */
+    std::vector<BaseRole*> resolveTargets(CardTargetEnum target, Enemy& primary);
 
     /** @brief 两个构造函数共用的收尾：校验、扣初始额度、洗牌、开首回合。 */
     void finishSetup(int startingHealth);

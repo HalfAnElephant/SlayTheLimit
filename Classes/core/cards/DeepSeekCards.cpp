@@ -18,12 +18,12 @@ constexpr std::array DEEPSEEK_CATALOG{
     // 2000 Token 投掷：1 费，造成 6 伤害。
     Card{"Token 投掷", "cards/DeepSeek/token-throw.png", 1,
          CardTypeEnum::ATTACK, CardRarityEnum::BASIC,
-         {{CardEffectEnum::DAMAGE, 6}}},
+         {Effects::damage(6)}},
 
     // 2001 分析与防御：1 费，获得 5 缓存。
     Card{"分析与防御", "cards/DeepSeek/analysis-and-defense.png", 1,
          CardTypeEnum::SKILL, CardRarityEnum::BASIC,
-         {{CardEffectEnum::BLOCK, 5}}},
+         {Effects::block(5)}},
 };
 
 // 卡表长度必须和枚举区间一致，否则「编号 - 2000」会越界。

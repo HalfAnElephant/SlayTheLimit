@@ -30,6 +30,17 @@ class RouteMap {
     using Floor = std::array<Room, LANES>;
 
     RouteMap(std::uint32_t seed, int chapter);
+
+    //@brief只给存档恢复用，floors 为空
+    RouteMap() = default;
+    //@brief 仅供存档恢复：直接塞入已有楼层。
+    static RouteMap restore(std::vector<Floor> loadedFloors){
+        RouteMap map;
+        map.floors = std::move(loadedFloors);
+        return map;
+    };
+
+
     const std::vector<Floor>& getFloors() const { return floors; }
 
    private:

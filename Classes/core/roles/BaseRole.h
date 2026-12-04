@@ -260,6 +260,17 @@ class BasePlayerRole : public BaseRole {
     // 每回合开始时恢复满。
     void resetEnergy() { energy = maxEnergy; }
 
+    /** @brief 获得算力。
+     *  @details 不设上限：原版也没有，「旧例援引」「等价交换」这类牌
+     *           就是靠临时加费做出爆发的。负数直接忽略，
+     *           避免调用方写错时把费用扣成负值。
+     */
+    void gainEnergy(int amount) {
+        if (amount > 0) {
+            energy += amount;
+        }
+    }
+
     // 让基类指针能认出“我是玩家角色”，避免 dynamic_cast。
     BasePlayerRole* asPlayer() override { return this; }
 

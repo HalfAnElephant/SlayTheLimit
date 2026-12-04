@@ -103,46 +103,124 @@ int Battle::getCardCost(std::size_t handIndex) const {
 }
 
 /**
- * @brief 结算一条卡牌效果。
- * @details 一张牌可以有多条效果，tryPlayCard 按顺序逐条调这里。
- *          加新的效果种类时只需要在这个 switch 里加一个 case。
+ * @brief 把一个目标标记解析成实际要作用的角色列表。
+ * @details 多段伤害每段都会重新调一次，所以随机目标每段单独重摇，
+ *          上一段打死的敌人也会在下一段被自动跳过。
  */
-void Battle::resolveEffect(const CardEffect& effect, Enemy& target) {
-    switch (effect.kind) {
-        case CardEffectEnum::DAMAGE:
-            // 走 dealDamage 而不是 target.takeDamage：
-            // 玩家的力量/虚弱、敌人的易伤/格挡都会在这一句里自动结算。
-            playerRole.dealDamage(target, effect.amount);
-            break;
+std::vector<BaseRole*> Battle::resolveTargets(CardTargetEnum target, Enemy& primary) {
+    switch (target) {
+        case CardTargetEnum::SELF:
+            return {&playerRole};
 
+        case CardTargetEnum::ENEMY:
+            // 选中的目标已经倒下就不再打：多段伤害打到一半把敌人打死时，
+            // 后面的段数自然落空，不会转头去打别的敌人。
+            if (!primary.isAlive()) {
+                return {};
+            }
+            return {&primary};
+
+        case CardTargetEnum::ALL_ENEMIES: {
+            std::vector<BaseRole*> list;
+            for (Enemy* enemy : field.getEnemies()) {
+                if (enemy != nullptr && enemy->isAlive()) {
+                    list.push_back(enemy);
+                }
+            }
+            return list;
+        }
+
+        case CardTargetEnum::RANDOM_ENEMY: {
+            // 先收集存活列表再掷点，保证摇到的一定是活着的敌人。
+            std::vector<BaseRole*> alive;
+            for (Enemy* enemy : field.getEnemies()) {
+                if (enemy != nullptr && enemy->isAlive()) {
+                    alive.push_back(enemy);
+                }
+            }
+            if (alive.empty()) {
+                return {};
+            }
+            std::uniform_int_distribution<std::size_t> dist(0, alive.size() - 1);
+            return {alive[dist(randomEngine)]};
+        }
+    }
+    return {};
+}
+
+/**
+ * @brief 结算一条卡牌效果。
+ * @details 分两类处理：
+ *          1. 作用于自己的效果（缓存/抽牌/能量/回复）直接结算一次，
+ *             不看 target，也不参与 hits 循环；
+ *          2. 作用于目标的效果（伤害/上 buff/失去生命）按 hits 重复，
+ *             每段重新解析目标。
+ */
+void Battle::resolveEffect(const CardEffect& effect, Enemy& primary) {
+    // ---- 第一类：作用于自己 ----
+    switch (effect.kind) {
         case CardEffectEnum::BLOCK:
+            // addBlock 内部会加上敏捷层数。
             playerRole.addBlock(effect.amount);
-            break;
+            return;
 
         case CardEffectEnum::DRAW:
             // 抽牌走 drawCards：一张一张抽，手牌满了多出来的部分进弃牌堆。
             drawCards(effect.amount);
-            break;
+            return;
 
-        case CardEffectEnum::APPLY_BUFF:
-            // 走 BaseRole::addBuff 而不是直接操作 buffs 容器：
-            // 「人工制品挡一次」「同类 buff 叠层」「缩小/紧缠绑定施加者」
-            // 这三件事都在 addBuff 里统一处理，卡牌这边不该重复实现。
-            //
-            // 不传 fresh：玩家在自己回合施加的状态，本轮敌人行动结束后
-            // 就该减一层，这样「2 层易伤」正好覆盖 2 个回合。
-            // （敌人给玩家上状态时才需要 fresh=true，因为它是在敌方阶段
-            //   施加、紧接着就被 decayBuffs 结算，不 fresh 会当场掉一层。）
-            //
-            // 来源传 &playerRole：缩小、紧缠这类「直到施加者死亡」的
-            // buff 靠它判断是否失效。
-            if (target.isAlive()) {
-                target.addBuff(effect.buff, effect.amount, &playerRole);
-            }
-            break;
+        case CardEffectEnum::GAIN_ENERGY:
+            playerRole.gainEnergy(effect.amount);
+            return;
+
+        case CardEffectEnum::HEAL:
+            // heal 内部会封顶到最大额度，多出来的部分浪费掉。
+            playerRole.heal(effect.amount);
+            return;
 
         case CardEffectEnum::NOTHING:
+            return;
+
+        default:
             break;
+    }
+
+    // ---- 第二类：作用于目标，按段数重复 ----
+    for (int hit = 0; hit < effect.hits; ++hit) {
+        for (BaseRole* target : resolveTargets(effect.target, primary)) {
+            switch (effect.kind) {
+                case CardEffectEnum::DAMAGE:
+                    // 走 dealDamage 而不是 target->takeDamage：
+                    // 玩家的力量/虚弱、敌人的易伤/缓存都在这一句里自动结算。
+                    playerRole.dealDamage(*target, effect.amount);
+                    break;
+
+                case CardEffectEnum::APPLY_BUFF:
+                    // 走 BaseRole::addBuff 而不是直接操作 buffs 容器：
+                    // 「人工制品挡一次」「同类 buff 叠层」「缩小/紧缠绑定施加者」
+                    // 这三件事都在 addBuff 里统一处理，卡牌这边不该重复实现。
+                    //
+                    // 不传 fresh：玩家在自己回合施加的状态，本轮敌人行动结束后
+                    // 就该减一层，这样「2 层易伤」正好覆盖 2 个回合。
+                    // （敌人给玩家上状态时才需要 fresh=true，因为它是在敌方阶段
+                    //   施加、紧接着就被 decayBuffs 结算，不 fresh 会当场掉一层。）
+                    //
+                    // 来源传 &playerRole：缩小、紧缠这类「直到施加者死亡」的
+                    // buff 靠它判断是否失效。
+                    target->addBuff(effect.buff, effect.amount, &playerRole);
+                    break;
+
+                case CardEffectEnum::LOSE_HEALTH:
+                    // 走 loseHealth 而不是 dealDamage：失去生命无视缓存、
+                    // 不吃易伤，只会被滑溜减免——「血书」的 2 点代价
+                    // 不该被自己的缓存挡住，也不该被敌人的易伤放大。
+                    target->loseHealth(effect.amount);
+                    break;
+
+                default:
+                    break;
+            }
+        }
     }
 }
 
