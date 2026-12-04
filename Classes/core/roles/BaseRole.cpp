@@ -14,6 +14,8 @@
 #include "core/roles/enemies/noise_overgrowth/ContextCrawlerRole.h"
 #include "core/roles/enemies/noise_overgrowth/BugSporeRole.h"
 #include "core/roles/enemies/noise_overgrowth/FeralParserRole.h"
+#include "core/roles/enemies/noise_overgrowth/HallucinationEyeRole.h"
+#include "core/roles/enemies/noise_overgrowth/HallucinationFogcapRole.h"
 #include "core/roles/enemies/noise_overgrowth/InkPhantomRole.h"
 #include "core/roles/enemies/noise_overgrowth/KinFollowerRole.h"
 #include "core/roles/enemies/noise_overgrowth/KinPriestRole.h"
@@ -230,6 +232,12 @@ void BaseRole::removeBuff(BuffTypeEnum type) {
                 buffs.end());
 }
 
+void BaseRole::clearBuffs() {
+    // 直接清空容器就够了：Buff 不持有任何需要手动释放的资源，
+    // 施加者指针只是观察者，不会因为这里 clear 而受影响。
+    buffs.clear();
+}
+
 bool BaseRole::hasBuff(BuffTypeEnum type) const {
     return findBuff(type) != nullptr;
 }
@@ -344,6 +352,12 @@ std::unique_ptr<BaseRole> createRole(RoleIdEnum id, std::mt19937& random) {
             return std::make_unique<BugSporeRole>(
                 rollInRange(random, BugSporeRole::MIN_MAX_HEALTH,
                             BugSporeRole::MAX_MAX_HEALTH));
+        case RoleIdEnum::HALLUCINATION_FOGCAP:
+            // 血量固定，不掷点：Boss 级战斗要能复现。
+            return std::make_unique<HallucinationFogcapRole>();
+        case RoleIdEnum::HALLUCINATION_EYE:
+            // 爪牙，血量同样固定。
+            return std::make_unique<HallucinationEyeRole>();
         case RoleIdEnum::PATROL_RAPTOR:
             return std::make_unique<PatrolRaptorRole>(
                 rollInRange(random, PatrolRaptorRole::MIN_MAX_HEALTH,

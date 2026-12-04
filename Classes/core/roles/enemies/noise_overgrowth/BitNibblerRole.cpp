@@ -9,7 +9,7 @@ void BitNibblerRole::rollIntent(BattleField& field, int slot) {
     // 两只以上按站位往后错开，避免第一回合全砸输出：
     //   slot 0 → 从第 1 招（犹豫斩击）起手
     //   slot 1 → 从第 2 招（哈气）起手
-    const int enemyCount = static_cast<int>(field.enemies.size());
+    const int enemyCount = field.getEnemyCount();
     const int startMove = enemyCount <= 1 ? 0 : (slot + 1) % MOVE_COUNT;
 
     // turn 从 1 开始，先减 1 再取模。

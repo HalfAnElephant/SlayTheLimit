@@ -1,5 +1,6 @@
 ﻿#pragma once
 
+#include "core/battle/BattleField.h"
 #include "core/roles/enemies/Enemy.h"
 #include "core/cards/Card.h"
 #include "core/route/Encounter.h"
@@ -65,19 +66,20 @@ class Battle {
     const BasePlayerRole& getPlayer() const { return playerRole; }
 
     // 主位敌人。单怪战斗就是它；多怪战斗请改用 getEnemies()。
-    const BaseRole& getEnemy() const { return *enemies.front(); }
+    const BaseRole& getEnemy() const { return field.getEnemyAt(0); }
     const Intent& getEnemyIntent() const {
-        return enemies.front()->getCurrentIntent();
+        return field.getEnemyAt(0).getCurrentIntent();
     }
 
-    const std::vector<Enemy*>& getEnemies() const { return enemies; }
-    int getEnemyCount() const { return static_cast<int>(enemies.size()); }
+    const std::vector<Enemy*>& getEnemies() const { return field.getEnemies(); }
+    int getEnemyCount() const { return field.getEnemyCount(); }
 
-    Enemy& getEnemyAt(int index);
-    const Enemy& getEnemyAt(int index) const;
+    Enemy& getEnemyAt(int index) { return field.getEnemyAt(index); }
+    const Enemy& getEnemyAt(int index) const { return field.getEnemyAt(index); }
 
     // 这个敌人在遭遇表里登记的站位号（0 是主位）。
-    int getEnemyPosition(int index) const;
+    // 战场是稠密的：下标就是站位，所以直接返回下标。
+    int getEnemyPosition(int index) const { return index; }
     const std::vector<CardIdEnum>& getHand() const { return hand; }
 
     // 消耗堆：本场战斗中已被消耗的牌，不参与任何洗牌。
@@ -96,14 +98,9 @@ class Battle {
         if (!getPlayer().isAlive()) {
             return true;  // 玩家倒下，战斗立刻结束
         }
-        // 爪牙不构成胜利条件：同源集群里打死两只信徒不算赢，
-        // 只要神官还站着，战斗就得继续。
-        for (const Enemy* foe : field.enemies) {
-            if (foe != nullptr && foe->isAlive() && !foe->isMinion()) {
-                return false;
-            }
-        }
-        return true;
+        // 胜负判定交给战场：爪牙不构成胜利条件，
+        // 同源集群里打死两只信徒不算赢，只要神官还站着战斗就得继续。
+        return field.isCleared();
     }
 
     /** @brief 打出一张手牌。
@@ -174,12 +171,6 @@ class Battle {
     std::unique_ptr<BaseRole> player = createRole(RoleIdEnum::CLAUDE);
     BasePlayerRole& playerRole = *player->asPlayer();
 
-    // 敌人分成两层：enemyStorage 拥有对象，enemies 只是按站位排好的裸指针。
-    // 这样 BattleField 里那份 enemies 可以直接指过来，不用再拷一次对象。
-    std::vector<std::unique_ptr<BaseRole>> enemyStorage;
-    std::vector<Enemy*> enemies;
-    std::vector<int> enemyPositions;  // 与 enemies 一一对应的站位号
-
     std::mt19937 randomEngine;
     std::vector<CardIdEnum> drawPile;
     std::vector<CardIdEnum> hand;
@@ -190,6 +181,8 @@ class Battle {
     // 消耗堆天然被排除在外，不需要额外写判断。
     std::vector<CardIdEnum> exhaustPile;
 
-    // enemies 在构造函数的收尾里填，这里先给空。
-    BattleField field{{&playerRole}, {}, 1, &discardPile, &randomEngine};
+    // 战场：敌人容器、站位、召唤都归它管。
+    // 声明必须排在 randomEngine / discardPile 之后——它要拿这两者的引用。
+    // 牌堆本身仍然归 Battle 所有，战场只借引用，不拥有。
+    BattleField field{playerRole, randomEngine, discardPile};
 };

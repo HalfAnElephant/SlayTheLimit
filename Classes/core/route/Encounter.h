@@ -44,6 +44,7 @@ enum class EncounterIdEnum : int {
     VINE_SHAMBLER = 2109,          // 藤蔓蹒跚者
     OVERGROWTH_CRAWLERS = 2110,    // 密林爬虫
     STRANGLER_AND_FRIEND = 2111,   // 扼杀者与朋友
+    HALLUCINATION_FOGCAP = 2112,   // 幻觉菌主：单挑，第 1 回合召唤幻觉之眼
 };
 
 /** @brief 一个站位：哪只怪、站哪。

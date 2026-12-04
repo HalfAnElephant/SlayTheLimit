@@ -65,6 +65,12 @@ constexpr EnemySlot OVERGROWTH_FLORA_SLOTS[] = {
     {MonsterIdEnum::BUG_SPORE, 1},
 };
 
+// 幻觉菌主单独出场：幻觉之眼是它第 1 回合自己召唤出来的，
+// 所以编队里只登记菌主一只，站位 0。
+constexpr EnemySlot HALLUCINATION_FOGCAP_SLOTS[] = {
+    {MonsterIdEnum::HALLUCINATION_FOGCAP, 0},
+};
+
 constexpr EnemySlot CUBEX_CONSTRUCT_SLOTS[] = {
     {MonsterIdEnum::COMPUTE_CONSTRUCT, 0},
 };
@@ -174,6 +180,8 @@ const EncounterInfo ENCOUNTER_TABLE[] = {
      MonsterTierEnum::NORMAL, OVERGROWTH_CRAWLERS_SLOTS},
     {EncounterIdEnum::STRANGLER_AND_FRIEND, 2111, "扼杀者与朋友",
      MonsterTierEnum::NORMAL, {}, resolveStranglerAndFriend},
+    {EncounterIdEnum::HALLUCINATION_FOGCAP, 2112, "幻觉菌主",
+     MonsterTierEnum::NORMAL, HALLUCINATION_FOGCAP_SLOTS},
 };
 
 constexpr int ENCOUNTER_COUNT =
@@ -190,7 +198,7 @@ constexpr EncounterIdEnum WEAK_POOL[] = {
     EncounterIdEnum::FUZZY_WURM_CRAWLER,
 };
 
-// 强怪池：原版 12 个，雾菇（幻觉菌主）未实现，暂缺一个。
+// 强怪池：原版 12 个，已全部实现。
 constexpr EncounterIdEnum STRONG_POOL[] = {
     EncounterIdEnum::INKLETS,
     EncounterIdEnum::MAWLER,
@@ -203,6 +211,7 @@ constexpr EncounterIdEnum STRONG_POOL[] = {
     EncounterIdEnum::VINE_SHAMBLER,
     EncounterIdEnum::OVERGROWTH_CRAWLERS,
     EncounterIdEnum::STRANGLER_AND_FRIEND,
+    EncounterIdEnum::HALLUCINATION_FOGCAP,
 };
 
 // 精英池：原版 3 个，遗留巨像和寄生进程未实现，暂只有巡检猛禽。

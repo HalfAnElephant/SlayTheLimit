@@ -32,6 +32,8 @@ enum class RoleIdEnum {
     CONTEXT_CRAWLER = 1141,      // 上下文蠕虫
     REQUEST_NOISE_SWARM = 1151,  // 请求噪声团（遭遇时 ×3）
     BUG_SPORE = 1161,            // 缺陷孢子
+    HALLUCINATION_FOGCAP = 1171,  // 幻觉菌主（召唤幻觉之眼）
+    HALLUCINATION_EYE = 1172,     // 幻觉之眼（爪牙，死亡后复活）
     FERAL_PARSER = 1181,         // 原始解析兽
     COMPUTE_JAXFRUIT = 1191,     // 算力果实
     TOKEN_LEECH = 1201,          // Token 吸血虫
@@ -135,6 +137,13 @@ class BaseRole {
 
     // 移除整条 buff，不看层数。给「净化」类效果用。
     void removeBuff(BuffTypeEnum type);
+
+    /** @brief 清空身上所有状态效果。
+     *
+     *  和 removeBuff 的区别是「全清」而不是「清某一种」。
+     *  目前只有复活会用到：复活 = 重新构造，死前挂的东西一件都不带走。
+     */
+    void clearBuffs();
 
     bool hasBuff(BuffTypeEnum type) const;
 

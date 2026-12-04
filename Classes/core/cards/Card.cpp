@@ -29,6 +29,17 @@ const Card& getCard(CardIdEnum id) {
         Card{"感染", "cards/status/context-contamination.png", 0,
              CardTypeEnum::STATUS, CardRarityEnum::SPECIAL,
              {{CardEffectEnum::NOTHING, 0}}, CardKeywordEnum::UNPLAYABLE, 3},
+        // 「晕眩」：0 费、不可打出、虚无。
+        // 和「伤口」的区别就在虚无：回合结束时还在手上就直接烧掉，
+        // 只烦你这一回合，不会永久占住手牌位。
+        // 标签写成 CardKeywords{...} | ...，因为 operator| 是 CardKeywords
+        // 的成员函数，两个枚举直接相或不保证能选中它。
+        // shortcut: 复用噪声卡图，等晕眩专用立绘就绪后替换。
+        Card{"晕眩", "cards/status/noise.png", 0,
+             CardTypeEnum::STATUS, CardRarityEnum::SPECIAL,
+             {{CardEffectEnum::NOTHING, 0}},
+             CardKeywords{CardKeywordEnum::UNPLAYABLE} |
+                 CardKeywordEnum::ETHEREAL},
     };
 
     const int value = static_cast<int>(id);

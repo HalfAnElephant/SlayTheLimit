@@ -8,21 +8,12 @@
 #include <string>
 #include <vector>
 
+#include "core/battle/BattleField.h"
 #include "core/cards/Card.h"
 #include "core/roles/BaseRole.h"
 
-/** @brief 战场：一次战斗中所有参战单位。下标即站位，0 表示最左。 */
-struct BattleField {
-    std::vector<BasePlayerRole*> players;  // 全体玩家：下标即站位
-    std::vector<Enemy*> enemies;           // 全体敌人：下标即站位
-    int turn = 1;                          // 当前第几回合：从 1 开始
-
-    // 敌人往弃牌堆洗入状态牌用。没接上时为空，意图会直接跳过。
-    std::vector<CardIdEnum>* discardPile = nullptr;
-
-    // 战斗持有的随机源。为空时所有随机都退化成固定值，方便测试。
-    std::mt19937* randomEngine = nullptr;
-};
+// 战场本身已经独立成类，见 core/battle/BattleField.h。
+// 这里只保留「敌人视角」需要的东西：意图和每回合行动。
 
 /** @brief 从战场的随机源取一个 [0, bound) 的整数。
  *  没有随机源（或 bound <= 1）时返回 0，保证行为可预测。
@@ -43,6 +34,8 @@ class Intent {
         ATTACK_AND_BUFF,     // 打一下顺便给自己上状态，例如「能量球」
         ATTACK_AND_ADD_CARD,  // 打一下顺便往弃牌堆洗入状态牌，例如「肢解」
         ADD_CARD_AND_BUFF,    // 洗牌顺便给自己上状态，例如「扭动」
+        SUMMON,               // 召唤：按怪物编号造一只新单位，例如「虚幻孢子」
+        STUN,                 // 眩晕：这一回合不行动，例如蠕虫进程出场
     };
 
     Intent() = default;  // 默认 NONE，表示“还没决定”
@@ -119,6 +112,25 @@ class Intent {
     static Intent addCardsAndBuff(CardIdEnum card, int count, BuffTypeEnum type,
                                   int stacks);
 
+    /** @brief 召唤一只新单位，追加到战场末尾。
+     *
+     *  @param monster 召唤谁。幻觉菌主的「虚幻孢子」召唤幻觉之眼。
+     *
+     *  站位不用传：战场永远是稠密的，召唤一律接在末尾，
+     *  所以这里只需要知道「召唤谁」。
+     */
+    static Intent summon(MonsterIdEnum monster);
+
+    /** @brief 眩晕：这一回合什么都不做。
+     *
+     *  和「晕眩」牌（CardIdEnum::DIZZY）是两回事：那张牌是塞进玩家手牌的垃圾，
+     *  这个意图是敌人自己的行动——被击晕的单位这一回合跳过。
+     *
+     *  用法是在构造函数里 setIntent(Intent::stun())，
+     *  这样「出场即眩晕」就变成怪物自己的属性，召唤方不用额外做什么。
+     */
+    static Intent stun();
+
     // ---- 查询 ----
     IntentTypeEnum getKind() const { return kind; }
     bool isNone() const { return kind == IntentTypeEnum::NONE; }
@@ -148,6 +160,9 @@ class Intent {
     // 所以单独开一个字段，避免两件事挤在同一个数字上。
     int getCardCount() const { return cardCount; }
 
+    // SUMMON 专用：召唤哪只怪。
+    MonsterIdEnum getMonsterId() const { return monster; }
+
     std::string describe() const;  // 日志用，如“攻击 5 点”
 
     // ---- 执行：只负责“做”，不负责“记账” ----
@@ -169,6 +184,7 @@ class Intent {
     int statusStacks = 0;     // ATTACK_AND_DEBUFF / ATTACK_AND_BUFF 共用：附带几层状态
     CardIdEnum card = CardIdEnum::SLIME;  // ADD_CARD 专用：洗入哪张牌
     int cardCount = 0;  // ATTACK_AND_ADD_CARD 专用：洗入几张
+    MonsterIdEnum monster = MonsterIdEnum::BIT_NIBBLER;  // SUMMON 专用：召唤谁
 };
 
 /** @brief 敌方单位：在 BaseRole 之上增加“意图”和每回合的行动。
@@ -192,13 +208,45 @@ class Enemy : public BaseRole {
      */
     virtual bool isMinion() const { return false; }
 
+    /** @brief 阵亡后会不会复活。
+     *
+     *  默认 false。幻觉之眼常驻「幻象」：它被打死后不算真死，
+     *  下一个回合开始时满血站起来，所以战斗流程要在回合开始处问一句。
+     *
+     *  复活不改变站位——站位是战场给的，对象本身不存站位。
+     */
+    virtual bool revivesOnDeath() const { return false; }
+
+    /** @brief 满血复活，并把意图清空。
+     *
+     *  由战斗流程在回合开始处调用，调用前会先问过 revivesOnDeath()。
+     *
+     *  语义是「重新构造一只同样的怪」：额度回满、格挡清零、意图清空、
+     *  身上的状态全部清掉，派生类自己的计数器也会归零（见 onRevive）。
+     *
+     *  为什么状态必须清掉：Battle::endTurn 的三段循环都是
+     *  if (!foe.isAlive()) continue，尸体在死亡期间既不 tickBuffs 也不
+     *  decayBuffs。不清的话，易伤/虚弱会原样冻到复活那一刻——
+     *  那不是复活，是带着死前的伤接着打。
+     */
+    void revive();
+
+    /** @brief 复活时重置派生类自己的状态。默认什么都不做。
+     *
+     *  「复活 = 重新构造」这条语义要覆盖到派生类的计数器：
+     *  连击次数、某个招式是否已经用过，都得跟着归零，
+     *  否则「重新构造」只做到血量这一层。
+     */
+    virtual void onRevive() {}
+
     // 本回合意图，永远是有效对象；isNone() 表示还没决定。
     const Intent& getCurrentIntent() const { return intent; }
 
     /** @brief 回合开始时由战斗流程调用，决定本回合出什么意图。
      *
      *  @param field 当前战场，可以读到回合数、场上还有几个敌人。
-     *  @param slot  自己在 field.enemies 里的下标（0 表示最左）。
+     *  @param slot  自己的站位号（0 表示最左）。站位是稠密的，
+     *               所以它同时也是自己在战场里的下标。
      *
      *  为什么要把 slot 传进来：有些怪物的起手招式取决于站位，
      *  比如比特啃咬虫两只同时出场时，1 号位从「犹豫斩击」起手、

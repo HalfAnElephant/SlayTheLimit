@@ -51,6 +51,9 @@ class BattleView : public cocos2d::Node {
         AnimatedRoleSprite* sprite = nullptr;
         cocos2d::Label* label = nullptr;
         cocos2d::DrawNode* marker = nullptr;
+        // 接点击的透明层。存下来是为了重建时能一起删掉——
+        // 召唤会让敌人数量变化，界面必须整体重排。
+        cocos2d::ui::Layout* hit = nullptr;
     };
 
     BattleTopBar* topBar = nullptr;
@@ -335,9 +338,24 @@ class BattleView : public cocos2d::Node {
             });
             addChild(hit, 5);
 
-            enemyWidgets.push_back({i, sprite, label, marker});
+            enemyWidgets.push_back({i, sprite, label, marker, hit});
         }
         return true;
+    }
+
+    /** @brief 拆掉现有的敌人界面。
+     *
+     *  召唤会让敌人数量变化，而站位是按数量均分的，
+     *  所以不能只补一个新的——所有立绘都要重新排布。
+     */
+    void destroyEnemyWidgets() {
+        for (const EnemyWidget& widget : enemyWidgets) {
+            if (widget.sprite) widget.sprite->removeFromParent();
+            if (widget.label) widget.label->removeFromParent();
+            if (widget.marker) widget.marker->removeFromParent();
+            if (widget.hit) widget.hit->removeFromParent();
+        }
+        enemyWidgets.clear();
     }
 
     /**
@@ -348,6 +366,16 @@ class BattleView : public cocos2d::Node {
         const auto& player = battle.getPlayer();
         const bool battleOver = battle.isOver();
         topBar->setHealth(player.getHealth());
+
+        // 敌人数量变了（召唤、或召唤出来的爪牙复活）就整体重排界面。
+        // 站位是按数量均分的，只补一个新立绘会让位置全错。
+        if (battle.getEnemyCount() != static_cast<int>(enemyWidgets.size())) {
+            destroyEnemyWidgets();
+            if (!buildEnemyWidgets(battle, getContentSize())) {
+                return;
+            }
+        }
+
         endTurnButton->setEnabled(!battleOver ||
                                   (canReturnToMap && animations.empty()));
         if (battleOver && canReturnToMap) {

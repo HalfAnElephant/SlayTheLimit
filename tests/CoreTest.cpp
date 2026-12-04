@@ -2,6 +2,7 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <cstdio>
 #include <limits>
 #include <stdexcept>
 #include <string_view>
@@ -14,6 +15,9 @@
 
 void require(bool condition, std::string_view message) {
     if (!condition) {
+        // 未捕获的异常在 Windows 上只会给出一个退出码，
+        // 打一行到 stderr 才能看出是哪条断言挂了。
+        std::fprintf(stderr, "FAILED: %s\n", message.data());
         throw std::runtime_error(message.data());
     }
 }
@@ -99,17 +103,42 @@ int main() {
     require(slime.tryPlayCard(slimeCard - slime.getHand().begin()) &&
             slime.getPlayer().getEnergy() == 2, "slime can be played");
 
+    // 晕眩：0 费、不可打出、虚无。三条缺一不可——
+    // 少一条它就会变成能打的牌，或者永久占住手牌位。
+    const Card& dizzy = getCard(CardIdEnum::DIZZY);
+    require(dizzy.cost == 0, "dizzy costs nothing");
+    require(dizzy.type == CardTypeEnum::STATUS, "dizzy is a status card");
+    require(dizzy.keywords.contains(CardKeywordEnum::UNPLAYABLE),
+            "dizzy cannot be played");
+    require(dizzy.keywords.contains(CardKeywordEnum::ETHEREAL),
+            "dizzy is ethereal");
+
+    // 虚无要真的生效：回合结束时它必须进消耗堆，而不是弃牌堆。
+    Battle dizzyBattle;
+    dizzyBattle.addCard(CardIdEnum::DIZZY, CardZoneEnum::HAND, 1);
+    const int exhaustBefore = dizzyBattle.getExhaustCount();
+    dizzyBattle.endTurn();
+    require(dizzyBattle.getExhaustCount() == exhaustBefore + 1,
+            "dizzy is exhausted when the turn ends");
+
     auto anotherRole = createRole(RoleIdEnum::GPT);
-    auto enemy = createRole(RoleIdEnum::REQUEST_NOISE_SWARM);
-    BattleField field{{player, anotherRole->asPlayer()}, {enemy->asEnemy()}};
-    auto& swarm = *enemy->asEnemy();
+    // 战场自己持有敌人容器：造怪、摆位都走它，不再手搭 vector。
+    // 随机源在构造时就定下来，和正式流程一致。
+    std::mt19937 random{42};
+    std::vector<CardIdEnum> fieldDiscard;
+    BattleField field{*player, random, fieldDiscard};
+    field.addPlayer(*anotherRole->asPlayer());
+    auto& swarm = field.addEnemy(RoleIdEnum::REQUEST_NOISE_SWARM, 0);
+    // 造怪时会用战场随机源掷额度，所以基线要在摆场之后取：
+    // 这条断言要验的是「起手招式本身不消耗随机数」，不是摆场不消耗。
+    const std::mt19937 afterSpawn = random;
     swarm.rollIntent(field, 0);
     swarm.takeTurn(field);
     require(player->getHealth() == health - 6 && anotherRole->getHealth() == 69,
             "attack reaches all living players");
     require(swarm.getCurrentIntent().isNone(), "executed intent clears");
     Intent::defend(6, 1).execute(swarm, field);
-    require(enemy->getBlock() == 0, "missing defense target receives no fallback block");
+    require(swarm.getBlock() == 0, "missing defense target receives no fallback block");
 
     player->addBuff(BuffTypeEnum::FRAIL, 1);
     Intent::attackAndDebuff(1, BuffTypeEnum::FRAIL, 1).execute(swarm, field);
@@ -129,15 +158,13 @@ int main() {
     require(player->getBuffStacks(BuffTypeEnum::STRENGTH) == MAX_BUFF_STACKS,
             "restacking caps stacks without overflow");
 
-    std::mt19937 random{42};
-    field.randomEngine = &random;
     swarm.rollIntent(field, 1);
     require(swarm.getCurrentIntent().getValue() == 2 &&
             swarm.getCurrentIntent().getHits() == 3, "middle swarm opens with 2 x 3");
-    const std::mt19937 untouched{42};
+    const std::mt19937 untouched = afterSpawn;
     require(random == untouched, "opening whirlwind does not roll RNG");
 
-    enemy->loseHealth(enemy->getHealth() - 1);
+    swarm.loseHealth(swarm.getHealth() - 1);
     player->addBuff(BuffTypeEnum::THORNS, 2);
     player->addBuff(BuffTypeEnum::VULNERABLE, 1);
     const int playerHealth = player->getHealth();
@@ -173,7 +200,7 @@ int main() {
         }
     }
     require(getWeakPool().size() == 4, "weak pool mirrors the original four");
-    require(getStrongPool().size() == 11, "strong pool is missing only Fogmog");
+    require(getStrongPool().size() == 12, "strong pool is complete");
     require(getBossPool().size() == 2, "boss pool is missing only the Beast");
 
     // 抽签袋：不放回，抽空了才重置。
@@ -330,5 +357,88 @@ int main() {
                     pair.getEnemyAt(1).getBlock() > 0,
                 "the targeted enemy takes the hit");
         require(!pair.tryPlayCard(0, 5), "out of range target is rejected");
+    }
+
+    // 幻觉菌主：第 1 回合召唤幻觉之眼，之后在重击 / 头槌之间分支。
+    {
+        const int fullHealth = createRole(RoleIdEnum::CLAUDE)->getMaxHealth();
+        const std::vector<CardIdEnum> deck(3, CardIdEnum::CLAUDE_STRIKE);
+        Battle battle{EncounterIdEnum::HALLUCINATION_FOGCAP, deck, fullHealth, 2024};
+
+        require(battle.getEnemyCount() == 1, "fogcap enters alone");
+        require(battle.getEnemyIntent().getKind() ==
+                    Intent::IntentTypeEnum::SUMMON,
+                "fogcap opens with spore summon");
+
+        // 召唤发生在玩家回合结束时。这一回合眼还没有意图，所以没人出手。
+        battle.endTurn();
+        require(battle.getEnemyCount() == 2, "the summoned eye joins the field");
+        require(battle.getPlayer().getHealth() == fullHealth,
+                "nothing attacks on the summon turn");
+        require(battle.getEnemyAt(1).isMinion(), "the eye counts as a minion");
+
+        // 新回合开始后，两只怪都拿到了意图。
+        require(battle.getEnemyAt(0).getCurrentIntent().getKind() ==
+                    Intent::IntentTypeEnum::ATTACK_AND_BUFF,
+                "after summoning the fogcap opens with a heavy hit");
+        require(battle.getEnemyAt(1).getCurrentIntent().getKind() ==
+                    Intent::IntentTypeEnum::ADD_CARD,
+                "the eye always pins with dizzy cards");
+
+        // 爪牙不构成胜利条件：把它打死，战斗还得继续。
+        Enemy& eye = battle.getEnemyAt(1);
+        // 死前挂点东西，验证复活是「重新构造」而不是「带着伤站起来」。
+        eye.addBuff(BuffTypeEnum::VULNERABLE, 2);
+        eye.addBlock(5);
+        eye.loseHealth(eye.getHealth());
+        require(!eye.isAlive(), "the eye can be killed");
+        require(!battle.isOver(), "killing the minion does not end the fight");
+
+        // 幻象：下一个回合开始满血复活。
+        battle.endTurn();
+        require(battle.getEnemyAt(1).isAlive(), "the eye revives");
+        require(battle.getEnemyAt(1).getHealth() ==
+                    battle.getEnemyAt(1).getMaxHealth(),
+                "the eye revives at full health");
+        // 死亡期间不走 decayBuffs，所以这些状态必须由 revive 主动清掉。
+        require(!battle.getEnemyAt(1).hasBuff(BuffTypeEnum::VULNERABLE),
+                "revive clears debuffs");
+        require(battle.getEnemyAt(1).getBlock() == 0, "revive clears block");
+    }
+
+    // 眩晕意图：蠕虫进程出场就带着它，结算时什么都不做，并且只用一次。
+    {
+        auto sleeper = createRole(RoleIdEnum::DEEP_SEEK);
+        BasePlayerRole* sleeperPlayer = sleeper->asPlayer();
+        std::mt19937 sleeperRandom{7};
+        std::vector<CardIdEnum> sleeperDiscard;
+        BattleField field{*sleeperPlayer, sleeperRandom, sleeperDiscard};
+
+        // addEnemy 不掷意图，所以这里看到的就是构造函数里设的那一份。
+        Enemy& wriggler = field.addEnemy(RoleIdEnum::WRIGGLER_PROCESS, 0);
+        require(wriggler.getCurrentIntent().getKind() ==
+                    Intent::IntentTypeEnum::STUN,
+                "the wriggler is born stunned");
+        require(wriggler.getCurrentIntent().describe().find("眩晕") !=
+                    std::string::npos,
+                "the stun is described for the HUD");
+
+        // 结算一次：玩家不该掉血，意图被消耗掉。
+        const int beforeStun = sleeperPlayer->getHealth();
+        wriggler.takeTurn(field);
+        require(sleeperPlayer->getHealth() == beforeStun,
+                "a stunned unit does nothing");
+        require(wriggler.getCurrentIntent().isNone(), "the stun is used up");
+
+        // 站位奇偶决定起手：0 号位先咬，1 号位先扭。
+        Enemy& wriggler2 = field.addEnemy(RoleIdEnum::WRIGGLER_PROCESS, 1);
+        wriggler.rollIntent(field, 0);
+        wriggler2.rollIntent(field, 1);
+        require(wriggler.getCurrentIntent().getKind() ==
+                    Intent::IntentTypeEnum::ATTACK,
+                "slot 0 opens with a bite");
+        require(wriggler2.getCurrentIntent().getKind() ==
+                    Intent::IntentTypeEnum::ADD_CARD_AND_BUFF,
+                "slot 1 opens with wriggle");
     }
 }
