@@ -77,13 +77,34 @@ enum class CardIdEnum {
     DIZZY = 3,      // 「晕眩」：幻觉之眼洗入，0 费、不可打出、虚无
 
     // ---- Claude：1000 起，卡表在 ClaudeCards.cpp ----
-    CLAUDE_STRIKE = 1000,        // 审慎反击
-    CLAUDE_DEFEND = 1001,        // 条理防御
-    CLAUDE_BASH = 1002,          // 裁定
+    CLAUDE_STRIKE = 1000,          // 审慎反击
+    CLAUDE_DEFEND = 1001,          // 条理防御
+    CLAUDE_BASH = 1002,            // 裁定
     CLAUDE_EVIDENCE_CHAIN = 1003,  // 证据链
+    CLAUDE_IRON_WAVE = 1004,       // 对等回应
+    CLAUDE_POMMEL_STRIKE = 1005,   // 追问
+    CLAUDE_SHRUG_IT_OFF = 1006,    // 条款审阅
+    CLAUDE_TAUNT = 1007,           // 划定边界
+    CLAUDE_BLUDGEON = 1008,        // 终审判决
+    CLAUDE_UPPERCUT = 1009,        // 驳斥
+    CLAUDE_IMPERVIOUS = 1010,      // 绝对边界
+    CLAUDE_BREAK = 1011,           // 破约
+    CLAUDE_TWIN_STRIKE = 1012,     // 双重质询
+    CLAUDE_BOOMERANG = 1013,       // 交叉质询
+    CLAUDE_THUNDERCLAP = 1014,     // 公开质询
+    CLAUDE_HEMOKINESIS = 1015,     // 血书
+    CLAUDE_BLOOD_WALL = 1016,      // 必要的代价
+    CLAUDE_BLOODLETTING = 1017,    // 预支算力
+    CLAUDE_OFFERING = 1018,        // 等价交换
+    CLAUDE_FORGOTTEN_RITUAL = 1019,  // 旧例援引
+    CLAUDE_NOT_YET = 1020,         // 尚可挽回
+    CLAUDE_INFLAME = 1021,         // 立场坚定
+    CLAUDE_FIGHT_ME = 1022,        // 正面对质
+    CLAUDE_CONFLAGRATION = 1023,   // 星火燎原
+    CLAUDE_BREAKTHROUGH = 1024,    // 越界
 
     // 区间结束标记：不是真实卡牌，只用来校验卡表长度。
-    CLAUDE_END = 1004,
+    CLAUDE_END = 1025,
 
     // ---- DeepSeek：2000 起，卡表在 DeepSeekCards.cpp ----
     // 这两个名字暂时不带 DEEPSEEK_ 前缀：Battle::createStarterDeck 和
@@ -95,12 +116,26 @@ enum class CardIdEnum {
     DEEPSEEK_END = 2002,
 };
 
+/** @brief 卡牌效果的目标。
+ *  @details 只对 DAMAGE / APPLY_BUFF / LOSE_HEALTH 有意义。
+ *           缓存、抽牌、能量、回复这四种效果永远作用于自己，写 target 也没用。
+ */
+enum class CardTargetEnum {
+    SELF,          // 自己
+    ENEMY,         // 玩家选中的那只敌人（默认）
+    ALL_ENEMIES,   // 全体敌人
+    RANDOM_ENEMY,  // 随机一只活着的敌人（多段时每段单独重摇）
+};
+
 enum class CardEffectEnum {
-    DAMAGE,
-    BLOCK,
-    DRAW,        // 抽牌：从抽牌堆顶摸 amount 张，手牌满了则直接进弃牌堆
-    APPLY_BUFF,  // 给敌人施加 buff：种类看 CardEffect::buff，层数看 amount
-    NOTHING,     // 没有效果。状态牌用它表示「真的什么都不做」
+    DAMAGE,       // 造成伤害：走 dealDamage，力量/虚弱/易伤/缓存都参与结算
+    BLOCK,        // 获得缓存
+    DRAW,         // 抽牌：从抽牌堆顶摸 amount 张，手牌满了则直接进弃牌堆
+    LOSE_HEALTH,  // 失去生命：无视缓存、不吃易伤，会被滑溜减免
+    GAIN_ENERGY,  // 获得算力
+    HEAL,         // 回复额度，不超过最大额度
+    APPLY_BUFF,   // 施加 buff：种类看 CardEffect::buff，层数看 amount
+    NOTHING,      // 没有效果。状态牌用它表示「真的什么都不做」
 };
 
 /** @brief 卡牌的一条效果。
@@ -108,13 +143,74 @@ enum class CardEffectEnum {
  *  一张牌由「效果数组」组成，按书写顺序逐条执行。
  *  例如「裁定」= 造成 8 伤害 + 施加 2 层易伤，就是两条效果。
  *
- *  @note 这里的字段都带默认值，所以只写 kind + amount 就能表示最简单的效果，
- *        不会逼着每张牌都把三个字段填满。
+ *  @note 字段都带默认值，但**不要**直接写 CardEffect{...}——
+ *        五个字段的顺序很难记，用下面 Effects 里的工厂函数。
  */
 struct CardEffect {
     CardEffectEnum kind;                            // 做什么
     int amount = 0;                                 // 数值：伤害 / 层数 / 张数
+    int hits = 1;                                   // 段数，默认 1 段
+    CardTargetEnum target = CardTargetEnum::ENEMY;  // 打谁
     BuffTypeEnum buff = BuffTypeEnum::VULNERABLE;   // APPLY_BUFF 专用：哪种 buff
+};
+
+/** @brief 卡牌效果的工厂函数。
+ *  @details 卡表里用它们构造 CardEffect，只写语义、不用记字段顺序：
+ *  @code
+ *  {Effects::damage(8), Effects::applyBuff(BuffTypeEnum::VULNERABLE, 2)}
+ *  {Effects::damage(5, 2)}                                // 5 伤害打两段
+ *  {Effects::damage(2, 4, CardTargetEnum::ALL_ENEMIES)}   // 全体 2 伤害打四段
+ *  {Effects::loseHealth(2), Effects::damage(15)}          // 失去 2 生命，打 15
+ *  @endcode
+ *
+ *  @note 每个工厂自带合理的默认 target：damage 默认打选中敌人，
+ *        loseHealth 默认打自己——它是代价，不是攻击。
+ */
+struct Effects {
+    // 造成伤害。hits > 1 就是多段，例如「双重质询」= damage(5, 2)。
+    static constexpr CardEffect damage(
+        int amount, int hits = 1,
+        CardTargetEnum target = CardTargetEnum::ENEMY) {
+        return CardEffect{CardEffectEnum::DAMAGE, amount, hits, target};
+    }
+
+    // 获得缓存。
+    static constexpr CardEffect block(int amount) {
+        return CardEffect{CardEffectEnum::BLOCK, amount};
+    }
+
+    // 抽牌。
+    static constexpr CardEffect draw(int count) {
+        return CardEffect{CardEffectEnum::DRAW, count};
+    }
+
+    // 失去生命。默认目标是自己：它是代价，不是攻击。
+    static constexpr CardEffect loseHealth(
+        int amount, CardTargetEnum target = CardTargetEnum::SELF) {
+        return CardEffect{CardEffectEnum::LOSE_HEALTH, amount, 1, target};
+    }
+
+    // 获得算力。
+    static constexpr CardEffect gainEnergy(int amount) {
+        return CardEffect{CardEffectEnum::GAIN_ENERGY, amount};
+    }
+
+    // 回复额度。
+    static constexpr CardEffect heal(int amount) {
+        return CardEffect{CardEffectEnum::HEAL, amount};
+    }
+
+    // 施加 buff。target 决定给自己（力量/敏捷）还是给敌人（易伤/虚弱）。
+    static constexpr CardEffect applyBuff(
+        BuffTypeEnum type, int stacks,
+        CardTargetEnum target = CardTargetEnum::ENEMY) {
+        return CardEffect{CardEffectEnum::APPLY_BUFF, stacks, 1, target, type};
+    }
+
+    // 什么都不做。状态牌用。
+    static constexpr CardEffect nothing() {
+        return CardEffect{CardEffectEnum::NOTHING};
+    }
 };
 
 /**
