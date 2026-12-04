@@ -4,6 +4,7 @@
 #include "core/cards/Card.h"
 #include "core/route/EncounterDirector.h"
 #include "core/route/RouteMap.h"
+#include "save/SaveData.h"
 
 #include <array>
 #include <functional>
@@ -29,6 +30,9 @@ class RouteMapScene : public cocos2d::Scene {
     bool init() override;
     void onEnter() override;
 
+    //@brief 从存档恢复。
+    static cocos2d::Scene* createFromSave();
+
 
    private:
     using RoomOption = std::pair<std::string, std::function<void()>>;
@@ -48,6 +52,9 @@ class RouteMapScene : public cocos2d::Scene {
                   const char* description,
                   const char* art,
                   std::vector<RoomOption> options);
+    void saveGame();
+    //@brief 从存档数据恢复状态。返回 false 表示数据不合法
+    bool restoreFromSave(const SaveData& data);
 
     std::uint32_t seed = 0;
     std::mt19937 random;
@@ -80,4 +87,7 @@ class RouteMapScene : public cocos2d::Scene {
     cocos2d::DrawNode* lines = nullptr;
     RouteTopbar* topbar = nullptr;
     cocos2d::Label* progress = nullptr;
+    SavePosition position = SavePosition::MAP;
+    bool pendingRewardResume = false;//加载存档后要补弹一个'待领取的奖励'弹窗"
+    
 };
