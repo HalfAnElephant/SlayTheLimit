@@ -4,6 +4,7 @@
 #ifndef SLAY_THE_LIMIT_CORE_ROLES_ENEMIES_ENEMY_H
 #define SLAY_THE_LIMIT_CORE_ROLES_ENEMIES_ENEMY_H
 
+#include <optional>
 #include <random>
 #include <string>
 #include <vector>
@@ -131,6 +132,21 @@ class Intent {
      */
     static Intent stun();
 
+    /** @brief 沉睡：这一回合什么都不做，只是文案叫「沉睡」。
+     *
+     *  和眩晕是同一个种类（都走 STUN 的执行分支），区别只在意图栏显示的字。
+     *  遗留巨像第 1 回合用它跳过开场。
+     */
+    static Intent sleep();
+
+    /** @brief 不行动，意图栏显示 label。
+     *
+     *  眩晕、沉睡都是它的特例；暂时没实现的招式也用它占位，
+     *  这样玩家至少能看到「它这一回合叫什么、但不做事」，
+     *  而不是意图栏一片空白。
+     */
+    static Intent skipTurn(const char* label);
+
     // ---- 查询 ----
     IntentTypeEnum getKind() const { return kind; }
     bool isNone() const { return kind == IntentTypeEnum::NONE; }
@@ -185,6 +201,11 @@ class Intent {
     CardIdEnum card = CardIdEnum::SLIME;  // ADD_CARD 专用：洗入哪张牌
     int cardCount = 0;  // ATTACK_AND_ADD_CARD 专用：洗入几张
     MonsterIdEnum monster = MonsterIdEnum::BIT_NIBBLER;  // SUMMON 专用：召唤谁
+
+    // STUN 专用：意图栏显示的字。nullptr 表示用默认的「眩晕」。
+    // 加这个字段是因为「沉睡」和「眩晕」执行完全相同，
+    // 只有玩家看到的文案不一样，没必要为此拆成两种意图种类。
+    const char* label = nullptr;
 };
 
 /** @brief 敌方单位：在 BaseRole 之上增加“意图”和每回合的行动。
@@ -239,6 +260,28 @@ class Enemy : public BaseRole {
      */
     virtual void onRevive() {}
 
+    /** @brief 玩家打出了一张牌。默认什么都不做。
+     *
+     *  给「缓慢」这类要看本回合出牌数的特性用。
+     *  由 BattleField::recordCardPlayed 统一广播，怪物不用自己找战场，
+     *  也不用在构造时拿一个 BattleField 引用（那会带来生命周期问题）。
+     *
+     *  只广播给存活单位：尸体不再吃任何状态。
+     */
+    virtual void onCardPlayed() {}
+
+    /** @brief 取走亡语：阵亡时该召唤谁。没有亡语返回 std::nullopt。
+     *
+     *  「取走」而不是「查询」：取过就清空，所以同一只怪只会召唤一次。
+     *  BattleField::resolveDeaths 每回合都会扫一遍尸体，
+     *  如果是纯查询，尸体每回合都会再召唤一只。
+     *
+     *  用 optional 而不是给 MonsterIdEnum 加一个 NONE：
+     *  那个枚举是按号段分档的（1xxx Boss、12xx 小怪），
+     *  塞一个 0 进去会破坏「编号即档次」这条约定。
+     */
+    std::optional<MonsterIdEnum> takeDeathSummon();
+
     // 本回合意图，永远是有效对象；isNone() 表示还没决定。
     const Intent& getCurrentIntent() const { return intent; }
 
@@ -265,8 +308,18 @@ class Enemy : public BaseRole {
     // 派生类在 rollIntent() 里用它公布意图。
     void setIntent(Intent next) { intent = next; }
 
+    /** @brief 声明亡语：阵亡时召唤谁。在构造函数里调一次。
+     *
+     *  只声明不执行——真正的召唤由战场在安全的时机统一结算，
+     *  因为召唤会让 byPosition 变长，而声明点往往在掉血的最内层。
+     */
+    void setDeathSummon(MonsterIdEnum monster) { deathSummon = monster; }
+
    private:
     Intent intent;  // 本回合意图：默认 NONE
+
+    // 亡语：阵亡时要召唤的怪物。取走即清空。
+    std::optional<MonsterIdEnum> deathSummon;
 };
 
 #endif  // SLAY_THE_LIMIT_CORE_ROLES_ENEMIES_ENEMY_H

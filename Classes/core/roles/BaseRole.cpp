@@ -19,10 +19,13 @@
 #include "core/roles/enemies/noise_overgrowth/InkPhantomRole.h"
 #include "core/roles/enemies/noise_overgrowth/KinFollowerRole.h"
 #include "core/roles/enemies/noise_overgrowth/KinPriestRole.h"
+#include "core/roles/enemies/noise_overgrowth/LegacyColossusRole.h"
 #include "core/roles/enemies/noise_overgrowth/LogSlimeMediumRole.h"
 #include "core/roles/enemies/noise_overgrowth/LogSlimeSmallRole.h"
 #include "core/roles/enemies/noise_overgrowth/RequestNoiseSwarmRole.h"
 #include "core/roles/enemies/noise_overgrowth/PatrolRaptorRole.h"
+#include "core/roles/enemies/noise_overgrowth/ParasiteProcessRole.h"
+#include "core/roles/enemies/noise_overgrowth/ProtocolBeastRole.h"
 #include "core/roles/enemies/noise_overgrowth/QuantizationBeetleRole.h"
 #include "core/roles/enemies/noise_overgrowth/ScraperAssassinRole.h"
 #include "core/roles/enemies/noise_overgrowth/ScraperAxeRole.h"
@@ -69,6 +72,11 @@ void BaseRole::applyDamage(int amount) {
     health -= applySlippery(hpLoss);
     if (health < 0)
         health = 0;  // 不允许负数血量
+
+    // 掉完血再通知。放在这里而不是 takeDamage 里，
+    // 是因为 takeFixedDamage（荆棘、固定伤害）也走这条路，
+    // 阈值判定不该区分伤害从哪来。
+    onHealthLost();
 }
 
 int BaseRole::applySlippery(int hpLoss) {
@@ -106,6 +114,9 @@ void BaseRole::loseHealth(int amount) {
     health -= amount;
     if (health < 0)
         health = 0;
+
+    // 中毒、紧缠这类掉血同样可能把怪物推过阶段阈值，所以也要通知。
+    onHealthLost();
 }
 
 void BaseRole::dealDamage(BaseRole& target, int amount) {
@@ -362,6 +373,13 @@ std::unique_ptr<BaseRole> createRole(RoleIdEnum id, std::mt19937& random) {
             return std::make_unique<PatrolRaptorRole>(
                 rollInRange(random, PatrolRaptorRole::MIN_MAX_HEALTH,
                             PatrolRaptorRole::MAX_MAX_HEALTH));
+        case RoleIdEnum::LEGACY_COLOSSUS:
+            // 血量固定 127，不掷点：设计稿写死，精英战要能复现。
+            return std::make_unique<LegacyColossusRole>();
+        case RoleIdEnum::PARASITE_PROCESS:
+            return std::make_unique<ParasiteProcessRole>(
+                rollInRange(random, ParasiteProcessRole::MIN_MAX_HEALTH,
+                            ParasiteProcessRole::MAX_MAX_HEALTH));
         case RoleIdEnum::FERAL_PARSER:
             return std::make_unique<FeralParserRole>(
                 rollInRange(random, FeralParserRole::MIN_MAX_HEALTH,
@@ -410,6 +428,9 @@ std::unique_ptr<BaseRole> createRole(RoleIdEnum id, std::mt19937& random) {
             return std::make_unique<WrigglerProcessRole>(
                 rollInRange(random, WrigglerProcessRole::MIN_MAX_HEALTH,
                             WrigglerProcessRole::MAX_MAX_HEALTH));
+        case RoleIdEnum::PROTOCOL_BEAST:
+            // Boss 血量固定 252，不掷点：这样同一场 Boss 战可以复现。
+            return std::make_unique<ProtocolBeastRole>();
         case RoleIdEnum::KIN_PRIEST:
             // Boss 血量固定，不掷点：这样同一场 Boss 战可以复现。
             return std::make_unique<KinPriestRole>(KinPriestRole::MAX_HEALTH);

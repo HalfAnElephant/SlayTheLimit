@@ -48,10 +48,13 @@ enum class RoleIdEnum {
     KIN_FOLLOWER = 1251,         // 同族信徒（爪牙）
 
     // ---- 噪声密林 · 精英 ----
-    PATROL_RAPTOR = 1012,  // 巡检猛禽
+    LEGACY_COLOSSUS = 1011,  // 遗留巨像
+    PATROL_RAPTOR = 1012,    // 巡检猛禽
+    PARASITE_PROCESS = 1013,  // 寄生进程
 
     // ---- 噪声密林 · Boss ----
     // 编号比精英小，但这里按「小怪 / 精英 / Boss」分段，方便对照遭遇表。
+    PROTOCOL_BEAST = 1001,  // 协议巨兽
     KIN_PRIEST = 1002,   // 同族神官（「同源集群」遭遇的主位）
     INK_PHANTOM = 1003,  // 墨影幻灵
 };
@@ -179,17 +182,33 @@ class BaseRole {
     // 只有派生类能调用。
     BaseRole(RoleIdEnum id, std::string name, int maxHealth);
 
+    /** @brief 守方修正：易伤 ×3/2。
+     *  只关心「我受到的伤害」，和谁打的无关——这正是易伤该在的位置：
+     *  放在这里，所有伤害来源都会自动经过，不会漏。
+     *
+     *  是虚函数，而且放在 protected：
+     *  派生类可以覆盖它来加自己独有的受伤规则（如遗留巨像的「缓慢」），
+     *  也可以在覆盖里显式调 BaseRole::modifyIncomingDamage 先拿到易伤后的值。
+     *  对外仍然只暴露 takeDamage，不让调用方绕过结算流程。
+     */
+    virtual int modifyIncomingDamage(int amount) const;
+
+    /** @brief 额度真正减少之后调用。默认什么都不做。
+     *
+     *  给「血量降到某个阈值就改变行为」的怪物用（协议巨兽的阶段二）。
+     *  只在实际掉血时触发：伤害全被格挡吃掉、或者数值为 0 都不会走到这里。
+     *
+     *  在这里删 buff 是安全的：tickBuffs 遍历的是容器副本，
+     *  所以从中毒回调里一路调到这里也不会踩迭代器。
+     *  但不要在实现里做重活——它位于每一次掉血的最内层。
+     */
+    virtual void onHealthLost() {}
+
    private:
     /** @brief 攻方修正：力量 +N，虚弱 ×3/4。
      *  只关心「我打出去的伤害」，和对面有什么 buff 无关。
      */
     int modifyOutgoingDamage(int amount) const;
-
-    /** @brief 守方修正：易伤 ×3/2。
-     *  只关心「我受到的伤害」，和谁打的无关——这正是易伤该在的位置：
-     *  放在这里，所有伤害来源都会自动经过，不会漏。
-     */
-    int modifyIncomingDamage(int amount) const;
 
     // 找不到返回 nullptr。同名 buff 只会有一份，层数都记在这一份上。
     // 查找一条 buff。施加者已经倒下的「绑定型」buff 一律当作不存在，

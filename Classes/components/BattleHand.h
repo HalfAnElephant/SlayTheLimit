@@ -86,9 +86,12 @@ class BattleHand : public cocos2d::Node {
         for (std::size_t handIndex = 0; handIndex < cards.size(); ++handIndex) {
             const Card& card = getCard(cards[handIndex]);
             // 用 getCardCost 而不是 card.cost：缠结会让攻击牌多花 1 费。
+            // canPlayMoreCards 是昏眩的上限：已经打满允许的张数后，
+            // 剩下的牌一律变灰，哪怕算力还够、费用是 0。
             // 这里和 tryPlayCard 必须一致，否则卡片会亮着却打不出去。
             const bool playable =
-                !battleOver && player.canAfford(battle.getCardCost(handIndex));
+                !battleOver && player.canAfford(battle.getCardCost(handIndex)) &&
+                battle.canPlayMoreCards();
             auto* button =
                 CardButton::create(card, playable, handIndex, onCardClicked);
             if (!button) {

@@ -63,7 +63,24 @@ class Battle {
     /** @brief 造一个随机种子，给不关心复现的调用方用。 */
     static std::uint32_t makeRandomSeed();
 
+    /** @brief 玩家角色的可变引用。
+     *
+     *  只给「战前布置」和测试用，比如手工挂一层昏眩来验证出牌上限。
+     *  正常战斗流程里玩家状态都该由 Battle 自己改，
+     *  别拿它当后门直接调血量。
+     */
+    BasePlayerRole& getPlayer() { return playerRole; }
     const BasePlayerRole& getPlayer() const { return playerRole; }
+
+    /** @brief 玩家本回合打出了几张牌。新回合开始时归零。 */
+    int getCardsPlayedThisTurn() const {
+        return field.getCardsPlayedThisTurn(playerRole);
+    }
+
+    /** @brief 玩家整场战斗打出了几张牌。本场战斗内不清零。 */
+    int getCardsPlayedTotal() const {
+        return field.getCardsPlayedTotal(playerRole);
+    }
 
     // 主位敌人。单怪战斗就是它；多怪战斗请改用 getEnemies()。
     const BaseRole& getEnemy() const { return field.getEnemyAt(0); }
@@ -73,6 +90,13 @@ class Battle {
 
     const std::vector<Enemy*>& getEnemies() const { return field.getEnemies(); }
     int getEnemyCount() const { return field.getEnemyCount(); }
+
+    /** @brief 战场阵容的版本号，每变一次加一。
+     *
+     *  视图用它判断要不要重建立绘：光比数量发现不了
+     *  「尸体被召唤物顶替」——那种情况数量是不变的。
+     */
+    int getEnemyGeneration() const { return field.getGeneration(); }
 
     Enemy& getEnemyAt(int index) { return field.getEnemyAt(index); }
     const Enemy& getEnemyAt(int index) const { return field.getEnemyAt(index); }
@@ -102,6 +126,19 @@ class Battle {
         // 同源集群里打死两只信徒不算赢，只要神官还站着战斗就得继续。
         return field.isCleared();
     }
+
+    /** @brief 昏眩生效时，一回合最多能打出几张牌。 */
+    static constexpr int DAZE_CARD_LIMIT = 1;
+
+    /** @brief 本回合还能不能再打一张牌。
+     *
+     *  昏眩生效时上限降到 DAZE_CARD_LIMIT，其余情况不限。
+     *  tryPlayCard 和手牌变灰都读它，保证「亮着就能打、灰着就打不出去」。
+     *
+     *  判据是「本回合已经打出的张数」而不是剩余算力：
+     *  昏眩限制的是出牌次数，0 费的牌也照样打不出去。
+     */
+    bool canPlayMoreCards() const;
 
     /** @brief 打出一张手牌。
      *

@@ -62,6 +62,39 @@ const BuffInfo BUFF_TABLE[] = {
     // 于是缠结完整地活到玩家下一个回合，那个回合结束时才减掉。
     {BuffTypeEnum::ENTANGLE, "缠结", "攻击牌耗能 +1，持续 X 回合",
      BuffTimingEnum::PASSIVE, true, true},
+    // 缓慢：层数直接就是百分点，打一张牌叠 10 层 = 伤害 +10%。
+    //
+    // 它不按回合衰减（decays = false），因为「本回合」的界定不在 buff 手里：
+    // 遗留巨像在自己的 rollIntent 里 removeBuff 归零，出牌时由 onCardPlayed 加层。
+    // 这样 buff 只是显示用的账本，倍率由巨像自己在 modifyIncomingDamage 里乘。
+    //
+    // 为什么不靠 decays 自动掉层：玩家一回合可能打 0 张也可能打 5 张，
+    // 「每轮减一层」根本表达不了「归零」，只能由施加方重置。
+    {BuffTypeEnum::SLOW, "缓慢", "本回合玩家每打出一张牌，受到的攻击伤害 +10%",
+     BuffTimingEnum::PASSIVE, false, true},
+    // 横冲直撞：协议巨兽阶段一的闸门。
+    //
+    // 它的层数不是「效果强度」，而是阶段切换的阈值——额度降到层数以下，
+    // 巨兽就被击晕并进入阶段二。所以它不衰减（decays = false），
+    // 也不是负面状态（debuff = false，人工制品不该挡它）。
+    //
+    // 判定写在 ProtocolBeastRole::onHealthLost 里，这个 buff 只负责把
+    // 当前阈值显示出来，并让判定有一个统一的取值来源。
+    {BuffTypeEnum::CRASH, "横冲直撞", "额度降到层数以下时被击晕，进入阶段二",
+     BuffTimingEnum::PASSIVE, false, false},
+    // 昏眩：本回合只能打出 1 张牌。协议巨兽阶段二的「野兽咆哮」用它。
+    //
+    // 层数 = 持续回合数，不是「允许打几张」。张数上限写死在
+    // Battle::DAZE_CARD_LIMIT，否则「昏眩 2」会变成能打 2 张，
+    // 层数越多反而越轻。
+    //
+    // decays = true：它只压一个回合，回合末由 decayBuffs 自然掉光。
+    // 施加发生在敌方阶段，靠 addBuff 的 fresh 参数躲过当轮末那次减层，
+    // 正好活到玩家的下一个回合。
+    //
+    // debuff = true：人工制品能挡掉它，和易伤、虚弱一致。
+    {BuffTypeEnum::DAZE, "昏眩", "本回合只能打出 1 张牌",
+     BuffTimingEnum::PASSIVE, true, true},
 };
 
 }  // namespace

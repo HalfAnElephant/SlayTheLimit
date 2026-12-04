@@ -255,6 +255,13 @@ bool Battle::tryPlayCard(std::size_t handIndex, int target) {
         return false;
     }
 
+    // 昏眩：本回合已经打满允许的张数，后面的牌一律打不出去。
+    // 同样放在扣费之前——被限制住的牌不该先扣一次能量。
+    // 手牌 UI 读的是同一个函数，所以「灰着」和「打不出去」永远一致。
+    if (!canPlayMoreCards()) {
+        return false;
+    }
+
     // 走 getCardCost 而不是 card.cost：缠结会让攻击牌多花 1 费。
     // 手牌 UI 用的是同一个函数，两边不会打架。
     if (!playerRole.spendEnergy(getCardCost(handIndex))) {
@@ -262,6 +269,10 @@ bool Battle::tryPlayCard(std::size_t handIndex, int target) {
     }
 
     hand.erase(hand.begin() + handIndex);  // 使用手牌
+
+    // 牌已经离开了手牌，就算「打出去了」——后面的效果结算再长也不影响计数。
+    // 本回合数给「缓慢 / 昏眩」这类看牌数的招式用，整场数给结算面板用。
+    field.recordCardPlayed(playerRole);
 
     // 按卡表里写的顺序逐条执行。
     // 顺序是有意义的：「裁定」先造成伤害再上易伤；反过来写的话，
@@ -278,7 +289,27 @@ bool Battle::tryPlayCard(std::size_t handIndex, int target) {
     } else {
         discardPile.push_back(id);
     }
+
+    // 亡语结算：这张牌可能把带「寄生物」的单位打死了，
+    // 它的召唤物必须在这里上场。
+    // 不能等到回合结束——isOver() 只看「场上还有没有活着的非爪牙」，
+    // 尸体那一下会被误判成清场，战斗直接结束，召唤就白写了。
+    field.resolveDeaths();
     return true;
+}
+
+/**
+ * @brief 本回合还能不能再打一张牌。
+ * @details 只有昏眩会压低上限：它生效时一回合只能打 DAZE_CARD_LIMIT 张。
+ *          判据是「本回合已打出的张数」而不是算力，
+ *          因为昏眩限制的是出牌次数——0 费的牌也照样打不出去。
+ * @note 纯查询，不推进任何状态：手牌 UI 每次刷新都会调它。
+ */
+bool Battle::canPlayMoreCards() const {
+    if (!playerRole.hasBuff(BuffTypeEnum::DAZE)) {
+        return true;
+    }
+    return field.getCardsPlayedThisTurn(playerRole) < DAZE_CARD_LIMIT;
 }
 
 /**
@@ -373,6 +404,11 @@ void Battle::endTurn() {
     // 这样本轮敌人打过来时玩家的易伤还在，N 层正好覆盖 N 次攻击。
     playerRole.decayBuffs();
 
+    // 敌人阶段也可能有单位阵亡：荆棘反伤、以及它自己身上的中毒。
+    // 必须在 ++field.turn 之前结算——召唤物要赶上下一回合的掷意图，
+    // 否则它会在场上白躺一整回合才有动作。
+    field.resolveDeaths();
+
     if (playerRole.isAlive()) {
         ++field.turn;
         startTurn();
@@ -455,6 +491,9 @@ void Battle::drawCards(int count) {
  * @note 抽牌堆用尽时洗入弃牌堆。两堆均为空时停止抽牌。
  */
 void Battle::startTurn() {
+    // 新回合从「零张牌」开始算。整场累计不清，那是跨回合的统计。
+    field.resetTurnCardCounts();
+
     // 中毒在这里扣血，且无视格挡，所以必须放在 clearBlock 之前——
     // 其实顺序不影响结果（中毒不看格挡），但语义上更清楚。
     playerRole.tickBuffs(BuffTimingEnum::TURN_START);

@@ -18,12 +18,24 @@ constexpr EnemySlot KINDRED_SLOTS[] = {
     {MonsterIdEnum::KIN_FOLLOWER, 2},
 };
 
+constexpr EnemySlot PROTOCOL_BEAST_SLOTS[] = {
+    {MonsterIdEnum::PROTOCOL_BEAST, 0},
+};
+
 constexpr EnemySlot VANTOM_SLOTS[] = {
     {MonsterIdEnum::INK_PHANTOM, 0},
 };
 
 constexpr EnemySlot BYRDONIS_SLOTS[] = {
     {MonsterIdEnum::PATROL_RAPTOR, 0},
+};
+
+constexpr EnemySlot LEGACY_COLOSSUS_SLOTS[] = {
+    {MonsterIdEnum::LEGACY_COLOSSUS, 0},
+};
+
+constexpr EnemySlot PARASITE_PROCESS_SLOTS[] = {
+    {MonsterIdEnum::PARASITE_PROCESS, 0},
 };
 
 constexpr EnemySlot LONE_NIBBIT_SLOTS[] = {
@@ -138,14 +150,20 @@ std::vector<EnemySlot> resolveStranglerAndFriend(std::mt19937& random) {
 
 const EncounterInfo ENCOUNTER_TABLE[] = {
     // ---- Boss：1001-1009 ----
+    {EncounterIdEnum::PROTOCOL_BEAST, 1001, "协议巨兽", MonsterTierEnum::BOSS,
+     PROTOCOL_BEAST_SLOTS},
     {EncounterIdEnum::THE_KINDRED, 1002, "同源集群", MonsterTierEnum::BOSS,
      KINDRED_SLOTS},
     {EncounterIdEnum::VANTOM, 1003, "墨影幻灵", MonsterTierEnum::BOSS,
      VANTOM_SLOTS},
 
     // ---- 精英：1011-1099 ----
+    {EncounterIdEnum::LEGACY_COLOSSUS, 1011, "遗留巨像", MonsterTierEnum::ELITE,
+     LEGACY_COLOSSUS_SLOTS},
     {EncounterIdEnum::BYRDONIS, 1012, "巡检猛禽", MonsterTierEnum::ELITE,
      BYRDONIS_SLOTS},
+    {EncounterIdEnum::PARASITE_PROCESS, 1013, "寄生进程",
+     MonsterTierEnum::ELITE, PARASITE_PROCESS_SLOTS},
 
     // ---- 弱怪池：2001-2099 ----
     {EncounterIdEnum::LONE_NIBBIT, 2001, "独行小啃兽", MonsterTierEnum::NORMAL,
@@ -214,13 +232,16 @@ constexpr EncounterIdEnum STRONG_POOL[] = {
     EncounterIdEnum::HALLUCINATION_FOGCAP,
 };
 
-// 精英池：原版 3 个，遗留巨像和寄生进程未实现，暂只有巡检猛禽。
+// 精英池：原版 3 个，已全部实现。
 constexpr EncounterIdEnum ELITE_POOL[] = {
+    EncounterIdEnum::LEGACY_COLOSSUS,
     EncounterIdEnum::BYRDONIS,
+    EncounterIdEnum::PARASITE_PROCESS,
 };
 
-// Boss 池：原版 3 个，协议巨兽未实现。
+// Boss 池：原版 3 个，已全部实现。
 constexpr EncounterIdEnum BOSS_POOL[] = {
+    EncounterIdEnum::PROTOCOL_BEAST,
     EncounterIdEnum::THE_KINDRED,
     EncounterIdEnum::VANTOM,
 };

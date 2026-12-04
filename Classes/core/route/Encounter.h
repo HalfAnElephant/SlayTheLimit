@@ -20,11 +20,14 @@
  */
 enum class EncounterIdEnum : int {
     // ---- Boss ----
-    THE_KINDRED = 1002,  // 同源集群：同族神官 + 同族信徒 ×2
-    VANTOM = 1003,       // 墨影幻灵：单挑
+    PROTOCOL_BEAST = 1001,  // 协议巨兽：单挑
+    THE_KINDRED = 1002,     // 同源集群：同族神官 + 同族信徒 ×2
+    VANTOM = 1003,          // 墨影幻灵：单挑
 
     // ---- 精英 ----
-    BYRDONIS = 1012,  // 巡检猛禽：单挑
+    LEGACY_COLOSSUS = 1011,  // 遗留巨像：单挑
+    BYRDONIS = 1012,         // 巡检猛禽：单挑
+    PARASITE_PROCESS = 1013,  // 寄生进程：单挑（死后召唤蠕虫进程）
 
     // ---- 弱怪池 ----
     LONE_NIBBIT = 2001,         // 独行小啃兽
