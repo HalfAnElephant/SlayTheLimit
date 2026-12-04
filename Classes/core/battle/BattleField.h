@@ -64,11 +64,32 @@ class BattleField {
      */
     Enemy& summon(MonsterIdEnum monster);
 
+    /** @brief 结算亡语：阵亡单位退场，召唤物顶替它的站位。
+     *
+     *  扫一遍全体敌人，取走每具尸体的亡语并就地召唤。
+     *  没有亡语的尸体原样留在战场上（视图显示「已倒下」），
+     *  因为普通敌人倒下后仍要占着站位给玩家看清战果。
+     *
+     *  为什么是「顶替」而不是「追加到末尾」：
+     *  站位号会被已经掷好的意图引用（DEFEND 的 slot），
+     *  顶替不会让任何其他单位的下标变化，那些意图就仍然指向原来那只。
+     *
+     *  重复调用是安全的：亡语取走即清空，同一具尸体只会召唤一次。
+     */
+    void resolveDeaths();
+
     // ---- 查询 ----
 
     int getEnemyCount() const {
         return static_cast<int>(byPosition.size());
     }
+
+    /** @brief 战场阵容的版本号，每变一次加一。
+     *
+     *  视图靠它判断要不要重建立绘。光看数量不够：
+     *  「尸体被召唤物顶替」时数量不变，但立绘必须换人。
+     */
+    int getGeneration() const { return generation; }
 
     Enemy& getEnemyAt(int index);
     const Enemy& getEnemyAt(int index) const;
@@ -81,7 +102,32 @@ class BattleField {
     const std::vector<BasePlayerRole*>& getPlayers() const { return players; }
 
     /** @brief 额外加一个玩家。目前只有多玩家测试会用，正式流程是单人。 */
-    void addPlayer(BasePlayerRole& extra) { players.push_back(&extra); }
+    void addPlayer(BasePlayerRole& extra) {
+        players.push_back(&extra);
+        cardCounts.emplace_back();  // 计数表和 players 一一对应，必须同步长
+    }
+
+    // ---- 出牌计数 ----
+
+    /** @brief 记一次出牌。由 Battle::tryPlayCard 在出牌成功后调用。
+     *
+     *  同时累加「本回合」和「整场」两个计数。
+     *  传进来的角色必须在这个战场上，否则抛 std::invalid_argument——
+     *  记错人比不记更糟，宁可当场报错。
+     */
+    void recordCardPlayed(const BasePlayerRole& who);
+
+    /** @brief 这名角色本回合打出了几张牌。回合开始时归零。 */
+    int getCardsPlayedThisTurn(const BasePlayerRole& who) const;
+
+    /** @brief 这名角色整场战斗打出了几张牌。整场不清零。 */
+    int getCardsPlayedTotal(const BasePlayerRole& who) const;
+
+    /** @brief 新回合开始：把所有人的「本回合出牌数」清零。
+     *
+     *  整场累计不动——那是跨回合的统计，清掉就没意义了。
+     */
+    void resetTurnCardCounts();
 
     std::mt19937* getRandomEngine() { return random; }
 
@@ -122,6 +168,24 @@ class BattleField {
     int turn = 1;
 
    private:
+    // 每名玩家的出牌计数，和 players 同下标一一对应。
+    //
+    // 为什么放在战场而不是 Battle：
+    //   「这一回合已经打了几张」是场上事实，敌人的招式要读它
+    //   （缓慢按出牌数叠增伤、昏眩限制本回合出牌数），
+    //   而 rollIntent / Intent::execute 只拿得到 BattleField。
+    struct PlayerCardCount {
+        int thisTurn = 0;  // 本回合已打出的张数，startTurn 时清零
+        int total = 0;     // 整场累计，本场战斗内不清零
+    };
+
+    std::vector<PlayerCardCount> cardCounts;
+
+    /** @brief 找玩家在 players 里的下标，找不到返回 -1。
+     *  玩家数量是个位数，线性查找足够，也不用额外维护哈希表。
+     */
+    int indexOfPlayer(const BasePlayerRole& who) const;
+
     // 拥有对象。byPosition 里都是指向这里的裸指针。
     std::vector<std::unique_ptr<BaseRole>> storage;
 
@@ -129,6 +193,9 @@ class BattleField {
     std::vector<Enemy*> byPosition;
 
     std::vector<BasePlayerRole*> players;
+
+    // 阵容版本号，见 getGeneration()。只在「场上有哪些单位」变化时自增。
+    int generation = 0;
 
     BasePlayerRole* player = nullptr;
     std::mt19937* random = nullptr;

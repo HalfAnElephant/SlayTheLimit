@@ -66,6 +66,14 @@ class BattleView : public cocos2d::Node {
     // 场上所有敌人，按站位号从小到大（0 号位在主位）。
     std::vector<EnemyWidget> enemyWidgets;
 
+    // 上次重建立绘时战场的阵容版本号。
+    // 只比数量是不够的：「尸体被召唤物顶替」时数量不变，但立绘必须换人。
+    int lastEnemyGeneration = -1;
+
+    // 战斗结束后的回调。原来是「结束回合」lambda 的捕获项，
+    // 现在结束回合抽成了成员函数，捕获项就得有个落脚的地方。
+    std::function<void(bool, int)> onBattleFinishedCallback;
+
     // 当前锁定的目标下标。攻击牌打的就是它。
     int selectedTarget = 0;
 
@@ -181,64 +189,9 @@ class BattleView : public cocos2d::Node {
         addChild(statusLabel, 2);
 
         canReturnToMap = static_cast<bool>(onBattleFinished);
+        onBattleFinishedCallback = onBattleFinished;
         endTurnButton =
-            EndTurnButton::create([this, &battle, onBattleFinished] {
-                if (battle.isOver()) {
-                    // 战斗结束后，玩家点击「继续」或「战斗奖励」按钮时触发回调。
-                    if (canReturnToMap && animations.empty()) {
-                        canReturnToMap = false;
-                        endTurnButton->setEnabled(false);
-                        onBattleFinished(battle.getPlayer().isAlive(),
-                                         battle.getPlayer().getHealth());
-                    }
-                    return;
-                }
-                // 先把每个敌人这回合要做什么记下来：
-                // endTurn() 执行完意图就被清空了，事后再读就什么都没有。
-                std::vector<std::pair<int, const char*>> actions;
-                for (int i = 0; i < battle.getEnemyCount(); ++i) {
-                    const auto& foe = battle.getEnemyAt(i);
-                    if (!foe.isAlive()) {
-                        continue;
-                    }
-                    const auto kind = foe.getCurrentIntent().getKind();
-                    if (kind == Intent::IntentTypeEnum::NONE) {
-                        continue;
-                    }
-                    actions.emplace_back(i,
-                                         isAttackIntent(kind) ? "attack" : "skill");
-                }
-
-                const int previousHealth = battle.getPlayer().getHealth();
-                battle.endTurn();
-                const bool wasIdle = animations.empty();
-                const auto& player = battle.getPlayer();
-                bool playerReactionQueued = false;
-                for (const auto& [index, action] : actions) {
-                    if (index >= 0 &&
-                        index < static_cast<int>(enemyWidgets.size())) {
-                        AnimatedRoleSprite* target = nullptr;
-                        if (!playerReactionQueued &&
-                            player.getHealth() < previousHealth) {
-                            target = roleSprite;
-                            playerReactionQueued = true;
-                        }
-                        animations.push_back({enemyWidgets[index].sprite, action,
-                                              target, player.isAlive()});
-                    }
-                }
-                if (!playerReactionQueued && player.getHealth() < previousHealth) {
-                    animations.push_back(
-                        {roleSprite, player.isAlive() ? "hurt" : "die", nullptr,
-                         player.isAlive(),
-                         player.isAlive() ? Playback::ONCE_THEN_IDLE
-                                          : Playback::ONCE});
-                }
-                if (wasIdle && !animations.empty()) {
-                    playNextAnimation(battle);
-                }
-                refresh(battle);
-            });
+            EndTurnButton::create([this, &battle] { finishPlayerTurn(battle); });
         if (!endTurnButton) {
             return false;
         }
@@ -367,9 +320,12 @@ class BattleView : public cocos2d::Node {
         const bool battleOver = battle.isOver();
         topBar->setHealth(player.getHealth());
 
-        // 敌人数量变了（召唤、或召唤出来的爪牙复活）就整体重排界面。
+        // 敌人阵容变了就整体重排界面：数量变化（召唤、爪牙复活），
+        // 或者「尸体被召唤物顶替」——后者数量不变，只能靠版本号发现。
         // 站位是按数量均分的，只补一个新立绘会让位置全错。
-        if (battle.getEnemyCount() != static_cast<int>(enemyWidgets.size())) {
+        if (battle.getEnemyCount() != static_cast<int>(enemyWidgets.size()) ||
+            battle.getEnemyGeneration() != lastEnemyGeneration) {
+            lastEnemyGeneration = battle.getEnemyGeneration();
             destroyEnemyWidgets();
             if (!buildEnemyWidgets(battle, getContentSize())) {
                 return;
@@ -425,6 +381,13 @@ class BattleView : public cocos2d::Node {
 
         std::string status = "算力 " + std::to_string(player.getEnergy()) +
                              "    格挡 " + std::to_string(player.getBlock());
+        // 昏眩生效时手牌会全部变灰，这里说明原因——
+        // 否则玩家会以为是算力不够，怎么等也等不回来。
+        // 换行而不是接在后面：这一行很长，接上去会横向盖住敌人那半边。
+        // 只在生效时出现，不是常驻的 buff 条。
+        if (!battleOver && player.hasBuff(BuffTypeEnum::DAZE)) {
+            status += "\n昏眩：本回合只能打出 1 张牌";
+        }
         if (battleOver) {
             status += player.isAlive() ? "\n战斗胜利" : "\n战斗失败";
         }
@@ -450,6 +413,81 @@ class BattleView : public cocos2d::Node {
                 foe.isAlive());
             refresh(battle);
         });
+    }
+
+    /** @brief 结束玩家回合：执行敌人意图，并把该播的动画排进队列。
+     *
+     *  原来这段是「结束回合」按钮的 lambda。抽成成员函数是为了让昏眩能复用：
+     *  打完那张被允许的牌、动画一播完，就自动走这条路，
+     *  和玩家亲手点按钮完全等价——包括战斗结束后的「继续」处理。
+     */
+    void finishPlayerTurn(Battle& battle) {
+        if (battle.isOver()) {
+            // 战斗结束后，玩家点击「继续」或「战斗奖励」按钮时触发回调。
+            if (canReturnToMap && animations.empty()) {
+                canReturnToMap = false;
+                endTurnButton->setEnabled(false);
+                onBattleFinishedCallback(battle.getPlayer().isAlive(),
+                                         battle.getPlayer().getHealth());
+            }
+            return;
+        }
+
+        // 先把每个敌人这回合要做什么记下来：
+        // endTurn() 执行完意图就被清空了，事后再读就什么都没有。
+        std::vector<std::pair<int, const char*>> actions;
+        for (int i = 0; i < battle.getEnemyCount(); ++i) {
+            const auto& foe = battle.getEnemyAt(i);
+            if (!foe.isAlive()) {
+                continue;
+            }
+            const auto kind = foe.getCurrentIntent().getKind();
+            if (kind == Intent::IntentTypeEnum::NONE) {
+                continue;
+            }
+            actions.emplace_back(i, isAttackIntent(kind) ? "attack" : "skill");
+        }
+
+        const int previousHealth = battle.getPlayer().getHealth();
+        battle.endTurn();
+        const bool wasIdle = animations.empty();
+        const auto& player = battle.getPlayer();
+        bool playerReactionQueued = false;
+        for (const auto& [index, action] : actions) {
+            if (index >= 0 && index < static_cast<int>(enemyWidgets.size())) {
+                AnimatedRoleSprite* target = nullptr;
+                if (!playerReactionQueued &&
+                    player.getHealth() < previousHealth) {
+                    target = roleSprite;
+                    playerReactionQueued = true;
+                }
+                animations.push_back({enemyWidgets[index].sprite, action, target,
+                                      player.isAlive()});
+            }
+        }
+        if (!playerReactionQueued && player.getHealth() < previousHealth) {
+            animations.push_back(
+                {roleSprite, player.isAlive() ? "hurt" : "die", nullptr,
+                 player.isAlive(),
+                 player.isAlive() ? Playback::ONCE_THEN_IDLE : Playback::ONCE});
+        }
+        if (wasIdle && !animations.empty()) {
+            playNextAnimation(battle);
+        }
+        refresh(battle);
+    }
+
+    /** @brief 这一回合是不是该被昏眩强制收尾了。
+     *
+     *  条件是「昏眩还在」且「已经打满允许的张数」。
+     *  只在这张牌的动画全部播完之后才问，所以玩家总能先看到
+     *  自己这一下的结果（伤害数字、敌人倒下），再进入敌方阶段。
+     */
+    bool shouldAutoEndTurn(const Battle& battle) const {
+        if (!battle.getPlayer().hasBuff(BuffTypeEnum::DAZE)) {
+            return false;
+        }
+        return battle.getCardsPlayedThisTurn() >= Battle::DAZE_CARD_LIMIT;
     }
 
     void queueAnimations(Battle& battle,
@@ -505,6 +543,16 @@ class BattleView : public cocos2d::Node {
             playNextAnimation(battle);
         } else if (battle.isOver()) {
             endTurnButton->setEnabled(canReturnToMap);
+        } else if (shouldAutoEndTurn(battle)) {
+            // 昏眩：这张牌打出去，这一回合就结束了。
+            //
+            // 必须等动画播完再收尾。如果在 tryPlayCard 里直接 endTurn()，
+            // 敌人动作会先于玩家的攻击动画执行——玩家看到的是
+            // 「我还没打出去，血却先少了」。
+            //
+            // 这里 animations 已经空了，finishPlayerTurn 会重新排队敌方动作，
+            // 和玩家亲手点「结束回合」走的是同一条路。
+            finishPlayerTurn(battle);
         }
     }
 };

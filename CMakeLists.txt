@@ -70,7 +70,10 @@ list(APPEND GAME_SOURCE
      Classes/core/roles/enemies/noise_overgrowth/ContextCrawlerRole.cpp
      Classes/core/roles/enemies/noise_overgrowth/RequestNoiseSwarmRole.cpp
      Classes/core/roles/enemies/noise_overgrowth/BugSporeRole.cpp
+     Classes/core/roles/enemies/noise_overgrowth/ParasiteProcessRole.cpp
      Classes/core/roles/enemies/noise_overgrowth/PatrolRaptorRole.cpp
+     Classes/core/roles/enemies/noise_overgrowth/ProtocolBeastRole.cpp
+     Classes/core/roles/enemies/noise_overgrowth/LegacyColossusRole.cpp
      Classes/core/roles/enemies/noise_overgrowth/InkPhantomRole.cpp
      Classes/core/roles/enemies/noise_overgrowth/KinPriestRole.cpp
      Classes/core/roles/enemies/noise_overgrowth/KinFollowerRole.cpp
@@ -119,7 +122,10 @@ list(APPEND GAME_HEADER
      Classes/core/roles/enemies/noise_overgrowth/ContextCrawlerRole.h
      Classes/core/roles/enemies/noise_overgrowth/RequestNoiseSwarmRole.h
      Classes/core/roles/enemies/noise_overgrowth/BugSporeRole.h
+     Classes/core/roles/enemies/noise_overgrowth/ParasiteProcessRole.h
      Classes/core/roles/enemies/noise_overgrowth/PatrolRaptorRole.h
+     Classes/core/roles/enemies/noise_overgrowth/ProtocolBeastRole.h
+     Classes/core/roles/enemies/noise_overgrowth/LegacyColossusRole.h
      Classes/core/roles/enemies/noise_overgrowth/InkPhantomRole.h
      Classes/core/roles/enemies/noise_overgrowth/KinPriestRole.h
      Classes/core/roles/enemies/noise_overgrowth/KinFollowerRole.h

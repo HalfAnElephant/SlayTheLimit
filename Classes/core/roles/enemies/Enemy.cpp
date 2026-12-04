@@ -104,8 +104,19 @@ Intent Intent::summon(MonsterIdEnum monster) {
 
 Intent Intent::stun() {
     // 眩晕不带任何数值：它唯一的作用就是让 execute 什么都不做。
-    // 没有额外字段要填，三个参数都留 0。
+    // label 留空，describe 会用默认的「眩晕」。
     return Intent(IntentTypeEnum::STUN, 0, 0);
+}
+
+Intent Intent::sleep() {
+    // 和眩晕共用执行分支，只换意图栏上的字。
+    return skipTurn("沉睡");
+}
+
+Intent Intent::skipTurn(const char* label) {
+    Intent intent(IntentTypeEnum::STUN, 0, 0);
+    intent.label = label;
+    return intent;
 }
 
 std::string Intent::describe() const {
@@ -162,7 +173,9 @@ std::string Intent::describe() const {
         case IntentTypeEnum::STUN:
             // 把「不行动」写清楚，否则玩家会以为是漏了意图。
             // 顺带和手牌里的「晕眩」区分开：那个是卡，这个是状态。
-            return "眩晕（本回合不行动）";
+            // 标签可覆盖：沉睡走的是同一个分支，只是换了个说法。
+            return std::string(label != nullptr ? label : "眩晕") +
+                   "（本回合不行动）";
         case IntentTypeEnum::NONE:
             break;
     }
@@ -348,4 +361,11 @@ void Enemy::takeTurn(BattleField& field) {
     }
 
     intent = Intent{};  // 本回合意图已消耗，清空
+}
+
+std::optional<MonsterIdEnum> Enemy::takeDeathSummon() {
+    // exchange 一步完成「读出旧值」和「写入空」。
+    // 分成「先读再清」两句的话，中间一旦抛异常就会留下
+    // 「读过但没清」的状态，那只怪会被召唤第二次。
+    return std::exchange(deathSummon, std::nullopt);
 }

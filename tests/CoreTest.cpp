@@ -201,7 +201,7 @@ int main() {
     }
     require(getWeakPool().size() == 4, "weak pool mirrors the original four");
     require(getStrongPool().size() == 12, "strong pool is complete");
-    require(getBossPool().size() == 2, "boss pool is missing only the Beast");
+    require(getBossPool().size() == 3, "boss pool is complete");
 
     // 抽签袋：不放回，抽空了才重置。
     {
@@ -440,5 +440,323 @@ int main() {
         require(wriggler2.getCurrentIntent().getKind() ==
                     Intent::IntentTypeEnum::ADD_CARD_AND_BUFF,
                 "slot 1 opens with wriggle");
+    }
+
+    // 出牌计数：本回合数和整场累计分开记，回合切换只清前者。
+    {
+        const int fullHealth = createRole(RoleIdEnum::CLAUDE)->getMaxHealth();
+        const std::vector<CardIdEnum> deck(5, CardIdEnum::CLAUDE_STRIKE);
+        Battle battle{RoleIdEnum::BIT_NIBBLER, deck, fullHealth, 31};
+
+        require(battle.getCardsPlayedThisTurn() == 0,
+                "turn counter starts at zero");
+        require(battle.getCardsPlayedTotal() == 0,
+                "total counter starts at zero");
+
+        require(battle.tryPlayCard(0, 0), "first card is played");
+        require(battle.getCardsPlayedThisTurn() == 1,
+                "turn counter follows the play");
+        require(battle.getCardsPlayedTotal() == 1,
+                "total counter follows the play");
+
+        require(battle.tryPlayCard(0, 0), "second card is played");
+        require(battle.getCardsPlayedThisTurn() == 2, "turn counter counts up");
+        require(battle.getCardsPlayedTotal() == 2, "total counter counts up");
+
+        // 新回合：本回合数归零，整场累计接着走。
+        battle.endTurn();
+        require(battle.getCardsPlayedThisTurn() == 0,
+                "a new turn resets the turn counter");
+        require(battle.getCardsPlayedTotal() == 2,
+                "the total counter survives the turn");
+
+        require(battle.tryPlayCard(0, 0), "a card in the next turn is played");
+        require(battle.getCardsPlayedThisTurn() == 1,
+                "turn counter restarts from one");
+        require(battle.getCardsPlayedTotal() == 3, "total keeps accumulating");
+    }
+
+    // 遗留巨像：沉睡 → 苏醒 → 斩击 三拍开场。
+    {
+        const int fullHealth = createRole(RoleIdEnum::CLAUDE)->getMaxHealth();
+        const std::vector<CardIdEnum> deck(5, CardIdEnum::CLAUDE_STRIKE);
+        Battle battle{EncounterIdEnum::LEGACY_COLOSSUS, deck, fullHealth, 5};
+
+        require(battle.getEnemyCount() == 1, "the colossus enters alone");
+        require(battle.getEnemyAt(0).getMaxHealth() == 127,
+                "the colossus has a fixed 127 hp");
+
+        // 第 1 回合：沉睡。文案要和眩晕区分开。
+        require(battle.getEnemyIntent().getKind() ==
+                    Intent::IntentTypeEnum::STUN,
+                "the colossus sleeps on turn 1");
+        require(battle.getEnemyIntent().describe().find("沉睡") !=
+                    std::string::npos,
+                "the HUD says sleep, not stun");
+
+        const int before = battle.getPlayer().getHealth();
+        battle.endTurn();
+        require(battle.getPlayer().getHealth() == before,
+                "sleeping deals no damage");
+        require(battle.getEnemyAt(0).getBuffStacks(BuffTypeEnum::STRENGTH) == 0,
+                "strength only arrives with the awakening");
+
+        // 第 2 回合：苏醒。涨 10 点力量，本回合仍然不攻击。
+        require(battle.getEnemyIntent().getKind() ==
+                    Intent::IntentTypeEnum::BUFF,
+                "turn 2 is the awakening buff");
+        battle.endTurn();
+        require(battle.getEnemyAt(0).getBuffStacks(BuffTypeEnum::STRENGTH) == 10,
+                "it wakes up with 10 strength");
+        require(battle.getPlayer().getHealth() == before,
+                "awakening deals no damage");
+
+        // 第 3 回合起：斩击。13 基础 + 10 力量 = 23。
+        require(battle.getEnemyIntent().getKind() ==
+                    Intent::IntentTypeEnum::ATTACK,
+                "turn 3 is a slash");
+        battle.endTurn();
+        require(battle.getPlayer().getHealth() == before - 23,
+                "slash hits for 23 with the strength bonus");
+    }
+
+    // 缓慢：本回合每打出一张牌，巨像受到的攻击伤害 +10%。
+    // 层数直接就是百分点，所以打两张是 20 层。
+    {
+        const int fullHealth = createRole(RoleIdEnum::CLAUDE)->getMaxHealth();
+        const std::vector<CardIdEnum> deck(5, CardIdEnum::CLAUDE_STRIKE);
+        Battle battle{EncounterIdEnum::LEGACY_COLOSSUS, deck, fullHealth, 5};
+        Enemy& colossus = battle.getEnemyAt(0);
+
+        // 一张牌都没打：10 点就是 10 点，也不该有缓慢图标。
+        colossus.takeDamage(10);
+        require(colossus.getHealth() == 127 - 10, "no cards, no slow bonus");
+        require(!colossus.hasBuff(BuffTypeEnum::SLOW),
+                "slow is not shown before any card");
+
+        // 打两张：10 + 10 = 20 层，也就是 +20%。
+        require(battle.tryPlayCard(0, 0), "first card is played");
+        require(colossus.getBuffStacks(BuffTypeEnum::SLOW) == 10,
+                "one card is ten percent");
+        require(battle.tryPlayCard(0, 0), "second card is played");
+        require(colossus.getBuffStacks(BuffTypeEnum::SLOW) == 20,
+                "two cards are twenty percent");
+
+        // 10 点 × 1.2 = 12 点。
+        const int hp = colossus.getHealth();
+        colossus.takeDamage(10);
+        require(colossus.getHealth() == hp - 12,
+                "twenty percent turns 10 into 12");
+
+        // 新回合归零：缓慢是「本回合」的加成，不该带到下一回合。
+        battle.endTurn();
+        require(!colossus.hasBuff(BuffTypeEnum::SLOW),
+                "a new turn clears the slow bonus");
+    }
+
+    // 协议巨兽：跺地 → 横冲直撞 → 打到阈值以下当场转阶段。
+    {
+        const int fullHealth = createRole(RoleIdEnum::CLAUDE)->getMaxHealth();
+        const std::vector<CardIdEnum> deck(5, CardIdEnum::CLAUDE_STRIKE);
+        Battle battle{EncounterIdEnum::PROTOCOL_BEAST, deck, fullHealth, 11};
+        Enemy& beast = battle.getEnemyAt(0);
+
+        require(beast.getMaxHealth() == 252, "the beast has 252 hp");
+
+        // 第 1 回合：跺地，立起闸门，不打人。
+        const int before = battle.getPlayer().getHealth();
+        battle.endTurn();
+        require(beast.getBuffStacks(BuffTypeEnum::CRASH) == 150,
+                "stamp raises the crash gate");
+        require(battle.getPlayer().getHealth() == before,
+                "stamp deals no damage");
+
+        // 第 2 回合：横冲直撞，18 伤害 + 2 力量。
+        require(battle.getEnemyIntent().getKind() ==
+                    Intent::IntentTypeEnum::ATTACK_AND_BUFF,
+                "turn 2 is a plow");
+        battle.endTurn();
+        require(battle.getPlayer().getHealth() == before - 18,
+                "plow hits for 18");
+        require(beast.getBuffStacks(BuffTypeEnum::STRENGTH) == 2,
+                "plow adds 2 strength");
+
+        // 打到阈值以下：当场转阶段，不用等到下个回合。
+        beast.loseHealth(beast.getHealth() - 140);  // 压到 140 <= 150
+        require(beast.getCurrentIntent().getKind() ==
+                    Intent::IntentTypeEnum::STUN,
+                "crossing the gate stuns it right away");
+        require(beast.getBuffStacks(BuffTypeEnum::STRENGTH) == 0,
+                "phase two clears the strength");
+        require(!beast.hasBuff(BuffTypeEnum::CRASH),
+                "the crash gate is gone");
+
+        // 这一回合它真的不动。
+        battle.endTurn();
+        require(battle.getPlayer().getHealth() == before - 18,
+                "the stun cancels its action");
+
+        // 阶段二第一拍：野兽咆哮，给玩家上昏眩。
+        require(battle.getEnemyIntent().getKind() ==
+                    Intent::IntentTypeEnum::BUFF,
+                "phase two opens with the roar");
+        require(battle.getEnemyIntent().getBuffType() == BuffTypeEnum::DAZE,
+                "the roar applies daze");
+
+        // 第二拍：踩踏 15。
+        battle.endTurn();  // 咆哮执行
+        require(battle.getPlayer().hasBuff(BuffTypeEnum::DAZE),
+                "the roar lands daze on the player");
+        require(battle.getEnemyIntent().getKind() ==
+                    Intent::IntentTypeEnum::ATTACK,
+                "the beat after the roar is a stomp");
+        battle.endTurn();
+        require(battle.getPlayer().getHealth() == before - 18 - 15,
+                "stomp hits for 15");
+
+        // 昏眩只压一个回合：踩踏这一轮过完就该掉了。
+        require(!battle.getPlayer().hasBuff(BuffTypeEnum::DAZE),
+                "daze only lasts one turn");
+
+        // 第三拍：碾碎 17 伤害 + 3 力量（力量是这一下之后才涨的）。
+        require(battle.getEnemyIntent().getKind() ==
+                    Intent::IntentTypeEnum::ATTACK_AND_BUFF,
+                "the third beat is a crush");
+        battle.endTurn();
+        require(battle.getPlayer().getHealth() == before - 18 - 15 - 17,
+                "crush hits for 17 before the strength arrives");
+        require(beast.getBuffStacks(BuffTypeEnum::STRENGTH) == 3,
+                "crush adds 3 strength");
+    }
+
+    // 寄生进程：感染 ↔ 甩动 交替，死后召唤蠕虫进程顶替站位。
+    {
+        const int fullHealth = createRole(RoleIdEnum::CLAUDE)->getMaxHealth();
+        const std::vector<CardIdEnum> deck(5, CardIdEnum::CLAUDE_STRIKE);
+        Battle battle{EncounterIdEnum::PARASITE_PROCESS, deck, fullHealth, 23};
+        Enemy& parasite = battle.getEnemyAt(0);
+
+        // 额度掷点在 61-64 之间。
+        require(parasite.getMaxHealth() >= 61 && parasite.getMaxHealth() <= 64,
+                "the parasite rolls 61-64 hp");
+
+        // 第 1 回合：感染，往弃牌堆塞 3 张。
+        require(battle.getEnemyIntent().getKind() ==
+                    Intent::IntentTypeEnum::ADD_CARD,
+                "turn 1 shuffles infections");
+
+        // 第 2 回合：甩动 4×4。
+        battle.endTurn();
+        // 多段攻击没有独立种类：它就是 ATTACK，段数记在 hits 上。
+        // 4×4 和 16 的区别正是这个段数，所以两条都要断言。
+        require(battle.getEnemyIntent().getKind() ==
+                    Intent::IntentTypeEnum::ATTACK,
+                "turn 2 is a fling");
+        require(battle.getEnemyIntent().getHits() == 4,
+                "a fling is four separate hits");
+
+        // 结算前先数一下手里有几张「感染」：上一回合塞进弃牌堆的那 3 张
+        // 已经洗回来了，它们回合结束各掉 3 点，会和甩动的伤害混在一起。
+        // 不把这份代价单独算进去，断言就会写死成一个错的数字。
+        int infectionsInHand = 0;
+        for (const CardIdEnum card : battle.getHand()) {
+            if (card == CardIdEnum::INFECTION) {
+                ++infectionsInHand;
+            }
+        }
+        const int before = battle.getPlayer().getHealth();
+        battle.endTurn();
+        require(battle.getPlayer().getHealth() ==
+                    before - 16 - 3 * infectionsInHand,
+                "a fling hits 4 times for 4");
+
+        // 打死它：蠕虫爬出来顶替它的站位，战斗不算结束。
+        // 先压到 3 点，再打一张 6 点的牌收掉——走真正的出牌路径，
+        // 这样才会经过 tryPlayCard 里的亡语结算。
+        parasite.loseHealth(parasite.getHealth() - 3);
+        require(parasite.isAlive(), "still standing at 3 hp");
+
+        const int generationBefore = battle.getEnemyGeneration();
+
+        // 手牌里混着「感染」（不可打出），不能直接打 0 号位。
+        // 先找一张能打的「审慎反击」——它 1 费 6 点，正好收掉剩 3 点的残血。
+        int strikeIndex = -1;
+        for (int i = 0; i < static_cast<int>(battle.getHand().size()); ++i) {
+            if (battle.getHand()[i] == CardIdEnum::CLAUDE_STRIKE) {
+                strikeIndex = i;
+                break;
+            }
+        }
+        require(strikeIndex >= 0, "a strike is in hand");
+        require(battle.tryPlayCard(strikeIndex, 0),
+                "the finishing card is played");
+        require(!parasite.isAlive(), "the parasite dies");
+
+        // 尸体退场、召唤物顶替：数量不变，所以只能靠版本号发现换人了。
+        require(battle.getEnemyCount() == 1,
+                "the corpse is replaced, not stacked");
+        require(!battle.isOver(),
+                "killing the parasite does not end the fight");
+        require(battle.getEnemyGeneration() != generationBefore,
+                "replacing the corpse bumps the generation");
+
+        Enemy& wriggler = battle.getEnemyAt(0);
+        require(wriggler.getId() == RoleIdEnum::WRIGGLER_PROCESS,
+                "the wriggler takes the corpse's slot");
+        require(wriggler.getCurrentIntent().getKind() ==
+                    Intent::IntentTypeEnum::STUN,
+                "the wriggler enters stunned");
+
+        // 亡语只触发一次：尸体还躺在 storage 里，但不会再召唤。
+        battle.endTurn();
+        require(battle.getEnemyCount() == 1,
+                "the corpse does not summon again");
+
+        // 打掉蠕虫才算赢。
+        wriggler.loseHealth(wriggler.getHealth());
+        require(battle.isOver(), "the fight ends when the wriggler dies");
+    }
+
+    // 昏眩：一回合只能打出 1 张牌。
+    {
+        const int fullHealth = createRole(RoleIdEnum::CLAUDE)->getMaxHealth();
+        const std::vector<CardIdEnum> deck(10, CardIdEnum::CLAUDE_STRIKE);
+        Battle battle{EncounterIdEnum::LONE_NIBBIT, deck, fullHealth, 31};
+
+        // 直接挂上昏眩，模拟「上一回合被野兽咆哮」。
+        //
+        // fresh 传 false：真实流程里那层是敌方阶段加的、当轮末已经被
+        // fresh 保护过一轮了，到玩家回合开始时它就是个普通的旧 buff。
+        // 这里传 true 会让它多活一轮，断言「一回合后消失」就会挂。
+        battle.getPlayer().addBuff(BuffTypeEnum::DAZE, 1);
+
+        require(battle.canPlayMoreCards(), "one card is still allowed");
+        require(battle.tryPlayCard(0, 0), "the first card goes through");
+        require(!battle.canPlayMoreCards(), "the second card is locked");
+
+        // 算力还剩 2 点，足够再打一张 1 费的牌，
+        // 所以打不出去只可能是昏眩拦的，不是没能量。
+        require(battle.getPlayer().getEnergy() > 0,
+                "the lock is not an energy problem");
+        require(!battle.tryPlayCard(0, 0),
+                "the lock is enforced, not just visual");
+
+        // 回合结束后自然掉光。
+        battle.endTurn();
+        require(!battle.getPlayer().hasBuff(BuffTypeEnum::DAZE),
+                "daze wears off after one turn");
+        require(battle.canPlayMoreCards(), "the limit is lifted");
+    }
+
+    // 人工制品能挡掉昏眩：它是 debuff，和易伤、虚弱一样。
+    {
+        const int fullHealth = createRole(RoleIdEnum::CLAUDE)->getMaxHealth();
+        const std::vector<CardIdEnum> deck(5, CardIdEnum::CLAUDE_STRIKE);
+        Battle battle{EncounterIdEnum::LONE_NIBBIT, deck, fullHealth, 37};
+        battle.getPlayer().addBuff(BuffTypeEnum::ARTIFACT, 1, nullptr, true);
+        battle.getPlayer().addBuff(BuffTypeEnum::DAZE, 1, nullptr, true);
+        require(!battle.getPlayer().hasBuff(BuffTypeEnum::DAZE),
+                "artifact blocks daze");
+        require(battle.canPlayMoreCards(), "a blocked daze does not limit");
     }
 }
