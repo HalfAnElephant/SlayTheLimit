@@ -39,5 +39,8 @@ std::string ThrottleVineRole::getSpritePath() const {
 }
 
 const char* ThrottleVineRole::getAnimationFile() const {
-    return "";  // 没有专属帧动画，走静态立绘
+    // 有专属帧动画，五套齐全。
+    // 静态立绘仍然保留：动画文件缺失时 AnimatedRoleSprite 会退回它。
+    return "characters/enemies/noise_overgrowth/ThrottleVine/sheets/"
+           "animations.plist";
 }
