@@ -4,14 +4,39 @@
 
 namespace{
     constexpr const char* kSaveKey = "slay_the_limit_save";
+
+    // UserDefault::getInstance() 在存档文件创建失败时会返回 nullptr
+    // （目录无写权限、磁盘满、内存不足都会走到这条路径）。
+    // 缓存一次失败，避免每次调用都重试建文件。
+    bool storageUnavailable = false;
+
+    cocos2d::UserDefault* store() {
+        if (storageUnavailable) {
+            return nullptr;
+        }
+        auto* instance = cocos2d::UserDefault::getInstance();
+        if (instance == nullptr) {
+            storageUnavailable = true;
+            cocos2d::log("SaveStore: UserDefault unavailable, saving disabled");
+        }
+        return instance;
+    }
 }//namespace
 
 bool SaveStore::isSaved() {
-    return cocos2d::UserDefault::getInstance()->getStringForKey(kSaveKey, "").size() > 0;//读键的大小，空串=> 没有存档
+    auto* instance = store();
+    if (instance == nullptr) {
+        return false;//没有存储就没有存档
+    }
+    return instance->getStringForKey(kSaveKey, "").size() > 0;//读键的大小，空串=> 没有存档
 }
 
 bool SaveStore::load(SaveData& out){
-    const std::string text = cocos2d::UserDefault::getInstance()->getStringForKey(kSaveKey, "");
+    auto* instance = store();
+    if (instance == nullptr) {
+        return false;
+    }
+    const std::string text = instance->getStringForKey(kSaveKey, "");
     if (text.empty()) {
         return false;
     }
@@ -19,13 +44,20 @@ bool SaveStore::load(SaveData& out){
 }
 
 bool SaveStore::save(const SaveData& data){
-    const std::string text = data.serialize();
-    cocos2d::UserDefault::getInstance()->setStringForKey(kSaveKey, text);
-    cocos2d::UserDefault::getInstance()->flush();//提前强制写入在文件，防止直接关游戏丢档
+    auto* instance = store();
+    if (instance == nullptr) {
+        return false;
+    }
+    instance->setStringForKey(kSaveKey, data.serialize());
+    instance->flush();//提前强制写入在文件，防止直接关游戏丢档
     return true;
 }
 
 void SaveStore::clear(){
-    cocos2d::UserDefault::getInstance()->setStringForKey(kSaveKey, "");
-    cocos2d::UserDefault::getInstance()->flush();//提前强制清空文件
+    auto* instance = store();
+    if (instance == nullptr) {
+        return;
+    }
+    instance->setStringForKey(kSaveKey, "");
+    instance->flush();//提前强制清空文件
 }
