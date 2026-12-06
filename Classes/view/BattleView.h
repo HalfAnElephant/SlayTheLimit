@@ -158,6 +158,35 @@ class BattleView : public cocos2d::Node {
                 keyboard, this);
         }
 
+        // ===== 调试作弊：按 K 直接判定战斗胜利 =====
+        // 走的是「战斗奖励」按钮背后同一段收尾逻辑，但绕开了按钮本身的可用性判断。
+        //
+        // 为什么不把敌人血量清零：那样要经过 refresh()，而结束回合按钮的可用性
+        // 由 `canReturnToMap && animations.empty()` 把关，finishPlayerTurn 里也有
+        // 同样的判断。只要按键时还有动画在播，按钮就会停在禁用状态，点不动。
+        // 直接调回调则完全不碰战斗状态和动画队列，也就没有这类时序问题。
+        //
+        // 正式发布前删除本段即可，不牵连任何现有代码。
+        auto cheatListener = cocos2d::EventListenerKeyboard::create();
+        cheatListener->onKeyPressed = [this, &battle](
+                                          cocos2d::EventKeyboard::KeyCode key,
+                                          cocos2d::Event*) {
+            if (key != cocos2d::EventKeyboard::KeyCode::KEY_K) {
+                return;
+            }
+            // 没有结算回调，或战斗已经结束，都不处理，避免重复结算。
+            if (!canReturnToMap || battle.isOver()) {
+                return;
+            }
+            // 与 finishPlayerTurn 里「战斗结束」分支保持一致的收尾：
+            // 先关掉回调开关再触发，防止连按 K 触发两次结算。
+            canReturnToMap = false;
+            endTurnButton->setEnabled(false);
+            onBattleFinishedCallback(true, battle.getPlayer().getHealth());
+        };
+        getEventDispatcher()->addEventListenerWithSceneGraphPriority(
+            cheatListener, this);
+
         // 管理角色
         roleSprite->setScale(0.6f);
         const float leftExtent = roleSprite->getLeftExtent();
