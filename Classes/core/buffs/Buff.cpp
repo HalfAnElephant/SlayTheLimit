@@ -51,7 +51,7 @@ const BuffInfo BUFF_TABLE[] = {
     // 紧缠：和缩小一样绑定施加者，但它是「每回合结束时掉血」，
     // 所以 timing 是 TURN_END、decays 为 false——它不随时间掉层，只跟施加者死活走。
     // 层数会累加：缠身每 2 回合上 3 层，缠得越久掉血越快。
-    {BuffTypeEnum::CONSTRICT, "紧缠", "回合结束时失去等同层数的生命，直到施加者死亡",
+    {BuffTypeEnum::CONSTRICT, "紧缠", "回合末失去等同层数的额度。吸血虫恢复实际吸取量，施加者死亡后解除",
      BuffTimingEnum::TURN_END, false, true, true, true},
     // 缠结：攻击牌 +1 费。和「紧缠」是两回事——紧缠是掉血，缠结是加费。
     // decays = true，层数就是剩余回合数。
@@ -95,6 +95,8 @@ const BuffInfo BUFF_TABLE[] = {
     // debuff = true：人工制品能挡掉它，和易伤、虚弱一致。
     {BuffTypeEnum::DAZE, "昏眩", "本回合只能打出 1 张牌",
      BuffTimingEnum::PASSIVE, true, true},
+    {BuffTypeEnum::BUFFER, "缓冲", "抵消下一次额度损失",
+     BuffTimingEnum::PASSIVE, false, false},
 };
 
 }  // namespace
@@ -161,7 +163,11 @@ void Buff::trigger(BaseRole& owner) const {
             // 和中毒一样走 loseHealth 而不是 takeDamage——紧缠无视格挡，也不吃易伤。
             // 两者的区别只有触发时机（中毒在回合开始，紧缠在回合结束），
             // 以及紧缠绑定施加者：吸血虫一死，这条状态立刻失效。
-            owner.loseHealth(stacks);
+            if (source && source->getId()==RoleIdEnum::TOKEN_LEECH && source->isAlive()) {
+                const int before=owner.getHealth();
+                owner.loseHealth(stacks);
+                source->heal(before-owner.getHealth());
+            } else owner.loseHealth(stacks);
             return;
 
         case BuffTypeEnum::VULNERABLE:
@@ -174,6 +180,11 @@ void Buff::trigger(BaseRole& owner) const {
         case BuffTypeEnum::SLIPPERY:
         case BuffTypeEnum::ENTANGLE:
         case BuffTypeEnum::ARTIFACT:
+        case BuffTypeEnum::SLOW:
+        case BuffTypeEnum::CRASH:
+        case BuffTypeEnum::DAZE:
+        case BuffTypeEnum::BUFFER:
+        case BuffTypeEnum::COUNT:
             // 查询式 buff：没有「到点了做点什么」这回事，
             // 它们的逻辑分别在 BaseRole 的伤害修正和格挡修正里。
             return;

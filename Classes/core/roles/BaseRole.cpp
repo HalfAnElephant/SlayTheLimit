@@ -6,6 +6,7 @@
 #include <utility>
 
 // 工厂是唯一需要认识所有具体角色的地方。
+#include "core/roles/enemies/ChapterEnemy.h"
 #include "core/roles/enemies/noise_overgrowth/BitNibblerRole.h"
 #include "core/roles/enemies/noise_overgrowth/CacheSlimeMediumRole.h"
 #include "core/roles/enemies/noise_overgrowth/CacheSlimeSmallRole.h"
@@ -69,6 +70,7 @@ void BaseRole::applyDamage(int amount) {
     const int hpLoss = amount - absorbed;
     if (hpLoss <= 0)
         return;  // 全被格挡吃掉，没有失去生命，不消耗滑溜
+    if (Buff* buffer = findBuff(BuffTypeEnum::BUFFER)) { buffer->decay(); return; }
     health -= applySlippery(hpLoss);
     if (health < 0)
         health = 0;  // 不允许负数血量
@@ -94,8 +96,11 @@ int BaseRole::applySlippery(int hpLoss) {
 }
 
 void BaseRole::addBlock(int amount) {
-    if (amount <= 0)
-        return;
+    block += blockGain(amount);
+}
+
+int BaseRole::blockGain(int amount) const {
+    if (amount <= 0) return 0;
     // 敏捷只加在「获得格挡」这一步，不加在已有格挡上，
     // 所以同一个回合里连续加两次格挡会吃到两次敏捷，这是预期行为。
     int result = amount + getBuffStacks(BuffTypeEnum::DEXTERITY);
@@ -104,12 +109,13 @@ void BaseRole::addBlock(int amount) {
         // 否则 3 点格挡配 1 点敏捷会先被 0.75 打成 2 点再 +1，数值更碎。
         result = result * 3 / 4;
     }
-    block += result;
+    return result;
 }
 
 void BaseRole::loseHealth(int amount) {
     if (amount <= 0)
         return;
+    if (Buff* buffer = findBuff(BuffTypeEnum::BUFFER)) { buffer->decay(); return; }
     // 不查格挡、不查易伤：DOT 走的是另一条通道。
     health -= amount;
     if (health < 0)
@@ -321,6 +327,23 @@ std::unique_ptr<BaseRole> createRole(RoleIdEnum id) {
 
 std::unique_ptr<BaseRole> createRole(RoleIdEnum id, std::mt19937& random) {
     switch (id) {
+        case RoleIdEnum::GATEKEEPER:
+        case RoleIdEnum::MINI_AGENT:
+        case RoleIdEnum::ROGUE_AGENT:
+        case RoleIdEnum::THROTTLE_ENFORCER:
+        case RoleIdEnum::CURATOR:
+        case RoleIdEnum::MEMORY_JUDGE:
+        case RoleIdEnum::CONTEXT_DEVOURER:
+        case RoleIdEnum::HALLUCINATION_ECHO:
+        case RoleIdEnum::SAFETY_REVIEWER:
+        case RoleIdEnum::QUOTA_AUDITOR:
+        case RoleIdEnum::COMPUTE_PLUNDERER:
+        case RoleIdEnum::ISOLATED_AGENT:
+        case RoleIdEnum::CONCURRENT_SCHEDULER:
+        case RoleIdEnum::OVERLOAD_CORE:
+        case RoleIdEnum::THE_LIMIT:
+            return std::make_unique<ChapterEnemy>(id);
+        case RoleIdEnum::ENEMY: throw std::invalid_argument("generic enemy has no battle implementation");
         case RoleIdEnum::DEEP_SEEK:
             return std::make_unique<DeepSeekRole>();
         case RoleIdEnum::GPT:

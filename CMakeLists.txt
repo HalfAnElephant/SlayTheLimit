@@ -27,6 +27,14 @@ cmake_minimum_required(VERSION 3.6)
 
 set(APP_NAME SlayTheLimit)
 
+# Xcode 默认使用 SDK 版本作为系统下限，开发机系统低于 SDK 时 Finder 会拒绝启动。
+# 桌面端保留显式指定的部署目标，本项目默认使用 Xcode 27 支持的 macOS 12 起点。
+if(CMAKE_HOST_APPLE AND (NOT CMAKE_SYSTEM_NAME OR CMAKE_SYSTEM_NAME STREQUAL "Darwin")
+    AND NOT CMAKE_OSX_DEPLOYMENT_TARGET AND NOT DEFINED ENV{MACOSX_DEPLOYMENT_TARGET}
+    AND NOT CMAKE_OSX_SYSROOT MATCHES "iphone|appletv|watch")
+    set(CMAKE_OSX_DEPLOYMENT_TARGET "12.0")
+endif()
+
 project(${APP_NAME})
 
 if(XCODE)
@@ -60,6 +68,7 @@ list(APPEND GAME_SOURCE
      Classes/scenes/BattleScene.cpp
      Classes/scenes/RouteMapScene.cpp
      Classes/core/roles/enemies/Enemy.cpp
+     Classes/core/roles/enemies/ChapterEnemy.cpp
      Classes/core/roles/enemies/MonsterId.cpp
      Classes/core/roles/enemies/noise_overgrowth/BitNibblerRole.cpp
      Classes/core/roles/enemies/noise_overgrowth/CacheSlimeSmallRole.cpp
@@ -91,6 +100,9 @@ list(APPEND GAME_SOURCE
      Classes/core/roles/enemies/noise_overgrowth/TokenLeechRole.cpp
      Classes/core/roles/enemies/noise_overgrowth/WrigglerProcessRole.cpp
      Classes/core/battle/Battle.cpp
+     Classes/core/battle/BattleSnapshot.cpp
+     Classes/core/battle/BattleEffects.cpp
+     Classes/core/cards/GPTCards.cpp
      Classes/core/battle/BattleField.cpp
      Classes/core/buffs/Buff.cpp
      Classes/core/route/RouteMap.cpp
@@ -114,6 +126,7 @@ list(APPEND GAME_HEADER
      Classes/scenes/BattleScene.h
      Classes/scenes/RouteMapScene.h
      Classes/core/roles/enemies/Enemy.h
+     Classes/core/roles/enemies/ChapterEnemy.h
      Classes/core/roles/enemies/MonsterId.h
      Classes/core/roles/enemies/noise_overgrowth/BitNibblerRole.h
      Classes/core/roles/enemies/noise_overgrowth/CacheSlimeSmallRole.h
@@ -162,6 +175,7 @@ list(APPEND GAME_HEADER
      Classes/components/BaseTopbar.h
      Classes/components/HoverListener.h
      Classes/components/BattleHand.h
+     Classes/components/BattleHud.h
      Classes/components/BattleTopbar.h
      Classes/components/EndTurnButton.h
      Classes/components/RouteTopbar.h

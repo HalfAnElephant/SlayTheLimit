@@ -1,19 +1,17 @@
 ﻿#pragma once
 
-#include "2d/CCDrawNode.h"
-#include "2d/CCAnimation.h"
-#include "2d/CCLayer.h"
-#include "base/CCEventListenerCustom.h"
+#include "cocos2d.h"
 #include "components/AnimatedRoleSprite.h"
 #include "components/BattleHand.h"
+#include "components/BattleHud.h"
 #include "components/BattleTopbar.h"
 #include "components/EndTurnButton.h"
+#include "components/HpBar.h"
 #include "components/ToolKits.h"
 #include "core/battle/Battle.h"
 #include "ui/CocosGUI.h"
 
 #include <algorithm>
-#include <cstddef>
 #include <deque>
 #include <functional>
 #include <memory>
@@ -24,564 +22,995 @@
 class BattleView : public cocos2d::Node {
    public:
     static BattleView* create(
-        Battle& battle,
-        const cocos2d::Size& size,
-        const char* backgroundFile,
+        Battle& battle, const cocos2d::Size& size, const char* backgroundFile,
         int credits = 0,
         const std::function<void(bool, int)>& onBattleFinished = {},
-        const std::function<void(int)>& showMap = {}) {
-        // 此处开始
+        const std::function<void(int)>& showMap = {},
+        const std::function<void(const std::string&)>& onStateChanged = {},
+        int hotfixes = 0, const std::function<void()>& onHotfix = {}, int modules = 0) {
         std::unique_ptr<BattleView> view(new BattleView);
-        if (!view->initialize(battle, size, backgroundFile, credits,
-                              onBattleFinished, showMap)) {
-            return nullptr;
-        }
+        if (!view->initialize(battle,size,backgroundFile,credits,onBattleFinished,
+                              showMap,onStateChanged,hotfixes,onHotfix,modules)) return nullptr;
         view->autorelease();
         return view.release();
     }
 
+    void setReturnToTitle(std::function<void()> action) { returnToTitle=std::move(action); }
+
    private:
-    /** @brief 一只敌人在界面上的一整套东西：立绘、文字、选中标记。
-     *
-     *  index 就是 battle.getEnemies() 的下标。enemyWidgets 按 index 升序建，
-     *  所以 enemyWidgets[i].index == i，可以直接拿 index 当下标用。
-     */
-    struct EnemyWidget {
-        int index = 0;
+    using Playback = AnimatedRoleSprite::PlaybackModeEnum;
+    class EnemyWidget {
+       public:
         AnimatedRoleSprite* sprite = nullptr;
-        cocos2d::Label* label = nullptr;
+        cocos2d::Node* intent = nullptr;
+        cocos2d::Node* state = nullptr;
+        HpBar* hp = nullptr;
         cocos2d::DrawNode* marker = nullptr;
-        // 接点击的透明层。存下来是为了重建时能一起删掉——
-        // 召唤会让敌人数量变化，界面必须整体重排。
         cocos2d::ui::Layout* hit = nullptr;
+        cocos2d::DrawNode* shadow = nullptr;
+        bool died = false;
+    };
+    class Reaction {
+       public:
+        AnimatedRoleSprite* target = nullptr;
+        bool alive = true;
+        int healthLost = 0;
+        int blockLost = 0;
+    };
+    class BattleAnimation {
+       public:
+        AnimatedRoleSprite* actor = nullptr;
+        std::string action;
+        std::vector<Reaction> reactions;
+        bool projectile = false;
+        bool impactStarted = false;
+        int selfLoss = 0;
     };
 
     BattleTopBar* topBar = nullptr;
     AnimatedRoleSprite* roleSprite = nullptr;
-    cocos2d::Label* statusLabel = nullptr;
+    HpBar* playerHp = nullptr;
+    cocos2d::Label* energy = nullptr;
+    cocos2d::Node* playerStates = nullptr;
+    cocos2d::DrawNode* aim = nullptr;
+    cocos2d::Label* drawCount = nullptr;
+    cocos2d::Label* discardCount = nullptr;
+    cocos2d::Label* exhaustCount = nullptr;
+    cocos2d::Label* hotfixLabel = nullptr;
+    std::function<void()> returnToTitle;
+    cocos2d::Label* tooltipName = nullptr;
+    cocos2d::Label* tooltip = nullptr;
+    cocos2d::Node* tooltipPanel = nullptr;
+    cocos2d::ui::Scale9Sprite* tooltipPaper = nullptr;
+    cocos2d::Node* hintOwner = nullptr;
     EndTurnButton* endTurnButton = nullptr;
     BattleHand* hand = nullptr;
-    bool canReturnToMap = false;
-
-    // 场上所有敌人，按站位号从小到大（0 号位在主位）。
-    std::vector<EnemyWidget> enemyWidgets;
-
-    // 上次重建立绘时战场的阵容版本号。
-    // 只比数量是不够的：「尸体被召唤物顶替」时数量不变，但立绘必须换人。
-    int lastEnemyGeneration = -1;
-
-    // 战斗结束后的回调。原来是「结束回合」lambda 的捕获项，
-    // 现在结束回合抽成了成员函数，捕获项就得有个落脚的地方。
-    std::function<void(bool, int)> onBattleFinishedCallback;
-
-    // 当前锁定的目标下标。攻击牌打的就是它。
-    int selectedTarget = 0;
-
-    using Playback = AnimatedRoleSprite::PlaybackModeEnum;
-    struct BattleAnimation {
-        AnimatedRoleSprite* actor;
-        const char* action;
-        AnimatedRoleSprite* target;
-        bool targetAlive;
-        Playback actorPlayback = Playback::ONCE_THEN_IDLE;
-    };
+    cocos2d::ui::Button* hotfixButton = nullptr;
+    cocos2d::ui::Button* drawButton = nullptr;
+    cocos2d::ui::Button* discardButton = nullptr;
+    cocos2d::ui::Button* exhaustButton = nullptr;
+    cocos2d::ui::Layout* overlay = nullptr;
+    std::vector<EnemyWidget> enemies;
     std::deque<BattleAnimation> animations;
     int unfinishedActions = 0;
+    int enemyGeneration = -1;
+    int selectedTarget = 0;
+    int pendingCard = -1;
+    int hotfixCount = 0;
+    bool resultAvailable = false;
+    bool playerDied = false;
+    std::function<void(bool,int)> onFinished;
+    std::function<void(const std::string&)> onChanged;
+    std::function<void()> onHotfixUsed;
 
-    /** @brief 这个意图会不会打到玩家。
-     *  只影响播哪个动画：攻击播 attack，其余播 skill。
-     */
-    static bool isAttackIntent(Intent::IntentTypeEnum kind) {
-        return kind == Intent::IntentTypeEnum::ATTACK ||
-               kind == Intent::IntentTypeEnum::ATTACK_AND_DEBUFF ||
-               kind == Intent::IntentTypeEnum::ATTACK_AND_BUFF ||
-               kind == Intent::IntentTypeEnum::ATTACK_AND_ADD_CARD;
+    cocos2d::Label* label(const std::string& text, float size,
+                          cocos2d::Vec2 position, float width = 0,
+                          cocos2d::Color4B color = TOOLKITS::TEXT_COLOR) {
+        auto result = TOOLKITS::addLabel(*this,text,size,position,color,true);
+        if (width > 0) {
+            result->setDimensions(width,0);
+            result->setAlignment(cocos2d::TextHAlignment::CENTER);
+        }
+
+        return result;
     }
 
-    /**
-     * @brief 初始化 BattleView。
-     * @param battle 当前的战斗对象。
-     * @param size 场景的设计尺寸。
-     * @return 如果初始化成功，返回 true；否则返回 false。
-     */
-    bool initialize(Battle& battle,
-                    const cocos2d::Size& size,
-                    const char* backgroundFile,
-                    int credits,
-                    const std::function<void(bool, int)>& onBattleFinished,
-                    const std::function<void(int)>& showMap) {
-        if (!Node::init()) {
-            return false;
-        }
-
-        setContentSize(size);
-        const auto& [width, height] = size;
-
-        TOOLKITS::addBackground(*this, backgroundFile);
-
-        const auto& player = battle.getPlayer();
-        topBar = BattleTopBar::create(player.getHealth(), credits);
-        roleSprite = AnimatedRoleSprite::create(
-            player.getSpritePath(), player.getAnimationFile(), 1.5f);
-        statusLabel = cocos2d::Label::createWithSystemFont("", "Arial", 33);
-        hand = BattleHand::create(size);
-        if (!topBar || !roleSprite || !statusLabel || !hand) {
-            return false;
-        }
-        if (!buildEnemyWidgets(battle, size)) {
-            return false;
-        }
-
-        topBar->setAnchorPoint({0.0f, 1.0f});
-        topBar->setPosition(0.0f, height);
-        addChild(topBar, 10);
-
-        // 显示路线图按钮和快捷键 M，前提是提供了 showMap 回调函数。
-        if (showMap) {
-            const auto openMap = [&battle, showMap] {
-                showMap(battle.getPlayer().getHealth());
-            };
-            if (!TOOLKITS::addTextButton(*this, "路线图 [M]",
-                                         {width - 103.5f, height - 36.0f}, 25.5f,
-                                         openMap, 11)) {
-                return false;
-            }
-            auto keyboard = cocos2d::EventListenerKeyboard::create();
-            keyboard->onKeyPressed = [openMap](
-                                         cocos2d::EventKeyboard::KeyCode key,
-                                         cocos2d::Event*) {
-                if (key == cocos2d::EventKeyboard::KeyCode::KEY_M) {
-                    openMap();
-                }
-            };
-            getEventDispatcher()->addEventListenerWithSceneGraphPriority(
-                keyboard, this);
-        }
-
-        // ===== 调试作弊：按 K 直接判定战斗胜利 =====
-        // 走的是「战斗奖励」按钮背后同一段收尾逻辑，但绕开了按钮本身的可用性判断。
-        //
-        // 为什么不把敌人血量清零：那样要经过 refresh()，而结束回合按钮的可用性
-        // 由 `canReturnToMap && animations.empty()` 把关，finishPlayerTurn 里也有
-        // 同样的判断。只要按键时还有动画在播，按钮就会停在禁用状态，点不动。
-        // 直接调回调则完全不碰战斗状态和动画队列，也就没有这类时序问题。
-        //
-        // 正式发布前删除本段即可，不牵连任何现有代码。
-        auto cheatListener = cocos2d::EventListenerKeyboard::create();
-        cheatListener->onKeyPressed = [this, &battle](
-                                          cocos2d::EventKeyboard::KeyCode key,
-                                          cocos2d::Event*) {
-            if (key != cocos2d::EventKeyboard::KeyCode::KEY_K) {
-                return;
-            }
-            // 没有结算回调，或战斗已经结束，都不处理，避免重复结算。
-            if (!canReturnToMap || battle.isOver()) {
-                return;
-            }
-            // 与 finishPlayerTurn 里「战斗结束」分支保持一致的收尾：
-            // 先关掉回调开关再触发，防止连按 K 触发两次结算。
-            canReturnToMap = false;
-            endTurnButton->setEnabled(false);
-            onBattleFinishedCallback(true, battle.getPlayer().getHealth());
-        };
-        getEventDispatcher()->addEventListenerWithSceneGraphPriority(
-            cheatListener, this);
-
-        // 管理角色
-        roleSprite->setScale(0.6f);
-        const float leftExtent = roleSprite->getLeftExtent();
-        roleSprite->setPosition(24.0f + leftExtent * roleSprite->getScaleX(),
-                                height * 0.45f);
-        addChild(roleSprite, 1);
-
-        // 监听动画帧显示事件，以便在敌人攻击时触发受击动画。
-        auto impactListener = cocos2d::EventListenerCustom::create(
-            AnimationFrameDisplayedNotification,
-            [this, &battle](cocos2d::EventCustom* event) {
-                const auto* frame =
-                    static_cast<cocos2d::AnimationFrame::DisplayedEventInfo*>(
-                        event->getUserData());
-                if (frame && frame->userInfo && !animations.empty() &&
-                    frame->target == animations.front().actor &&
-                    frame->userInfo->count("impact")) {
-                    playReaction(battle);
-                }
-            });
-        getEventDispatcher()->addEventListenerWithSceneGraphPriority(
-            impactListener, this);
-
-        // 玩家状态放左上角，给敌人那一列让出位置。
-        statusLabel->enableShadow(cocos2d::Color4B(11, 20, 32, 255),
-                                  {3.0f, -3.0f});
-        statusLabel->setAnchorPoint({0.0f, 0.5f});
-        statusLabel->setPosition(width * 0.30f, height * 0.74f);
-        addChild(statusLabel, 2);
-
-        canReturnToMap = static_cast<bool>(onBattleFinished);
-        onBattleFinishedCallback = onBattleFinished;
-        endTurnButton =
-            EndTurnButton::create([this, &battle] { finishPlayerTurn(battle); });
-        if (!endTurnButton) {
-            return false;
-        }
-        endTurnButton->setPosition({width - 111.0f, 108.0f});
-        addChild(endTurnButton, 2);
-        addChild(hand, 2);
-        refresh(battle);
-        return true;
+    void dismissHint(cocos2d::Node* owner = nullptr) {
+        if (owner && owner != hintOwner) return;
+        hintOwner = nullptr;
+        tooltipPanel->setVisible(false);
     }
 
-    /**
-     * @brief 按遭遇表里的编队摆敌人。
-     *
-     * 站位号决定横向位置：**0 号位（主位）排最右**，站位号越大越靠左。
-     * 所以敌人是从右往左读的，玩家在左边，主位离玩家最远。
-     */
-    bool buildEnemyWidgets(Battle& battle, const cocos2d::Size& size) {
-        const auto& [width, height] = size;
-        const int count = battle.getEnemyCount();
-        if (count <= 0) {
-            return false;
-        }
-
-        // 敌人占右半边：0.56w 到 0.94w。
-        const float left = width * 0.56f;
-        const float right = width * 0.94f;
-        const float centerY = height * 0.44f;
-        // 人多了就缩小，三只并排也不重叠。
-        const float scale = count <= 1 ? 0.62f : (count == 2 ? 0.54f : 0.46f);
-        const float fontSize = count <= 1 ? 33.0f : 24.0f;
-        constexpr float ENEMY_HP_BAR_Y_BIAS = -262.5f;
-
-        for (int i = 0; i < count; ++i) {
-            const auto& enemy = battle.getEnemyAt(i);
-
-            // 主位在最右：i == 0 时 x == right。
-            const float x =
-                count == 1
-                    ? (left + right) * 0.5f
-                    : right - (right - left) * static_cast<float>(i) /
-                                  static_cast<float>(count - 1);
-
-            auto* sprite = AnimatedRoleSprite::create(enemy.getSpritePath(),
-                                                      enemy.getAnimationFile());
-            if (!sprite) {
-                // 立绘还没画的怪，用比特啃咬虫兜底。
-                // 直接 return false 会让整场战斗打不开，比占位图糟得多。
-                sprite = AnimatedRoleSprite::create(
-                    "characters/enemies/noise_overgrowth/BitNibbler/portrait.png",
-                    "");
-            }
-            if (!sprite) {
-                return false;
-            }
-            if (!sprite->enableHpBar(enemy.getMaxHealth(), enemy.getHealth(),
-                                     ENEMY_HP_BAR_Y_BIAS)) {
-                return false;
-            }
-            sprite->setScale(scale);
-            sprite->setPosition(x, centerY);
-            addChild(sprite, 1);
-
-            // 文字放在立绘下方。立绘高度随图片变，所以按包围盒算，
-            // 再兜一个下限，别掉进手牌区。
-            const float spriteHeight = sprite->getContentSize().height * scale;
-            const float labelY =
-                std::max(177.0f, centerY - spriteHeight * 0.5f - 39.0f);
-
-            auto* label =
-                cocos2d::Label::createWithSystemFont("", "Arial", fontSize);
-            label->enableShadow(cocos2d::Color4B(11, 20, 32, 255),
-                                {3.0f, -3.0f});
-            label->setPosition(x, labelY);
-            addChild(label, 2);
-
-            // 选中标记：一个朝下的小三角，只有当前目标那个可见。
-            auto* marker = cocos2d::DrawNode::create();
-            const cocos2d::Vec2 triangle[] = {{-13.5f, 0.0f},
-                                              {13.5f, 0.0f},
-                                              {0.0f, -19.5f}};
-            marker->drawSolidPoly(triangle, 3,
-                                  cocos2d::Color4F(1.0f, 0.84f, 0.28f, 1.0f));
-            marker->setPosition(x, labelY + 51.0f);
-            addChild(marker, 3);
-
-            // 点击立绘 = 选目标。用一层透明的 Layout 接点击，
-            // 不直接给 Sprite 加监听，免得和手牌的 hover 监听抢事件。
-            auto* hit = cocos2d::ui::Layout::create();
-            hit->setContentSize({sprite->getContentSize().width * scale,
-                                 sprite->getContentSize().height * scale});
-            hit->setAnchorPoint({0.5f, 0.5f});
-            hit->setPosition(cocos2d::Vec2(x, centerY));
-            hit->setTouchEnabled(true);
-            hit->addClickEventListener([this, &battle, i](cocos2d::Ref*) {
-                selectedTarget = i;
-                refresh(battle);
-            });
-            addChild(hit, 5);
-
-            enemyWidgets.push_back({i, sprite, label, marker, hit});
-        }
-        return true;
+    void hint(cocos2d::Node* owner, const std::string& value, cocos2d::Vec2 center) {
+        hintOwner = owner;
+        if (!idle() || value.empty()) return;
+        const auto split = value.find('\n');
+        tooltipName->setString(value.substr(0, split));
+        tooltip->setString(split == std::string::npos ? "" : value.substr(split + 1));
+        tooltip->setDimensions(456, 0);
+        const float height = std::min(510.f, 108.f + tooltip->getContentSize().height);
+        tooltipPanel->setContentSize({530, height});
+        TOOLKITS::sizeFrame(*tooltipPaper, tooltipPanel->getContentSize(), .56f);
+        tooltipName->setPosition(265, height - 43);
+        tooltip->setDimensions(456, height - 105);
+        tooltip->setPosition(265, (height - 105) * .5f + 28);
+        center.x = std::clamp(center.x, 280.f, getContentSize().width - 280.f);
+        center.y = std::clamp(center.y, height * .5f + 12, getContentSize().height - height * .5f - 78);
+        tooltipPanel->setPosition(center);
+        tooltipPanel->setVisible(true);
     }
 
-    /** @brief 拆掉现有的敌人界面。
-     *
-     *  召唤会让敌人数量变化，而站位是按数量均分的，
-     *  所以不能只补一个新的——所有立绘都要重新排布。
-     */
-    void destroyEnemyWidgets() {
-        for (const EnemyWidget& widget : enemyWidgets) {
-            if (widget.sprite) widget.sprite->removeFromParent();
-            if (widget.label) widget.label->removeFromParent();
-            if (widget.marker) widget.marker->removeFromParent();
-            if (widget.hit) widget.hit->removeFromParent();
-        }
-        enemyWidgets.clear();
-    }
-
-    /**
-     * @brief 刷新 BattleView 的显示内容。
-     * @param battle 当前的战斗对象。
-     */
-    void refresh(Battle& battle) {
-        const auto& player = battle.getPlayer();
-        const bool battleOver = battle.isOver();
-        topBar->setHealth(player.getHealth());
-
-        // 敌人阵容变了就整体重排界面：数量变化（召唤、爪牙复活），
-        // 或者「尸体被召唤物顶替」——后者数量不变，只能靠版本号发现。
-        // 站位是按数量均分的，只补一个新立绘会让位置全错。
-        if (battle.getEnemyCount() != static_cast<int>(enemyWidgets.size()) ||
-            battle.getEnemyGeneration() != lastEnemyGeneration) {
-            lastEnemyGeneration = battle.getEnemyGeneration();
-            destroyEnemyWidgets();
-            if (!buildEnemyWidgets(battle, getContentSize())) {
-                return;
-            }
-        }
-
-        endTurnButton->setEnabled(!battleOver ||
-                                  (canReturnToMap && animations.empty()));
-        if (battleOver && canReturnToMap) {
-            endTurnButton->showBattleResult(player.isAlive());
-        }
-
-        const int count = battle.getEnemyCount();
-        if (count > 0 &&
-            (selectedTarget < 0 || selectedTarget >= count ||
-             !battle.getEnemyAt(selectedTarget).isAlive())) {
-            // 目标倒下了就自动转移：优先还活着的非爪牙，
-            // 没有非爪牙了再退而求其次找活着的爪牙。
-            int fallback = -1;
-            for (int i = 0; i < count && fallback < 0; ++i) {
-                const auto& foe = battle.getEnemyAt(i);
-                if (foe.isAlive() && !foe.isMinion()) {
-                    fallback = i;
-                }
-            }
-            for (int i = 0; i < count && fallback < 0; ++i) {
-                if (battle.getEnemyAt(i).isAlive()) {
-                    fallback = i;
-                }
-            }
-            selectedTarget = fallback < 0 ? 0 : fallback;
-        }
-
-        for (const EnemyWidget& widget : enemyWidgets) {
-            const auto& foe = battle.getEnemyAt(widget.index);
-            widget.sprite->updateHpBar(foe.getHealth());
-            std::string text = foe.getName();
-            if (foe.isMinion()) {
-                text += "·爪牙";  // 打掉爪牙不算赢，标出来省得玩家误会
-            }
-            text += "  " + std::to_string(foe.getHealth()) + "/" +
-                    std::to_string(foe.getMaxHealth());
-            if (!foe.isAlive()) {
-                text += "\n已倒下";
-            } else if (!battleOver) {
-                text += "\n" + foe.getCurrentIntent().describe();
-            }
-            widget.label->setString(text);
-            widget.label->setOpacity(foe.isAlive() ? 255 : 110);
-            widget.marker->setVisible(widget.index == selectedTarget &&
-                                      foe.isAlive() && !battleOver);
-        }
-
-        std::string status = "算力 " + std::to_string(player.getEnergy()) +
-                             "    格挡 " + std::to_string(player.getBlock());
-        // 昏眩生效时手牌会全部变灰，这里说明原因——
-        // 否则玩家会以为是算力不够，怎么等也等不回来。
-        // 换行而不是接在后面：这一行很长，接上去会横向盖住敌人那半边。
-        // 只在生效时出现，不是常驻的 buff 条。
-        if (!battleOver && player.hasBuff(BuffTypeEnum::DAZE)) {
-            status += "\n昏眩：本回合只能打出 1 张牌";
-        }
-        if (battleOver) {
-            status += player.isAlive() ? "\n战斗胜利" : "\n战斗失败";
-        }
-        statusLabel->setString(status);
-
-        // 刷新手牌区域
-        hand->refresh(battle, [this, &battle](std::size_t handIndex,
-                                              CardTypeEnum type) {
-            const int target = selectedTarget;
-            if (target < 0 || target >= battle.getEnemyCount()) {
-                return;
-            }
-            const auto& foe = battle.getEnemyAt(target);
-            const int previousHealth = foe.getHealth();
-            if (!battle.tryPlayCard(handIndex, target)) {
-                return;
-            }
-            queueAnimations(
-                battle, roleSprite,
-                type == CardTypeEnum::ATTACK ? "attack" : "skill",
-                foe.getHealth() < previousHealth ? enemyWidgets[target].sprite
-                                                : nullptr,
-                foe.isAlive());
-            refresh(battle);
+    // 图标离开后立即收起提示，屏幕中部留给角色和投射物。
+    void describe(cocos2d::Node* icon, std::function<std::string()> text,
+                  cocos2d::Vec2 center) {
+        TOOLKITS::hover(*icon,[this,icon,text,center] {
+            if (!idle() || pendingCard>=0) return;
+            icon->stopActionByTag(162);
+            auto pop=cocos2d::EaseSineOut::create(cocos2d::ScaleTo::create(.11f,1.12f));
+            pop->setTag(162);
+            icon->runAction(pop);
+            hint(icon,text(),center);
+        },[this,icon] {
+            icon->stopActionByTag(162);
+            icon->setScale(1);
+            dismissHint(icon);
         });
     }
 
-    /** @brief 结束玩家回合：执行敌人意图，并把该播的动画排进队列。
-     *
-     *  原来这段是「结束回合」按钮的 lambda。抽成成员函数是为了让昏眩能复用：
-     *  打完那张被允许的牌、动画一播完，就自动走这条路，
-     *  和玩家亲手点按钮完全等价——包括战斗结束后的「继续」处理。
-     */
-    void finishPlayerTurn(Battle& battle) {
-        if (battle.isOver()) {
-            // 战斗结束后，玩家点击「继续」或「战斗奖励」按钮时触发回调。
-            if (canReturnToMap && animations.empty()) {
-                canReturnToMap = false;
-                endTurnButton->setEnabled(false);
-                onBattleFinishedCallback(battle.getPlayer().isAlive(),
-                                         battle.getPlayer().getHealth());
-            }
-            return;
+    static std::string statuses(const BaseRole& role) {
+        std::string description;
+        for (const auto& buff:role.getBuffs()) {
+            if (!role.hasBuff(buff.getType())) continue;
+            const auto& info=getBuffInfo(buff.getType());
+            description += "\n" + std::string(info.name) + " " + std::to_string(buff.getStacks()) +
+                (info.decays?" 回合":" 层") + " · " + info.description;
         }
+        return description;
+    }
 
-        // 先把每个敌人这回合要做什么记下来：
-        // endTurn() 执行完意图就被清空了，事后再读就什么都没有。
-        std::vector<std::pair<int, const char*>> actions;
-        for (int i = 0; i < battle.getEnemyCount(); ++i) {
-            const auto& foe = battle.getEnemyAt(i);
-            if (!foe.isAlive()) {
-                continue;
-            }
-            const auto kind = foe.getCurrentIntent().getKind();
-            if (kind == Intent::IntentTypeEnum::NONE) {
-                continue;
-            }
-            actions.emplace_back(i, isAttackIntent(kind) ? "attack" : "skill");
+    cocos2d::DrawNode* groundShadow(float x, float width) {
+        using namespace cocos2d;
+        auto shadow=DrawNode::create();
+        shadow->setPosition({x,431});
+        for (int i=0;i<14;++i)
+            shadow->drawSolidCircle({},width*(.50f-.023f*i),0,48,1,.128f,
+                                    Color4F(.015f,.025f,.06f,.039f));
+        addChild(shadow,1);
+        return shadow;
+    }
+
+    void drawAim(cocos2d::Vec2 end) {
+        using namespace cocos2d;
+        aim->clear();
+        if (pendingCard<0 || !idle()) return;
+        const auto start=hand->cardPosition(pendingCard)+Vec2(0,120);
+        const auto control=(start+end)*.5f+Vec2(0,135);
+        const float distance=end.distance(start);
+        if (distance<70) return;
+        const int dots=std::clamp(static_cast<int>(distance/28),4,38);
+        for (int i=1;i<dots;++i) {
+            const float t=static_cast<float>(i)/dots;
+            const Vec2 point=start*((1-t)*(1-t))+control*(2*t*(1-t))+end*(t*t);
+            aim->drawSolidCircle(point,5+3*t,0,14,Color4F(.12f,.08f,.09f,.86f));
+            aim->drawSolidCircle(point,3+3*t,0,14,Color4F(1,.89f,.37f,1));
         }
+        const auto direction=(end-control).getNormalized();
+        const auto side=direction.getPerp()*16;
+        const Vec2 arrow[]={end,end-direction*34+side,end-direction*34-side};
+        aim->drawPolygon(arrow,3,Color4F(1,.85f,.24f,1),2,Color4F(.16f,.1f,.08f,1));
+    }
 
-        const int previousHealth = battle.getPlayer().getHealth();
-        battle.endTurn();
-        const bool wasIdle = animations.empty();
-        const auto& player = battle.getPlayer();
-        bool playerReactionQueued = false;
-        for (const auto& [index, action] : actions) {
-            if (index >= 0 && index < static_cast<int>(enemyWidgets.size())) {
-                AnimatedRoleSprite* target = nullptr;
-                if (!playerReactionQueued &&
-                    player.getHealth() < previousHealth) {
-                    target = roleSprite;
-                    playerReactionQueued = true;
+    bool idle() const { return animations.empty() && !overlay; }
+
+    void persist(Battle& battle) {
+        if (onChanged) onChanged(battle.snapshot());
+    }
+
+    bool initialize(Battle& battle, const cocos2d::Size& size,
+                    const char* backgroundFile, int credits,
+                    const std::function<void(bool,int)>& finished,
+                    const std::function<void(int)>& showMap,
+                    const std::function<void(const std::string&)>& changed,
+                    int hotfixes, const std::function<void()>& usedHotfix, int modules) {
+        using namespace cocos2d;
+        if (!Node::init()) return false;
+        setContentSize(size);
+        onFinished = finished;
+        resultAvailable = static_cast<bool>(finished);
+        onChanged = changed;
+        hotfixCount = hotfixes;
+        onHotfixUsed = usedHotfix;
+        const float width = size.width, height = size.height;
+        // 四张场景已按站位留出地面，保留插画本色。
+        if (!TOOLKITS::addBackground(*this,backgroundFile)) return false;
+
+        topBar = BattleTopBar::create(battle.getPlayer().getHealth(),credits);
+        hand = BattleHand::create(size);
+        roleSprite = AnimatedRoleSprite::create(battle.getPlayer().getSpritePath(),
+                                                battle.getPlayer().getAnimationFile());
+        playerHp = HpBar::create(battle.getPlayer().getMaxHealth(),battle.getPlayer().getHealth());
+        if (!topBar || !hand || !roleSprite || !playerHp) return false;
+        topBar->setPosition(0,height);
+        topBar->setAnchorPoint({0,1});
+        addChild(topBar,10);
+        // 不同图集有不同的透明留白，按可见脚底对齐到血条上方。
+        alignActor(*roleSprite, width*.266f, 435, 480);
+        groundShadow(width*.266f,310);
+        addChild(roleSprite,2);
+        playerHp->setPosition(width*.266f,388);
+        playerHp->setScale(1.04f);
+        addChild(playerHp,4);
+        addChild(hand,20);
+
+        playerStates=Node::create();
+        playerStates->setPosition({width*.266f,336});
+        addChild(playerStates,5);
+        aim=DrawNode::create();
+        addChild(aim,23);
+
+        tooltipPanel=Node::create();
+        tooltipPanel->setAnchorPoint(Vec2::ANCHOR_MIDDLE);
+        tooltipPanel->setContentSize({530, 180});
+        tooltipPaper=TOOLKITS::addFrame(*tooltipPanel,"ui/paper.png",{58,58,396,396},.56f);
+        addChild(tooltipPanel,50);
+        tooltipName=TOOLKITS::addLabel(*tooltipPanel,"",30,{},TOOLKITS::ACCENT,true);
+        tooltip=TOOLKITS::addLabel(*tooltipPanel,"",25,{},TOOLKITS::TEXT_COLOR,true);
+        tooltip->setOverflow(Label::Overflow::SHRINK);
+        tooltip->setAlignment(TextHAlignment::CENTER,TextVAlignment::CENTER);
+        dismissHint();
+
+        auto orb=TOOLKITS::iconButton(*this,"hud/battle/energy.png",{174,281},176,{});
+        energy=BATTLE_HUD::number(*orb,"",38,{88,89},{236,255,255,255});
+        describe(orb, []{return "算力\n用于打出指令，每回合重新补充。";}, {302,535});
+
+        endTurnButton=EndTurnButton::create([this,&battle]{finishTurn(battle);});
+        endTurnButton->setPosition({width-154,291});
+        addChild(endTurnButton,25);
+        describe(endTurnButton,[&battle]{
+            return battle.isOver() ? "继续旅程  [E]" : "结束回合  [E]\n弃置剩余手牌，敌人按意图行动。";
+        }, {width-302,536});
+        drawButton=TOOLKITS::iconButton(*this,"hud/battle/draw.png",{93,99},150,
+            [this,&battle]{showPile(battle,battle.getDrawPile(),"抽牌堆 · 无序查看",true);});
+        discardButton=TOOLKITS::iconButton(*this,"hud/battle/discard.png",{width-99,96},144,
+            [this,&battle]{showPile(battle,battle.getDiscardPile(),"弃牌堆",false);});
+        exhaustButton=TOOLKITS::iconButton(*this,"hud/battle/exhaust.png",{width-251,93},100,
+            [this,&battle]{showPile(battle,battle.getExhaustPile(),"消耗堆",false);});
+        drawCount=BATTLE_HUD::number(*drawButton,"",36,{117,35});
+        discardCount=BATTLE_HUD::number(*discardButton,"",36,{106,34});
+        exhaustCount=BATTLE_HUD::number(*exhaustButton,"",31,{77,23});
+        describe(drawButton,[]{return "抽牌堆  [A]\n查看剩余指令，不显示抽取顺序。";},{391,207});
+        describe(discardButton,[]{return "弃牌堆  [D]\n抽牌堆耗尽时，弃牌会重新洗入。";},{width-407,180});
+        describe(exhaustButton,[]{return "消耗堆  [X]\n这些指令本场战斗不会被再次抽到。";},{width-494,220});
+        hotfixButton=TOOLKITS::iconButton(*this,"hud/hotfix.png",{418,height-36},66,
+            [this,&battle]{
+                if (!idle() || pendingCard>=0 || battle.isOver() || hotfixCount<=0) return;
+                if (!battle.useHotfix()) return;
+                --hotfixCount;
+                if (onHotfixUsed) onHotfixUsed();
+                persist(battle);
+                showEffect("cache-shield",roleSprite->getPosition());
+                refresh(battle);
+            });
+        hotfixLabel=BATTLE_HUD::number(*hotfixButton,"",22,{53,13});
+        describe(hotfixButton,[]{return "热修复\n点击消耗一瓶，恢复 12 额度。";}, {445,height-187});
+        if (modules>0) {
+            auto module=TOOLKITS::iconButton(*this,"hud/module.png",{60,height-127},86,{});
+            BATTLE_HUD::number(*module,std::to_string(modules),21,{70,16});
+            describe(module,[modules] { return "缓存模块\n每场战斗开始时获得 "+
+                std::to_string(3*modules)+" 缓存。"; },{340,height-190});
+        }
+        auto deck=TOOLKITS::iconButton(*this,"hud/battle/draw.png",{width-163,height-36},62,
+            [this,&battle]{showPile(battle,battle.getRunDeck(),"旅程牌组",false);});
+        BATTLE_HUD::number(*deck,std::to_string(battle.getRunDeck().size()),21,{54,10});
+        describe(deck,[]{return "旅程牌组 [C]\n不包括战斗中临时生成的指令。";},{width-298,height-186});
+        auto settings=TOOLKITS::iconButton(*this,"hud/battle/menu.png",{width-60,height-36},60,
+            [this,&battle]{ openMenu(battle); });
+        describe(settings,[]{return "暂停  [Esc]\n继续、查看记录或返回标题。";},{width-298,height-186});
+        if (showMap) {
+            auto openMap = [this,&battle,showMap]{
+                if (!idle() || pendingCard >= 0) return;
+                persist(battle);
+                showMap(battle.getPlayer().getHealth());
+            };
+            auto mapButton=TOOLKITS::iconButton(*this,"hud/battle/map.png",{width-267,height-36},65,openMap);
+            describe(mapButton,[]{return "路线图  [M]\n查看已走过的路线和前方节点。";},{width-298,height-186});
+            auto keys = EventListenerKeyboard::create();
+            keys->onKeyPressed = [openMap](EventKeyboard::KeyCode key,Event*){
+                if (key == EventKeyboard::KeyCode::KEY_M) openMap();
+            };
+            getEventDispatcher()->addEventListenerWithSceneGraphPriority(keys,this);
+        }
+        auto keyboard = EventListenerKeyboard::create();
+        keyboard->onKeyPressed = [this,&battle](EventKeyboard::KeyCode key,Event*){
+            using Key=EventKeyboard::KeyCode;
+            if (key==Key::KEY_ESCAPE) {
+                if (overlay) closeOverlay(battle);
+                else if (pendingCard>=0) cancelSelection(battle);
+                else openMenu(battle);
+                return;
+            }
+            if (!idle() || pendingCard>=0) return;
+            switch(key) {
+                case Key::KEY_E: finishTurn(battle); break;
+                case Key::KEY_L: showLog(battle); break;
+                case Key::KEY_A: showPile(battle,battle.getDrawPile(),"抽牌堆 · 无序查看",true); break;
+                case Key::KEY_D: showPile(battle,battle.getDiscardPile(),"弃牌堆",false); break;
+                case Key::KEY_X: showPile(battle,battle.getExhaustPile(),"消耗堆",false); break;
+                case Key::KEY_C: showPile(battle,battle.getRunDeck(),"旅程牌组",false); break;
+                default: break;
+            }
+        };
+        getEventDispatcher()->addEventListenerWithSceneGraphPriority(keyboard,this);
+#if COCOS2D_DEBUG > 0
+        auto debugKeys = EventListenerKeyboard::create();
+        debugKeys->onKeyPressed = [this,&battle](EventKeyboard::KeyCode key,Event*){
+            if (key!=EventKeyboard::KeyCode::KEY_K || !idle() || !resultAvailable || battle.isOver()) return;
+            resultAvailable=false;
+            endTurnButton->setEnabled(false);
+            onFinished(true,battle.getPlayer().getHealth());
+        };
+        getEventDispatcher()->addEventListenerWithSceneGraphPriority(debugKeys,this);
+#endif
+        auto mouse = EventListenerMouse::create();
+        mouse->onMouseDown = [this,&battle](EventMouse* event){
+            if (event->getMouseButton() == EventMouse::MouseButton::BUTTON_RIGHT)
+                cancelSelection(battle);
+        };
+        mouse->onMouseMove=[this,&battle](EventMouse* event){
+            if (idle() && pendingCard>=0) drawAim({event->getCursorX(),event->getCursorY()});
+        };
+        auto playerHit=ui::Layout::create();
+        playerHit->setContentSize({470,580});
+        playerHit->setPosition({width*.266f-235,312});
+        addChild(playerHit,5);
+        TOOLKITS::hover(*playerHit,[this,&battle,playerHit]{
+            if (!idle() || pendingCard>=0) return;
+            const auto& hero=battle.getPlayer();
+            std::string text=hero.getName()+" · "+battle.getResourceName()+" "+
+                std::to_string(battle.getResource())+"\n";
+            switch(hero.getId()) {
+                case RoleIdEnum::DEEP_SEEK: text+="每回合首张技能获得 1 推演，上限 9。"; break;
+                case RoleIdEnum::GPT: text+="每回合首次使用每种牌型获得 1 工具调用。集齐 3 层抽 1 张，获得 4 缓存。"; break;
+                default: text+="每回合首次施加负面状态获得 1 誓约。Clawd 钳击进度 "+
+                    std::to_string(battle.getClawdProgress())+"/3。"; break;
+            }
+            if (!battle.getSealedPile().empty()) text+="\n封存 "+std::to_string(battle.getSealedPile().size())+" 张";
+            for (auto id:battle.getPowers()) text+="\n"+std::string(getCard(id).name)+" · "+describeCard(getCard(id));
+            hint(playerHit,text+statuses(hero),{903,716});
+        },[this,playerHit]{dismissHint(playerHit);});
+        getEventDispatcher()->addEventListenerWithSceneGraphPriority(mouse,this);
+        auto impact = EventListenerCustom::create(AnimationFrameDisplayedNotification,
+            [this,&battle](EventCustom* event){
+                const auto* frame=static_cast<AnimationFrame::DisplayedEventInfo*>(event->getUserData());
+                if (frame && frame->userInfo && !animations.empty() &&
+                    frame->target==animations.front().actor && frame->userInfo->count("impact"))
+                    playImpact(battle);
+            });
+        getEventDispatcher()->addEventListenerWithSceneGraphPriority(impact,this);
+        refresh(battle);
+        persist(battle);
+        return true;
+    }
+
+    static void alignActor(AnimatedRoleSprite& sprite, float x, float height, float width) {
+        const auto rect = sprite.getTextureRect().size;
+        const float scale = std::min(height / rect.height, width / rect.width);
+        sprite.setScale(scale);
+        const float bottom = sprite.getAnchorPointInPoints().y - sprite.getOffsetPosition().y;
+        sprite.setPosition(x, 430 + bottom * scale);
+    }
+
+    void rebuildEnemies(Battle& battle) {
+        using namespace cocos2d;
+        for (const auto& enemy: enemies) {
+            for (auto* node: {static_cast<Node*>(enemy.sprite),enemy.intent,enemy.state,
+                              static_cast<Node*>(enemy.shadow),static_cast<Node*>(enemy.hp),
+                              static_cast<Node*>(enemy.marker),static_cast<Node*>(enemy.hit)})
+                if (node) node->removeFromParent();
+        }
+        enemies.clear();
+        const auto size=getContentSize();
+        const int count=battle.getEnemyCount();
+        const float spacing=std::min(count==1 ? 530.f:387.f, 896.f/std::max(1,count));
+        for (int i=0;i<count;++i) {
+            const auto& foe=battle.getEnemyAt(i);
+            const float x=size.width*(count==1?.714f:count==2?.717f:.733f)+(i-(count-1)*.5f)*spacing;
+            EnemyWidget widget;
+            widget.sprite=AnimatedRoleSprite::create(foe.getSpritePath(),foe.getAnimationFile());
+            if (!widget.sprite)
+                widget.sprite=AnimatedRoleSprite::create("characters/enemies/noise_overgrowth/BitNibbler/portrait.png","");
+            if (!widget.sprite) continue;
+            const auto tier=getTierOfCode(static_cast<int>(foe.getId()));
+            const bool boss=tier==MonsterTierEnum::BOSS;
+            const bool elite=tier==MonsterTierEnum::ELITE;
+            const bool drone=foe.getId()==RoleIdEnum::MINI_AGENT;
+            const float height=drone ? 158.f : boss ? 468.f : elite ? 414.f :
+                foe.isMinion() ? 218.f : count==1 ? 334.f : 303.f;
+            const float limit=drone ? 181.f : boss ? 496.f : elite ? 434.f : 368.f;
+            alignActor(*widget.sprite,x,height,std::min(limit,spacing-24));
+            const float footprint=widget.sprite->getTextureRect().size.width * widget.sprite->getScale();
+            widget.shadow=groundShadow(x,footprint*.86f);
+            addChild(widget.sprite,2);
+            // 单帧立绘底部留白不同。落地角色用可见脚底对齐，飞行单位保留高度。
+            float lift=0;
+            float bob=0;
+            switch(foe.getId()) {
+                case RoleIdEnum::GATEKEEPER:
+                case RoleIdEnum::THROTTLE_ENFORCER:
+                case RoleIdEnum::COMPUTE_PLUNDERER: lift=-footprint*.07f; break;
+                case RoleIdEnum::CONCURRENT_SCHEDULER: lift=-footprint*.11f; break;
+                case RoleIdEnum::ROGUE_AGENT: lift=-footprint*.091f; break;
+                case RoleIdEnum::MEMORY_JUDGE: lift=-footprint*.013f; break;
+                case RoleIdEnum::MINI_AGENT: lift=68; bob=14; break;
+                case RoleIdEnum::OVERLOAD_CORE:
+                case RoleIdEnum::ISOLATED_AGENT:
+                case RoleIdEnum::HALLUCINATION_ECHO:
+                case RoleIdEnum::SAFETY_REVIEWER:
+                case RoleIdEnum::CURATOR:
+                case RoleIdEnum::THE_LIMIT: bob=9; break;
+                default: break;
+            }
+            widget.sprite->setPositionY(widget.sprite->getPositionY()+lift);
+            if (bob>0) {
+                widget.sprite->runAction(RepeatForever::create(Sequence::create(
+                    EaseSineInOut::create(MoveBy::create(1.1f,{0,bob})),
+                    EaseSineInOut::create(MoveBy::create(1.1f,{0,-bob})),nullptr)));
+            }
+            const float head=430+lift+widget.sprite->getTextureRect().size.height*widget.sprite->getScale();
+            widget.intent=Node::create();
+            widget.intent->setPosition({x,std::min(939.f,head+70)});
+            widget.intent->runAction(RepeatForever::create(Sequence::create(
+                EaseSineInOut::create(MoveBy::create(.82f,{0,8})),
+                EaseSineInOut::create(MoveBy::create(.82f,{0,-8})),nullptr)));
+            addChild(widget.intent,6);
+            widget.hp=HpBar::create(foe.getMaxHealth(),foe.getHealth());
+            widget.hp->setPosition(x,388);
+            widget.hp->setScale(std::min(drone?.77f:boss?1.21f:elite?1.07f:.94f,(spacing-57)/widget.hp->getContentSize().width));
+            addChild(widget.hp,4);
+            widget.state=Node::create();
+            widget.state->setPosition({x,336});
+            addChild(widget.state,5);
+            widget.marker=DrawNode::create();
+            widget.marker->drawCircle({0,0},65,0,48,false,1.8f,.55f,Color4F(.96f,.78f,.30f,.9f));
+            const Vec2 triangle[]={{-12,0},{12,0},{0,-18}};
+            widget.marker->drawSolidPoly(triangle,3,Color4F(.96f,.78f,.30f,1));
+            widget.marker->setPosition(x,442);
+            addChild(widget.marker,1);
+            widget.hit=ui::Layout::create();
+            widget.hit->setContentSize({spacing-10,std::min(652.f,head+130-312)});
+            widget.hit->setAnchorPoint({.5f,.5f});
+            widget.hit->setPosition({x,312+widget.hit->getContentSize().height*.5f});
+            widget.hit->setTouchEnabled(true);
+            widget.hit->addClickEventListener([this,&battle,i](Ref*){
+                if (!idle() || !battle.getEnemyAt(i).isAlive()) return;
+                selectedTarget=i;
+                if (pendingCard>=0) chooseOrPlay(battle); else refresh(battle);
+            });
+            addChild(widget.hit,5);
+            TOOLKITS::hover(*widget.hit,[this,&battle,i,hit=widget.hit] {
+                if (!idle() || i>=battle.getEnemyCount()) return;
+                const auto& target=battle.getEnemyAt(i);
+                if (!target.isAlive()) return;
+                if (pendingCard>=0) {
+                    if (selectedTarget!=i) { selectedTarget=i; refresh(battle); }
+                    return;
                 }
-                animations.push_back({enemyWidgets[index].sprite, action, target,
-                                      player.isAlive()});
+                auto text=target.getName()+"\n"+battle.describeIntent(i);
+                if (target.isMinion()) text+=" · 召唤物";
+                auto rule=target.describeMechanic();
+                if (!rule.empty()) text+="\n"+rule;
+                hint(hit,text+statuses(target),{878,748});
+            },[this,hit=widget.hit]{dismissHint(hit);});
+            enemies.push_back(widget);
+        }
+        enemyGeneration=battle.getEnemyGeneration();
+    }
+
+    void refresh(Battle& battle) {
+        if (!animations.empty()) return;
+        const auto& player=battle.getPlayer();
+        if (enemyGeneration!=battle.getEnemyGeneration() || enemies.size()!=static_cast<std::size_t>(battle.getEnemyCount()))
+            rebuildEnemies(battle);
+        topBar->setHealth(player.getHealth(),player.getMaxHealth());
+        playerHp->updateHealth(player.getHealth(),player.getBlock());
+        energy->setString(std::to_string(player.getEnergy())+"/"+std::to_string(player.getMaxEnergy()));
+        BATTLE_HUD::setStates(*playerStates,player,384,&battle);
+        const bool over=battle.isOver();
+        if (!player.isAlive() && !playerDied) {
+            playerDied=true;
+            fallen(roleSprite);
+        }
+        if (selectedTarget<0 || selectedTarget>=battle.getEnemyCount() || !battle.getEnemyAt(selectedTarget).isAlive()) {
+            selectedTarget=0;
+            for (int i=0;i<battle.getEnemyCount();++i)
+                if (battle.getEnemyAt(i).isAlive()) {selectedTarget=i;break;}
+        }
+        for (std::size_t i=0;i<enemies.size();++i) {
+            const auto& foe=battle.getEnemyAt(static_cast<int>(i));
+            auto& widget=enemies[i];
+            widget.hp->updateHealth(foe.getHealth(),foe.getBlock());
+            widget.hp->setVisible(foe.isAlive());
+            widget.intent->setVisible(foe.isAlive() && !over);
+            BATTLE_HUD::setIntent(*widget.intent,battle.previewIntent(static_cast<int>(i)));
+            BATTLE_HUD::setStates(*widget.state,foe,widget.hp->getContentSize().width*widget.hp->getScale());
+            if (foe.isAlive() && widget.died) {
+                widget.died=false;
+                widget.sprite->setRotation(0);
+                widget.sprite->setOpacity(255);
+                widget.sprite->playAnimation("idle");
             }
+            if (!foe.isAlive() && !widget.died) {
+                widget.died=true;
+                fallen(widget.sprite);
+            }
+            widget.marker->setVisible(foe.isAlive() && !over && pendingCard>=0 && static_cast<int>(i)==selectedTarget);
+            widget.hit->setTouchEnabled(!over && !overlay && foe.isAlive());
         }
-        if (!playerReactionQueued && player.getHealth() < previousHealth) {
-            animations.push_back(
-                {roleSprite, player.isAlive() ? "hurt" : "die", nullptr,
-                 player.isAlive(),
-                 player.isAlive() ? Playback::ONCE_THEN_IDLE : Playback::ONCE});
-        }
-        if (wasIdle && !animations.empty()) {
-            playNextAnimation(battle);
-        }
+        const bool ready=!overlay && pendingCard<0;
+        endTurnButton->setEnabled(ready && (!over || resultAvailable));
+        endTurnButton->setOpacity(endTurnButton->isEnabled()?255:150);
+        if (over) endTurnButton->showBattleResult(player.isAlive());
+        else endTurnButton->setTitleText("结束回合");
+        hotfixButton->setVisible(hotfixCount>0);
+        hotfixLabel->setString(std::to_string(hotfixCount));
+        hotfixButton->setEnabled(ready && !over && hotfixCount>0 && player.getHealth()<player.getMaxHealth());
+        hotfixButton->setOpacity(hotfixButton->isEnabled()?255:155);
+        drawCount->setString(std::to_string(battle.getDrawPileCount()));
+        discardCount->setString(std::to_string(battle.getDiscardPileCount()));
+        exhaustCount->setString(std::to_string(battle.getExhaustCount()));
+        exhaustButton->setVisible(battle.getExhaustCount()>0);
+        if (pendingCard<0) aim->clear();
+        hand->refresh(battle,[this,&battle](std::size_t index,CardTypeEnum){
+            if (!idle() || battle.isOver()) return;
+            dismissHint();
+            pendingCard=static_cast<int>(index);
+            if (battle.cardNeedsTarget(index)) {
+                refresh(battle);
+                if (selectedTarget>=0 && selectedTarget<static_cast<int>(enemies.size()))
+                    drawAim(enemies[selectedTarget].sprite->getPosition());
+            } else chooseOrPlay(battle);
+        },!overlay && pendingCard<0,pendingCard,selectedTarget);
+    }
+
+    void cancelSelection(Battle& battle) {
+        if (!animations.empty() || overlay) return;
+        pendingCard=-1;
+        dismissHint();
         refresh(battle);
     }
 
-    /** @brief 这一回合是不是该被昏眩强制收尾了。
-     *
-     *  条件是「昏眩还在」且「已经打满允许的张数」。
-     *  只在这张牌的动画全部播完之后才问，所以玩家总能先看到
-     *  自己这一下的结果（伤害数字、敌人倒下），再进入敌方阶段。
-     */
-    bool shouldAutoEndTurn(const Battle& battle) const {
-        if (!battle.getPlayer().hasBuff(BuffTypeEnum::DAZE)) {
-            return false;
-        }
-        return battle.getCardsPlayedThisTurn() >= Battle::DAZE_CARD_LIMIT;
-    }
-
-    void queueAnimations(Battle& battle,
-                         AnimatedRoleSprite* actor,
-                         const char* action,
-                         AnimatedRoleSprite* target,
-                         bool targetAlive) {
-        const bool wasIdle = animations.empty();
-        animations.push_back({actor, action, target, targetAlive});
-        if (wasIdle) {
-            playNextAnimation(battle);
-        }
-    }
-
-    void playNextAnimation(Battle& battle) {
-        const auto& [actor, action, target, targetAlive, actorPlayback] =
-            animations.front();
-        // 出手和受击可以重叠，两边都收招后才能播放下一次出牌。
-        unfinishedActions = target ? 2 : 1;
-        const auto finishActor = [this, &battle] {
-            // 旧图集、静态立绘或没有命中标记的技能仍能触发受击。
-            playReaction(battle);
-            finishAction(battle);
+    void chooseOrPlay(Battle& battle) {
+        if (pendingCard<0) return;
+        const auto index=static_cast<std::size_t>(pendingCard);
+        const auto options=battle.getChoiceCards(index);
+        const auto id=battle.getHand()[index];
+        auto choose=[this,&battle](std::size_t i) {
+            const auto index=static_cast<int>(i);
+            overlay->removeFromParent();
+            overlay=nullptr;
+            playCard(battle,index);
         };
-        if (!action || !actor->playAnimation(action, actorPlayback, 1.0f,
-                                             finishActor)) {
-            finishActor();
+        if (!options.empty()) {
+            const auto base=baseCard(id);
+            const auto title=base==CardIdEnum::GPT_WISH ? "许愿机  ·  选择一张牌立即免费打出" :
+                base==CardIdEnum::GPT_IMAGE_COPY ? "GPT Image  ·  选择一张技能复制" :
+                "Let Me Go  ·  选择一张牌弃置";
+            openOverlay(title,true);
+            showCards(options,choose,base!=CardIdEnum::LET_ME_GO);
+        } else {
+            const auto choices=battle.getCardChoices(index,selectedTarget);
+            if (choices.empty()) {playCard(battle,-1);return;}
+            openOverlay("选择指令分支");
+            auto card=CardButton::create(getCard(id),true,index,{},
+                                         battle.getCardCost(index),battle.describeHandCard(index,selectedTarget));
+            card->setTouchEnabled(false);
+            card->setPosition({584,550});
+            card->setScale(1.88f);
+            overlay->addChild(card,2);
+            auto scroll=ui::ScrollView::create();
+            scroll->setContentSize({800,620});
+            scroll->setPosition({872,240});
+            scroll->setDirection(ui::ScrollView::Direction::VERTICAL);
+            const float height=std::max(620.f,choices.size()*92.f+30);
+            scroll->setInnerContainerSize({800,height});
+            overlay->addChild(scroll,2);
+            enableWheel(*scroll);
+            const float top=height*.5f+(choices.size()-1)*46.f;
+            for (std::size_t i=0;i<choices.size();++i) {
+                auto button = TOOLKITS::addButton(*scroll,choices[i],{400,top-i*92.f},{596,78},
+                    [choose,i]{choose(i);},29);
+                if (baseCard(id) == CardIdEnum::AGENT_EXECUTE)
+                    TOOLKITS::addArt(*button,i == 0 ? "hud/battle/attack.png" : "hud/battle/defend.png",
+                                     {56,39},{57,57});
+            }
         }
+        TOOLKITS::addButton(*overlay,"取消  [Esc]",{960,145},{310,66},
+            [this,&battle]{closeOverlay(battle);},26,TOOLKITS::ButtonStyleEnum::BACK);
+        hand->setInputEnabled(false);
+        endTurnButton->setEnabled(false);
     }
 
-    void playReaction(Battle& battle) {
-        auto& animation = animations.front();
-        auto* target = std::exchange(animation.target, nullptr);
-        if (!target) {
+    void playCard(Battle& battle,int choice) {
+        if (!idle() || pendingCard<0 || static_cast<std::size_t>(pendingCard)>=battle.getHand().size()) return;
+        const auto index=static_cast<std::size_t>(pendingCard);
+        const auto id = battle.getHand()[index];
+        const auto& card=getCard(id);
+        const bool attack=card.type==CardTypeEnum::ATTACK ||
+            (baseCard(id)==CardIdEnum::AGENT_EXECUTE && choice==0);
+        const bool projectile=attack;
+        const int paidCost=battle.getCardCost(index);
+        const auto playedDescription=battle.describeHandCard(index,selectedTarget);
+        std::vector<std::pair<int,int>> previous;
+        for (int i=0;i<battle.getEnemyCount();++i)
+            previous.emplace_back(battle.getEnemyAt(i).getHealth(),battle.getEnemyAt(i).getBlock());
+        if (!battle.tryPlayCard(index,selectedTarget,choice)) {
+            pendingCard=-1;refresh(battle);return;
+        }
+        pendingCard=-1;
+        persist(battle);
+        auto played=CardButton::create(card,true,0,{},paidCost,playedDescription);
+        played->setTouchEnabled(false);
+        played->setPosition(hand->cardPosition(static_cast<int>(index)));
+        played->setScale(.75f);
+        addChild(played,28);
+        const auto destination=card.type==CardTypeEnum::POWER ? playerStates->getPosition() :
+            card.keywords.contains(CardKeywordEnum::EXHAUST) ? exhaustButton->getPosition() : discardButton->getPosition();
+        played->runAction(cocos2d::Sequence::create(
+            cocos2d::Spawn::create(cocos2d::EaseSineIn::create(cocos2d::MoveTo::create(.42f,destination)),
+                                  cocos2d::ScaleTo::create(.42f,.12f),
+                                  cocos2d::FadeOut::create(.42f),nullptr),
+            cocos2d::RemoveSelf::create(),nullptr));
+        BattleAnimation animation;
+        animation.actor=roleSprite;
+        animation.action=attack?"attack":"skill";
+        animation.projectile=projectile;
+        for (std::size_t i=0;i<previous.size() && i<enemies.size();++i) {
+            const auto& foe=battle.getEnemyAt(static_cast<int>(i));
+            const int hp=previous[i].first-foe.getHealth();
+            const int block=std::max(0,previous[i].second-foe.getBlock());
+            if (hp>0 || block>0) animation.reactions.push_back({enemies[i].sprite,foe.isAlive(),hp,block});
+        }
+        if (!attack) {
+            const bool oath = battle.getPlayer().getId() == RoleIdEnum::CLAUDE;
+            showEffect(oath ? "oath-sigil" : "cache-shield", roleSprite->getPosition());
+        }
+        animations.push_back(std::move(animation));
+        lockInput();
+        playNext(battle);
+    }
+
+    void finishTurn(Battle& battle) {
+        if (!idle() || pendingCard>=0) return;
+        if (battle.isOver()) {
+            if (resultAvailable) {
+                resultAvailable=false;endTurnButton->setEnabled(false);
+                onFinished(battle.getPlayer().isAlive(),battle.getPlayer().getHealth());
+            }
             return;
         }
-        const bool alive = animation.targetAlive;
-        if (!target->playAnimation(
-                alive ? "hurt" : "die",
-                alive ? Playback::ONCE_THEN_IDLE : Playback::ONCE, 1.0f,
-                [this, &battle] { finishAction(battle); })) {
-            finishAction(battle);
+        endTurnButton->setTitleText("敌方回合");
+        const int oldHealth=battle.getPlayer().getHealth();
+        battle.endTurn();
+        persist(battle);
+        int remainingHealth=oldHealth;
+        for (const auto& receipt: battle.getLastEnemyActions()) {
+            remainingHealth=std::max(0,remainingHealth-receipt.healthLost);
+            BattleAnimation animation;
+            if (receipt.index<0) {
+                if (receipt.healthLost<=0) continue;
+                animation.actor=roleSprite;
+                animation.action=remainingHealth>0?"hurt":"die";
+                animation.selfLoss=receipt.healthLost;
+                if (remainingHealth<=0) playerDied=true;
+            } else {
+                if (receipt.index>=static_cast<int>(enemies.size())) continue;
+                const bool attack=receipt.attack;
+                animation.actor=enemies[receipt.index].sprite;
+                animation.action=attack?"attack":"skill";
+                if (attack || receipt.healthLost>0 || receipt.blockLost>0)
+                    animation.reactions.push_back({roleSprite,remainingHealth>0,
+                                                   receipt.healthLost,receipt.blockLost});
+            }
+            animations.push_back(std::move(animation));
         }
+        if (animations.empty()) {
+            BattleAnimation pause;
+            pause.actor=roleSprite;
+            pause.action="skill";
+            animations.push_back(std::move(pause));
+        }
+        lockInput();
+        playNext(battle);
+    }
+
+    void lockInput() {
+        hand->setInputEnabled(false);
+        endTurnButton->setEnabled(false);
+        hotfixButton->setEnabled(false);
+        endTurnButton->setOpacity(145);
+        dismissHint();
+        aim->clear();
+        for (auto& enemy:enemies) enemy.marker->setVisible(false);
+        for (auto& enemy:enemies) enemy.hit->setTouchEnabled(false);
+    }
+
+    void playNext(Battle& battle) {
+        auto& current=animations.front();
+        unfinishedActions=1+static_cast<int>(current.reactions.size());
+        auto actor=current.actor;
+        const auto action=current.action;
+        if (actor!=roleSprite && action=="skill") showEffect("noise-burst",actor->getPosition());
+        if (current.selfLoss>0) {
+            floatingText(actor->getPosition()+cocos2d::Vec2(0,100),
+                         "额度流失 −"+std::to_string(current.selfLoss),
+                         cocos2d::Color4B(213,155,255,255));
+        }
+        const auto playback=action=="die"?Playback::ONCE:Playback::ONCE_THEN_IDLE;
+        const auto finished=[this,&battle]{playImpact(battle);finishAction(battle);};
+        if (!actor->playAnimation(action,playback,1.25f,finished)) {
+            // 未配图集的敌人按攻击方向前冲，受击和倒下也要等动作结束再开放输入。
+            if (action=="die") {
+                actor->stopAllActions();
+                actor->runAction(cocos2d::Sequence::create(
+                    cocos2d::Spawn::create(cocos2d::RotateTo::create(.3f,-78),
+                                           cocos2d::FadeTo::create(.3f,100),nullptr),
+                    cocos2d::CallFunc::create(finished),nullptr));
+            } else {
+                actor->runAction(cocos2d::Sequence::create(
+                    cocos2d::EaseSineOut::create(cocos2d::MoveBy::create(.16f,{-54,16})),
+                    cocos2d::CallFunc::create([this,&battle]{playImpact(battle);}),
+                    cocos2d::EaseSineInOut::create(cocos2d::MoveBy::create(.22f,{54,-16})),
+                    cocos2d::CallFunc::create(finished),nullptr));
+            }
+        }
+    }
+
+    void playImpact(Battle& battle) {
+        if (animations.empty() || animations.front().impactStarted) return;
+        auto& current=animations.front();
+        current.impactStarted=true;
+        const auto reactions=current.reactions;
+        if (reactions.empty()) return;
+        auto hit=[this,&battle,reactions]{
+            for (const auto& reaction:reactions) {
+                showEffect(reaction.blockLost>0 && reaction.healthLost==0?"cache-shield":"token-hit",
+                           reaction.target->getPosition());
+                if (reaction.healthLost>0)
+                    floatingText(reaction.target->getPosition()+cocos2d::Vec2(0,125),
+                        "−"+std::to_string(reaction.healthLost),cocos2d::Color4B(255,145,122,255));
+                if (reaction.blockLost>0 || reaction.healthLost==0)
+                    floatingText(reaction.target->getPosition()+cocos2d::Vec2(0,75),
+                        reaction.blockLost>0?"缓存 −"+std::to_string(reaction.blockLost):"伤害抵消",
+                        cocos2d::Color4B(125,239,247,255),26);
+                if (!reaction.alive) {
+                    if (reaction.target==roleSprite) playerDied=true;
+                    for (auto& enemy: enemies) if (enemy.sprite==reaction.target) enemy.died=true;
+                }
+                const auto done=[this,&battle]{finishAction(battle);};
+                if (!reaction.target->playAnimation(reaction.alive?"hurt":"die",
+                    reaction.alive?Playback::ONCE_THEN_IDLE:Playback::ONCE,1.25f,done)) {
+                    if (reaction.alive) {
+                        reaction.target->runAction(cocos2d::Sequence::create(
+                            cocos2d::TintTo::create(.10f,255,100,100),
+                            cocos2d::TintTo::create(.14f,255,255,255),
+                            cocos2d::CallFunc::create(done),nullptr));
+                    } else {
+                        reaction.target->stopAllActions();
+                        reaction.target->runAction(cocos2d::Sequence::create(
+                            cocos2d::Spawn::create(cocos2d::RotateTo::create(.3f,-78),
+                                                   cocos2d::FadeTo::create(.3f,100),nullptr),
+                            cocos2d::CallFunc::create(done),nullptr));
+                    }
+                }
+            }
+        };
+        if (!current.projectile) {hit();return;}
+        auto projectile=cocos2d::Sprite::create("effects/token-fragment.png");
+        if (!projectile) {hit();return;}
+        projectile->setPosition(current.actor->getPosition()+cocos2d::Vec2(50,65));
+        projectile->setScale(.26f);
+        addChild(projectile,15);
+        projectile->runAction(cocos2d::Sequence::create(
+            cocos2d::Spawn::create(cocos2d::MoveTo::create(.24f,reactions.front().target->getPosition()+cocos2d::Vec2(0,40)),
+                                  cocos2d::RotateBy::create(.24f,160),nullptr),
+            cocos2d::CallFunc::create(hit),cocos2d::RemoveSelf::create(),nullptr));
     }
 
     void finishAction(Battle& battle) {
-        CCASSERT(unfinishedActions > 0, "Battle animation completed twice");
-        if (--unfinishedActions > 0) {
-            return;
-        }
+        CCASSERT(unfinishedActions>0,"Battle action must complete exactly once");
+        if (--unfinishedActions>0) return;
         animations.pop_front();
-        if (!animations.empty()) {
-            playNextAnimation(battle);
-        } else if (battle.isOver()) {
-            endTurnButton->setEnabled(canReturnToMap);
-        } else if (shouldAutoEndTurn(battle)) {
-            // 昏眩：这张牌打出去，这一回合就结束了。
-            //
-            // 必须等动画播完再收尾。如果在 tryPlayCard 里直接 endTurn()，
-            // 敌人动作会先于玩家的攻击动画执行——玩家看到的是
-            // 「我还没打出去，血却先少了」。
-            //
-            // 这里 animations 已经空了，finishPlayerTurn 会重新排队敌方动作，
-            // 和玩家亲手点「结束回合」走的是同一条路。
-            finishPlayerTurn(battle);
+        if (!animations.empty()) {playNext(battle);return;}
+        refresh(battle);
+        if (!battle.isOver() && battle.getPlayer().hasBuff(BuffTypeEnum::DAZE) &&
+            battle.getCardsPlayedThisTurn()>=Battle::DAZE_CARD_LIMIT) finishTurn(battle);
+    }
+
+    void fallen(AnimatedRoleSprite* sprite) {
+        if (sprite->playAnimation("die",Playback::ONCE)) return;
+        sprite->stopAllActions();
+        sprite->runAction(cocos2d::Spawn::create(
+            cocos2d::RotateTo::create(.3f,-78),cocos2d::FadeTo::create(.3f,100),nullptr));
+    }
+
+    void floatingText(cocos2d::Vec2 position,const std::string& value,cocos2d::Color4B color,
+                      float fontSize=37) {
+        auto text=label(value,fontSize,position,330,color);
+        text->setLocalZOrder(40);
+        text->enableShadow(cocos2d::Color4B(4,10,19,220),{2,-2});
+        text->runAction(cocos2d::Sequence::create(
+            cocos2d::Spawn::create(cocos2d::MoveBy::create(.8f,{0,75}),
+                                  cocos2d::FadeOut::create(.8f),nullptr),
+            cocos2d::RemoveSelf::create(),nullptr));
+    }
+
+    void showEffect(const std::string& name,cocos2d::Vec2 position) {
+        using namespace cocos2d;
+        // 整份加载以保留 format=2 和图集相对路径。只复制 frames 会被按 v1 解析。
+        auto cache = AnimationCache::getInstance();
+        auto animation = cache->getAnimation(name);
+        if (!animation) {
+            cache->addAnimationsWithFile("effects/sheets/animations.plist");
+            animation = cache->getAnimation(name);
         }
+        if (!animation || animation->getFrames().empty()) return;
+        auto effect=Sprite::createWithSpriteFrame(animation->getFrames().front()->getSpriteFrame());
+        effect->setPosition(position);
+        effect->setScale(.55f);
+        addChild(effect,14);
+        effect->runAction(Sequence::create(Animate::create(animation),RemoveSelf::create(),nullptr));
+    }
+
+    void openOverlay(const std::string& title,bool gallery=false) {
+        using namespace cocos2d;
+        const auto size=getContentSize();
+        dismissHint();
+        aim->clear();
+        overlay=TOOLKITS::addOverlay(*this, gallery ? 200 : 141);
+        if (!gallery) TOOLKITS::addPanel(*overlay,{size.width*.5f,526},{1390,910});
+        auto banner = TOOLKITS::addHeading(*overlay, title, {size.width*.5f,967}, gallery ? 1000 : 682);
+        TOOLKITS::animatePanel(*banner);
+    }
+
+    void closeOverlay(Battle& battle) {
+        if (!overlay) return;
+        overlay->removeFromParent();overlay=nullptr;
+        pendingCard=-1;
+        dismissHint();
+        refresh(battle);
+    }
+
+    void openMenu(Battle& battle) {
+        using namespace cocos2d;
+        if (!idle() || pendingCard>=0) return;
+        dismissHint();
+        overlay = TOOLKITS::addOverlay(*this);
+        TOOLKITS::addPanel(*overlay,{960,530},{650,474});
+        TOOLKITS::addHeading(*overlay,"暂停",{960,755},490,90);
+        TOOLKITS::addButton(*overlay,"继续战斗",{960,597},{452,74},[this,&battle]{closeOverlay(battle);},
+                             32,TOOLKITS::ButtonStyleEnum::PRIMARY);
+        TOOLKITS::addButton(*overlay,"战斗记录  [L]",{960,495},{452,74},[this,&battle]{
+            closeOverlay(battle);
+            showLog(battle);
+        });
+        TOOLKITS::addButton(*overlay,"保存并返回标题",{960,393},{452,74},[this,&battle]{
+            if (!returnToTitle) return;
+            persist(battle);
+            returnToTitle();
+        },32,TOOLKITS::ButtonStyleEnum::BACK);
+        hand->setInputEnabled(false);
+        endTurnButton->setEnabled(false);
+    }
+
+    void showLog(Battle& battle) {
+        using namespace cocos2d;
+        if (!idle() || pendingCard>=0) return;
+        openOverlay("战斗记录  ·  第 "+std::to_string(battle.getTurn())+" 回合");
+        const auto size=getContentSize();
+        auto scroll=ui::ScrollView::create();
+        scroll->setContentSize({1180,686});
+        scroll->setPosition({370,204});
+        scroll->setDirection(ui::ScrollView::Direction::VERTICAL);
+        scroll->setBounceEnabled(true);
+        const float innerHeight=std::max(686.f,battle.getLog().size()*54.0f+22);
+        scroll->setInnerContainerSize({1180,innerHeight});
+        overlay->addChild(scroll,2);
+        int index=0;
+        for (const auto& entry:battle.getLog()) {
+            ++index;
+            const float y = innerHeight + 14 - index * 54.f;
+            const bool turn = entry.starts_with("第 ") || entry.starts_with("回合结束");
+            const auto icon = turn ? "ui/book.png" : entry.starts_with("抽牌") ? "hud/battle/draw.png" :
+                entry.starts_with("弃置") ? "hud/battle/discard.png" : "ui/scroll.png";
+            TOOLKITS::addArt(*scroll,icon,{46,y},{42,42});
+            auto line = TOOLKITS::addLabel(*scroll,entry,turn ? 31 : 27,{98,y},
+                                          turn ? TOOLKITS::ACCENT : TOOLKITS::TEXT_COLOR);
+            line->setDimensions(1040,50);
+            line->setVerticalAlignment(TextVAlignment::CENTER);
+            line->setOverflow(Label::Overflow::SHRINK);
+        }
+        enableWheel(*scroll);
+        scroll->jumpToBottom();
+        TOOLKITS::addButton(*overlay,"返回战斗  [Esc]",{size.width*.5f,142},{340,70},
+            [this,&battle]{closeOverlay(battle);},27,TOOLKITS::ButtonStyleEnum::BACK);
+        hand->setInputEnabled(false);
+        endTurnButton->setEnabled(false);
+    }
+
+    void showPile(Battle& battle,std::vector<CardIdEnum> cards,
+                  const std::string& title,bool hideOrder) {
+        using namespace cocos2d;
+        if (!idle() || pendingCard>=0) return;
+        if (hideOrder) std::sort(cards.begin(),cards.end(),[](auto left,auto right){
+            return static_cast<int>(left)<static_cast<int>(right);
+        });
+        openOverlay(title+"  ·  "+std::to_string(cards.size())+" 张",true);
+        showCards(cards);
+        TOOLKITS::addButton(*overlay,"返回战斗  [Esc]",{getContentSize().width*.5f,122},{340,70},
+            [this,&battle]{closeOverlay(battle);},27,TOOLKITS::ButtonStyleEnum::BACK);
+        hand->setInputEnabled(false);
+        endTurnButton->setEnabled(false);
+    }
+
+    static void enableWheel(cocos2d::ui::ScrollView& scroll) {
+        using namespace cocos2d;
+        if (scroll.getInnerContainerSize().height <= scroll.getContentSize().height) return;
+        auto mouse=EventListenerMouse::create();
+        mouse->onMouseScroll=[&scroll](EventMouse* event) {
+            const float range=scroll.getInnerContainerSize().height-scroll.getContentSize().height;
+            const float y=scroll.getInnerContainerPosition().y+event->getScrollY()*55.f;
+            scroll.jumpToPercentVertical(std::clamp(100+100*y/range,0.f,100.f));
+        };
+        scroll.getEventDispatcher()->addEventListenerWithSceneGraphPriority(mouse,&scroll);
+    }
+
+    void showCards(const std::vector<CardIdEnum>& cards,
+                   std::function<void(std::size_t)> choose={}, bool freeCopy=false) {
+        using namespace cocos2d;
+        const auto size=getContentSize();
+        auto scroll=ui::ScrollView::create();
+        scroll->setContentSize({size.width-280,size.height-330});
+        scroll->setPosition({140,180});
+        scroll->setDirection(ui::ScrollView::Direction::VERTICAL);
+        scroll->setBounceEnabled(true);
+        const int total=static_cast<int>(cards.size());
+        const int columns=total<=5 ? 5:6;
+        const int rows=std::max(1,(total+columns-1)/columns);
+        const float scale=rows==1 ? (total<=3 ? 1.70f:1.38f) : 1.03f;
+        const float gap=rows==1 ? (total<=3 ? 400.f:300.f) : 248.f;
+        const float step=rows==1?460.f:330.f;
+        const float innerHeight=std::max(size.height-330,rows*step+74.f);
+        const float top=(innerHeight+(rows-1)*step)*.5f;
+        scroll->setInnerContainerSize({size.width-280,innerHeight});
+        scroll->setScrollBarEnabled(innerHeight>size.height-330);
+        overlay->addChild(scroll,2);
+        for (std::size_t i=0;i<cards.size();++i) {
+            const auto id=freeCopy ? copyCard(cards[i]) : cards[i];
+            auto card=CardButton::create(getCard(id),true,i,
+                [choose](std::size_t selected, CardTypeEnum){ if (choose) choose(selected); });
+            card->setTouchEnabled(static_cast<bool>(choose));
+            card->setScale(scale);
+            TOOLKITS::hover(*card, [card,scale]{
+                card->setFocused(true);
+                card->setScale(1.23f*scale);
+                card->setLocalZOrder(5);
+            }, [card,scale]{
+                card->setFocused(false);
+                card->setScale(scale);
+                card->setLocalZOrder(0);
+            });
+            const int row=static_cast<int>(i)/columns;
+            const int onRow=std::min(columns,total-row*columns);
+            const float x=(size.width-280)*.5f+(i%columns-(onRow-1)*.5f)*gap;
+            card->setPosition({x,top-row*step});
+            scroll->addChild(card);
+        }
+        if (cards.empty()) {
+            TOOLKITS::addPanel(*overlay,{960,540},{472,265});
+            TOOLKITS::addArt(*overlay,"hud/battle/discard.png",{960,577},{120,120});
+            TOOLKITS::addLabel(*overlay,"牌堆为空",30,{960,474},TOOLKITS::TEXT_COLOR,true);
+        }
+        enableWheel(*scroll);
+        scroll->jumpToTop();
     }
 };

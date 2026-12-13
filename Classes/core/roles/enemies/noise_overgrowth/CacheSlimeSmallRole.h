@@ -30,6 +30,13 @@ class CacheSlimeSmallRole final : public Enemy {
     std::string getSpritePath() const override;
     const char* getAnimationFile() const override;
 
+    std::vector<int> getAIState() const override { return {static_cast<int>(nextMove)}; }
+    bool restoreAIState(const std::vector<int>& state) override {
+        if (state.size() != 1 || state[0] < -1 || state[0] > 1) return false;
+        nextMove = static_cast<int>(state[0]);
+        return true;
+    }
+
    private:
     int nextMove = -1;  // -1 未定；0 冲撞，1 黏液
 };

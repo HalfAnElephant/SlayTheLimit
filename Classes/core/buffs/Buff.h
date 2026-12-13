@@ -35,6 +35,8 @@ enum class BuffTypeEnum {
     SLOW,        // 缓慢：本回合玩家每打出一张牌，受到的攻击伤害 +10%
     CRASH,       // 横冲直撞：额度降到层数以下时被击晕，进入阶段二
     DAZE,        // 昏眩：本回合只能打出 1 张牌
+    BUFFER,      // 缓冲：抵消一次额度损失
+    COUNT,
 };
 
 /** @brief buff 在什么时候起作用。
@@ -93,6 +95,7 @@ bool isDebuffBuff(BuffTypeEnum type);
  *    - 对「中毒 / 力量 / 敏捷 / 荆棘」：层数 = 数值大小。
  */
 class Buff {
+    friend class Battle;
    public:
     /** @param source 施加者。只有 linkedToSource 的 buff 会用到它，
      *                其余 buff 传 nullptr 即可。

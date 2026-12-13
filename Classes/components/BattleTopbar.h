@@ -43,8 +43,9 @@ class BattleTopBar : public BaseTopbar {
         return bar;
     }
 
-    void setHealth(int health) {
-        healthLabel->setString(std::to_string(health));
+    void setHealth(int health, int maxHealth = 0) {
+        healthLabel->setString(std::to_string(health) +
+            (maxHealth > 0 ? "/" + std::to_string(maxHealth) : ""));
     }
 
     void setCredits(int credits) {
@@ -52,20 +53,17 @@ class BattleTopBar : public BaseTopbar {
     }
 
    private:
-    // 保持战斗状态栏相对地图状态栏的原有尺寸比例。
-    static constexpr float STAT_SCALE = 0.75f;
-
     bool initialize(int health, int credits) {
         if (!BaseTopbar::init()) {
             return false;
         }
 
-        setHeight(TOOLKITS::TOPBAR_HEIGHT * STAT_SCALE);
+        setHeight(TOOLKITS::TOPBAR_HEIGHT);
         background = TOOLKITS::addTopbarBackground(*this);
         healthLabel =
-            TOOLKITS::addTopbarStat(*this, "hud/heart.png", health, STAT_SCALE);
+            TOOLKITS::addTopbarStat(*this, "hud/heart.png", health);
         creditsLabel =
-            TOOLKITS::addTopbarStat(*this, "hud/money.png", credits, STAT_SCALE);
+            TOOLKITS::addTopbarStat(*this, "hud/money.png", credits);
         if (!background || !healthLabel || !creditsLabel) {
             return false;
         }
@@ -83,8 +81,8 @@ class BattleTopBar : public BaseTopbar {
         layoutItems({
             .left = {.items = {{*healthLabel->getParent()},
                                {*creditsLabel->getParent(),
-                                TOOLKITS::TOPBAR_STAT_GAP * STAT_SCALE}},
-                     .inset = TOOLKITS::TOPBAR_INSET * STAT_SCALE},
+                                TOOLKITS::TOPBAR_STAT_GAP + 6}},
+                     .inset = TOOLKITS::TOPBAR_INSET},
         });
     }
 

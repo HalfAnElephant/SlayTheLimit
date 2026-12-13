@@ -36,6 +36,22 @@ class RouteTopbar : public BaseTopbar {
         return bar.release();
     }
 
+    void addAction(int index, const char* icon, const std::string& hint,
+                   const std::function<void()>& click) {
+        const float x = 33.f + 103.f * index;
+        auto button = TOOLKITS::iconButton(*actions, icon, {x, 34}, 60, click);
+        auto tip = TOOLKITS::addPanel(*actions, {std::min(x, 265.f), -50}, {254, 78});
+        TOOLKITS::addLabel(*tip, hint, 25, {127, 39}, TOOLKITS::TEXT_COLOR, true);
+        tip->setVisible(false);
+        TOOLKITS::hover(*button, [tip, button] {
+            tip->setVisible(true);
+            button->setScale(1.12f);
+        }, [tip, button] {
+            tip->setVisible(false);
+            button->setScale(1);
+        });
+    }
+
     void setHealth(int health) {
         healthLabel->setString(std::to_string(health));
     }
@@ -78,29 +94,18 @@ class RouteTopbar : public BaseTopbar {
         background = TOOLKITS::addTopbarBackground(*this);
         healthLabel = TOOLKITS::addTopbarStat(*this, "hud/heart.png", health);
         creditsLabel = TOOLKITS::addTopbarStat(*this, "hud/money.png", credits);
-        chapterLabel = TOOLKITS::addLabel(*this, "", 48, {});
+        chapterLabel = TOOLKITS::addLabel(*this, "", 34, {}, {255,242,194,255});
         actions = cocos2d::Node::create();
         if (!background || !healthLabel || !creditsLabel || !chapterLabel ||
             !actions) {
             return false;
         }
 
-        constexpr float BUTTON_WIDTH = 204.0f;
-        constexpr float BUTTON_HEIGHT = 68.0f;
-        constexpr float BUTTON_GAP = 38.0f;
-        const cocos2d::Size buttonSize(BUTTON_WIDTH, BUTTON_HEIGHT);
-        // 按钮和各自的边框一起随右侧按钮组移动。
-        actions->setContentSize({2 * BUTTON_WIDTH + BUTTON_GAP, BUTTON_HEIGHT});
+        actions->setContentSize({375, 68});
         addChild(actions);
-        if (!TOOLKITS::addButton(*actions, "定位当前",
-                                 {BUTTON_WIDTH / 2, BUTTON_HEIGHT / 2},
-                                 buttonSize, focusAction) ||
-            !TOOLKITS::addButton(
-                *actions, journeyTitle,
-                {BUTTON_WIDTH * 1.5f + BUTTON_GAP, BUTTON_HEIGHT / 2},
-                buttonSize, journeyAction)) {
-            return false;
-        }
+        addAction(0, "ui/compass.png", "定位当前 [Home]", focusAction);
+        addAction(3, std::string(journeyTitle) == "返回战斗" ? "hud/battle/attack.png" : "ui/home.png",
+                  journeyTitle, journeyAction);
 
         onSizeChanged();
         return true;
@@ -120,7 +125,7 @@ class RouteTopbar : public BaseTopbar {
         layoutItems({
             .left = {.items = {{*healthLabel->getParent()},
                                {*creditsLabel->getParent(),
-                                TOOLKITS::TOPBAR_STAT_GAP}},
+                                TOOLKITS::TOPBAR_STAT_GAP + 6}},
                      .inset = TOOLKITS::TOPBAR_INSET},
             .center = {.items = {{*chapterLabel}}},
             .right = {.items = {{*actions}}, .inset = TOOLKITS::TOPBAR_INSET},

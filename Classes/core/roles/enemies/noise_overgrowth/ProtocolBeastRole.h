@@ -57,6 +57,14 @@ class ProtocolBeastRole final : public Enemy {
     std::string getSpritePath() const override;
     const char* getAnimationFile() const override;
 
+    std::vector<int> getAIState() const override { return {static_cast<int>(inSecondPhase), static_cast<int>(phaseTwoTurn)}; }
+    bool restoreAIState(const std::vector<int>& state) override {
+        if (state.size() != 2 || state[0] < 0 || state[0] > 1 || state[1] < 0 || state[1] > 1000000) return false;
+        inSecondPhase = static_cast<bool>(state[0]);
+        phaseTwoTurn = static_cast<int>(state[1]);
+        return true;
+    }
+
    private:
     /** @brief 进入阶段二：撤闸门、清力量、当场击晕。 */
     void enterSecondPhase();

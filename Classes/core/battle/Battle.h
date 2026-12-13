@@ -10,6 +10,7 @@
 #include <memory>
 #include <random>
 #include <stdexcept>
+#include <string>
 #include <vector>
 
 /**
@@ -33,6 +34,14 @@ enum class CardZoneEnum {
  * @note Battle 类不处理图形界面和用户输入，这些由 BattleView 类负责。Battle
  类只关注战斗的核心逻辑和状态管理。
  */
+class EnemyActionReceipt {
+public:
+    int index = -1;
+    int healthLost = 0;
+    int blockLost = 0;
+    bool attack = false;
+};
+
 class Battle {
    public:
     static constexpr int CARDS_PER_TURN = 5;   // 每回合初获得的卡牌数
@@ -41,7 +50,8 @@ class Battle {
     // 默认遭遇是 1111 比特啃咬虫；等路线系统接进来后由地图决定具体遭遇。
     explicit Battle(RoleIdEnum enemyId = RoleIdEnum::BIT_NIBBLER);
     Battle(RoleIdEnum enemyId, const std::vector<CardIdEnum>& deck,
-           int startingHealth, std::uint32_t seed = makeRandomSeed());
+           int startingHealth, std::uint32_t seed = makeRandomSeed(),
+           RoleIdEnum role = RoleIdEnum::CLAUDE);
 
     /** @brief 按遭遇摆场。
      *
@@ -55,10 +65,33 @@ class Battle {
      *  @param seed          本场战斗的随机种子，由地图统一分配。
      */
     Battle(EncounterIdEnum encounter, const std::vector<CardIdEnum>& deck,
-           int startingHealth, std::uint32_t seed);
+           int startingHealth, std::uint32_t seed,
+           RoleIdEnum role = RoleIdEnum::CLAUDE);
 
     Battle(Battle&&) = delete;  // field 指向本对象的弃牌堆和随机源。
     static std::vector<CardIdEnum> createStarterDeck();
+    static std::vector<CardIdEnum> createStarterDeck(RoleIdEnum role);
+
+    std::string snapshot() const;
+    bool restore(const std::string& data);
+    int getTurn() const { return field.turn; }
+    const std::vector<EnemyActionReceipt>& getLastEnemyActions() const { return lastEnemyActions; }
+    const std::vector<std::string>& getLog() const { return log; }
+    const std::vector<CardIdEnum>& getRunDeck() const { return runDeck; }
+    const std::vector<CardIdEnum>& getDrawPile() const { return drawPile; }
+    const std::vector<CardIdEnum>& getDiscardPile() const { return discardPile; }
+    int getResource() const { return resource; }
+    int getClawdProgress() const { return subagent; }
+    const char* getResourceName() const;
+    // 牌面、图标和提示共用同一份修正后的意图。原始意图仍供结算使用。
+    Intent previewIntent(int index) const;
+    std::string describeIntent(int index) const;
+    bool canPlayCard(std::size_t index) const;
+    const std::vector<CardIdEnum>& getPowers() const { return powers; }
+    const std::vector<CardIdEnum>& getSealedPile() const { return sealedPile; }
+    std::vector<CardIdEnum> getChoiceCards(std::size_t index) const;
+    std::vector<std::string> getCardChoices(std::size_t index, int target = 0) const;
+    int getCardChoiceCount(std::size_t index) const { return static_cast<int>(getCardChoices(index).size()); }
 
     /** @brief 造一个随机种子，给不关心复现的调用方用。 */
     static std::uint32_t makeRandomSeed();
@@ -144,11 +177,18 @@ class Battle {
      *
      *  @param handIndex 手牌下标。
      *  @param target    目标敌人的下标，默认 0 号位（主位）。
-     *                   目前界面还不支持选目标，所以总是打主位；
-     *                   接口先留出来，等选目标做进界面就不用再改签名。
+     *  @param choice 分支下标。无分支时为 -1。
      */
-    bool tryPlayCard(std::size_t handIndex, int target = 0);
+    bool tryPlayCard(std::size_t handIndex, int target = 0, int choice = -1);
     void endTurn();
+    bool cardNeedsTarget(std::size_t index) const;
+    std::string describeHandCard(std::size_t index, int target = 0) const;
+    void applyModule(int count) {
+        if (isOver() || count <= 0) return;
+        playerRole.addBlock(3 * count);
+        logEvent("缓存模块：开局获得 " + std::to_string(3 * count) + " 缓存");
+    }
+    bool useHotfix() { if (isOver() || playerRole.getHealth() >= playerRole.getMaxHealth()) return false; const int before = playerRole.getHealth(); playerRole.heal(12); logEvent("热修复：恢复 " + std::to_string(playerRole.getHealth()-before) + " 额度"); return true; }
 
     /** @brief 往指定区域加牌，只影响本场战斗。
      *
@@ -178,7 +218,7 @@ class Battle {
 
     /** @brief 这张牌当前的实际费用。
      *
-     *  和 getCard(id).cost 的区别只有缠结：玩家身上有缠结时，攻击牌 +1 费。
+     *  包含升级、临时免费和缠结等修正。
      *  出牌判定（tryPlayCard）和手牌 UI（BattleHand 的 canAfford）必须都走
      *  这个函数，否则会出现「卡片亮着能点、点了却没反应」——
      *  UI 按 1 费判断够用，逻辑却要 2 费。
@@ -186,12 +226,29 @@ class Battle {
     int getCardCost(std::size_t handIndex) const;
 
    private:
+    bool readSnapshot(const std::string& data);
     void startTurn();
+    std::vector<std::string> log;
+    std::vector<EnemyActionReceipt> lastEnemyActions;
+    int resource = 0;
+    int subagent = 0;
+    bool firstSkill = false;
+    std::vector<CardIdEnum> powers;
+    int delayedBlock = 0;
+    int turnFlags = 0;
+    int clawdBonus = 0;
+    void logEvent(const std::string& entry);
+    void gainResource(int amount);
+    void gainBlock(int amount);
+    void triggerClawd();
+    int specialDamage(CardIdEnum id, int amount, const BaseRole* target) const;
+    void resolveSpecial(CardIdEnum id, const CardEffect& effect, Enemy& primary, int choice);
+    void resolvePlayedCard(CardIdEnum id, Enemy& primary, int choice);
+    void executeCardEffects(CardIdEnum id, Enemy& primary, int choice, bool echo);
 
     /** @brief 结算一条卡牌效果。
      *
-     *  从 tryPlayCard 里抽出来，让「一张牌有多个效果」变成一次简单的遍历：
-     *  遍历本身在 tryPlayCard 里，这里只负责「一条效果怎么落地」。
+     *  executeCardEffects 按牌面顺序遍历效果，这里负责单条效果。
      *  加新的 CardEffectEnum 时只需要在这里加一个 case。
      *
      *  @param effect  要结算的效果。
@@ -211,12 +268,12 @@ class Battle {
     /** @brief 两个构造函数共用的收尾：校验、扣初始额度、洗牌、开首回合。 */
     void finishSetup(int startingHealth);
 
-    // 玩家角色目前固定为 Claude。
-    // 等角色选择接进来后，改成由构造函数传入 RoleIdEnum。
+    // 引用由下方战场借用；restore 必须保留这个玩家对象的地址。
     std::unique_ptr<BaseRole> player = createRole(RoleIdEnum::CLAUDE);
     BasePlayerRole& playerRole = *player->asPlayer();
 
     std::mt19937 randomEngine;
+    const std::vector<CardIdEnum> runDeck;
     std::vector<CardIdEnum> drawPile;
     std::vector<CardIdEnum> hand;
     std::vector<CardIdEnum> discardPile;
@@ -225,6 +282,7 @@ class Battle {
     // 「抽牌堆空了把弃牌堆洗回来」那句只 swap drawPile 和 discardPile，
     // 消耗堆天然被排除在外，不需要额外写判断。
     std::vector<CardIdEnum> exhaustPile;
+    std::vector<CardIdEnum> sealedPile;
 
     // 战场：敌人容器、站位、召唤都归它管。
     // 声明必须排在 randomEngine / discardPile 之后——它要拿这两者的引用。

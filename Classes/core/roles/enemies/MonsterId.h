@@ -49,6 +49,21 @@ enum class MonsterIdEnum : int {
     SCRAPER_TRACKER = 1235,      // 抓取追踪手
     WRIGGLER_PROCESS = 1241,     // 蠕虫进程
     KIN_FOLLOWER = 1251,         // 同族信徒（爪牙，不单独构成遭遇）
+    GATEKEEPER = 1004,  // 入口守门员
+    MINI_AGENT = 1271,  // 代理叛乱者召唤的爪牙
+    ROGUE_AGENT = 1014,  // 代理叛乱者
+    THROTTLE_ENFORCER = 1261,  // 限流执行器
+    CURATOR = 2001,  // 档案馆主
+    MEMORY_JUDGE = 2011,  // 记忆审判官
+    CONTEXT_DEVOURER = 2111,  // 上下文吞噬者
+    HALLUCINATION_ECHO = 2121,  // 幻觉回声
+    SAFETY_REVIEWER = 2131,  // 安全审查员
+    QUOTA_AUDITOR = 3001,  // 配额审计官
+    COMPUTE_PLUNDERER = 3011,  // 算力掠夺者
+    ISOLATED_AGENT = 3111,  // 孤立代理
+    CONCURRENT_SCHEDULER = 3121,  // 并发调度器
+    OVERLOAD_CORE = 3131,  // 过载核心
+    THE_LIMIT = 4001,  // 限界塔
 };
 
 /** @brief 怪物档次。由编号落在哪个号段决定，和表里的 tier 必须一致。 */

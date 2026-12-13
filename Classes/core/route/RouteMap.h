@@ -31,15 +31,11 @@ class RouteMap {
 
     RouteMap(std::uint32_t seed, int chapter);
 
-    //@brief只给存档恢复用，floors 为空
-    RouteMap() = default;
-    //@brief 仅供存档恢复：直接塞入已有楼层。
-    static RouteMap restore(std::vector<Floor> loadedFloors){
-        RouteMap map;
-        map.floors = std::move(loadedFloors);
-        return map;
-    };
-
+    // 用位置编号记录行程，分岔间可能经过不同数量的节点。
+    static int node(int row, int lane) { return row * LANES + lane; }
+    const Room& room(int id) const { return floors.at(id / LANES).at(id % LANES); }
+    std::vector<int> destinations(int from) const;
+    bool connects(int from, int to) const;
 
     const std::vector<Floor>& getFloors() const { return floors; }
 
@@ -49,6 +45,7 @@ class RouteMap {
 
 class UnknownRoomRoller {
    public:
+    void record(RoomKindEnum kind);
     RoomKindEnum reveal(std::mt19937& random, bool hasEvents = true);
 
    private:

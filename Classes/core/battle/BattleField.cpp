@@ -22,11 +22,13 @@ int BattleField::indexOfPlayer(const BasePlayerRole& who) const {
     return -1;
 }
 
-void BattleField::recordCardPlayed(const BasePlayerRole& who) {
+void BattleField::recordCardPlayed(BasePlayerRole& who, CardIdEnum card) {
     const int index = indexOfPlayer(who);
     if (index < 0) {
         throw std::invalid_argument("player is not on this field");
     }
+    lastCard = card;
+    hasLastCard = true;
     ++cardCounts[index].thisTurn;
     ++cardCounts[index].total;
 
@@ -36,7 +38,7 @@ void BattleField::recordCardPlayed(const BasePlayerRole& who) {
     // 只通知存活单位——尸体不再吃任何状态。
     for (Enemy* foe : byPosition) {
         if (foe != nullptr && foe->isAlive()) {
-            foe->onCardPlayed();
+            foe->onCardPlayed(card, who);
         }
     }
 }
@@ -84,7 +86,24 @@ Enemy& BattleField::addEnemy(RoleIdEnum id, int position) {
     return *foe;
 }
 
+int BattleField::liveAssistants() const {
+    int count=0;
+    for (const Enemy* enemy:byPosition)
+        if (enemy->getId()==RoleIdEnum::MINI_AGENT && enemy->isAlive()) ++count;
+    return count;
+}
+
 Enemy& BattleField::summon(MonsterIdEnum monster) {
+    // 重用已退场代理的站位，不让长期战斗积累无限多具尸体。
+    if (monster==MonsterIdEnum::MINI_AGENT) {
+        for (auto* enemy:byPosition) {
+            if (enemy->getId()!=RoleIdEnum::MINI_AGENT || enemy->isAlive()) continue;
+            enemy->revive();
+            enemy->deathResolved=false;
+            ++generation;
+            return *enemy;
+        }
+    }
     // 位置由战场自己算：追加到末尾，永远稠密。
     return addEnemy(monster, getEnemyCount());
 }
@@ -99,6 +118,10 @@ void BattleField::resolveDeaths() {
             continue;
         }
 
+        if (!corpse->deathResolved) {
+            corpse->deathResolved = true;
+            corpse->onDeath(*this);
+        }
         // 取走亡语。取过就清空，所以这具尸体下一轮再被扫到也不会重复召唤。
         const std::optional<MonsterIdEnum> monster = corpse->takeDeathSummon();
         if (!monster) {

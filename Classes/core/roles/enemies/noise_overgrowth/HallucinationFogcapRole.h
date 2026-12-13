@@ -42,6 +42,15 @@ class HallucinationFogcapRole final : public Enemy {
     std::string getSpritePath() const override;
     const char* getAnimationFile() const override;
 
+    std::vector<int> getAIState() const override { return {static_cast<int>(hasSummoned), static_cast<int>(heavyStreak), static_cast<int>(lastWasHeavy)}; }
+    bool restoreAIState(const std::vector<int>& state) override {
+        if (state.size() != 3 || state[0] < 0 || state[0] > 1 || state[1] < 0 || state[1] > 2 || state[2] < 0 || state[2] > 1) return false;
+        hasSummoned = static_cast<bool>(state[0]);
+        heavyStreak = static_cast<int>(state[1]);
+        lastWasHeavy = static_cast<bool>(state[2]);
+        return true;
+    }
+
    private:
     bool hasSummoned = false;    // 虚幻孢子是否已经用过
     int heavyStreak = 0;         // 当前连续重击次数

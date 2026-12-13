@@ -64,9 +64,19 @@ Scene* BattleScene::createScene(BattleChapterEnum chapter,
                                 int health,
                                 int credits,
                                 RouteBattleResult onBattleFinished,
-                                std::function<void(int)> showMap) {
+                                std::function<void(int)> showMap,
+                                RoleIdEnum role,
+                                const std::string& snapshot,
+                                std::function<void(const std::string&)> onStateChanged,
+                                int modules, int hotfixes,
+                                std::function<void()> onHotfix) {
     std::unique_ptr<BattleScene> scene(
-        new BattleScene(chapter, encounter, seed, deck, health, credits));
+        new BattleScene(chapter, encounter, seed, deck, health, credits, role));
+    scene->restoredSnapshot = snapshot;
+    scene->onStateChanged = std::move(onStateChanged);
+    scene->modules = modules;
+    scene->hotfixes = hotfixes;
+    scene->onHotfix = std::move(onHotfix);
     scene->onBattleFinished = std::move(onBattleFinished);
     scene->showMap = std::move(showMap);
     if (!scene->init()) {
@@ -81,42 +91,54 @@ bool BattleScene::init() {
         return false;
     }
 
-    const auto& [width, height] = getContentSize();
-    const char* backgroundFile = "backgrounds/prompt-gateway.png";
+    if (!restoredSnapshot.empty()) {
+        if (!battle.restore(restoredSnapshot)) return false;
+    } else {
+        battle.applyModule(modules);
+    }
+
+    const char* backgroundFile = "backgrounds/arena/prompt-gateway.png";
     switch (chapter) {
         case BattleChapterEnum::PROMPT_GATEWAY:
             break;
         case BattleChapterEnum::CONTEXT_ARCHIVE:
-            backgroundFile = "backgrounds/context-archive.png";
+            backgroundFile = "backgrounds/arena/context-archive.png";
             break;
         case BattleChapterEnum::COMPUTE_FURNACE:
-            backgroundFile = "backgrounds/compute-furnace.png";
+            backgroundFile = "backgrounds/arena/compute-furnace.png";
             break;
         case BattleChapterEnum::ROOT_KERNEL:
-            backgroundFile = "backgrounds/root-kernel.png";
+            backgroundFile = "backgrounds/arena/root-kernel.png";
             break;
     }
     auto view = BattleView::create(battle, getContentSize(), backgroundFile,
-                                   credits, onBattleFinished, showMap);
+                                   credits, onBattleFinished, showMap,
+                                   onStateChanged, hotfixes, onHotfix, modules);
     if (!view) {
         return false;
     }
     addChild(view);
-    TOOLKITS::addButton(
-        *this, "返回菜单", {width - 255.0f, height - 37.5f}, {120, 60},
-        [] {
+    view->setReturnToTitle([this] {
             auto director = Director::getInstance();
+            if (!showMap) {
+                director->replaceScene(SceneSwitch::createScene());
+                return;
+            }
             director->popToRootScene();
-            director->replaceScene(SceneSwitch::createScene());
-        },
-        24.0f);
+            director->getScheduler()->schedule(
+                [director, exiting = this](float) {
+                    if (director->getRunningScene() == exiting) return;
+                    director->getScheduler()->unschedule("battle.returnToMenu", director);
+                    director->replaceScene(SceneSwitch::createScene());
+                }, director, 0, false, "battle.returnToMenu");
+        });
 
     return true;
 }
 
 void BattleScene::onEnter() {
     Scene::onEnter();
-    TOOLKITS::fadeIn(this);
+
 }
 
 void BattleScene::menuCloseCallback(Ref* sender) {

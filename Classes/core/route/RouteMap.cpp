@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cassert>
+#include <bit>
 #include <numeric>
 
 namespace {
@@ -148,8 +149,66 @@ RouteMap::RouteMap(std::uint32_t seed, int chapter) {
             }
         }
     }
+    // 只在整张地图缺少该房型时替换一个普通节点，保留原有连线。
+    const auto ensureRoom = [&](RoomKind kind, int first, int last) {
+        std::vector<Room*> candidates;
+        for (int row = 0; row < STANDARD_FLOORS; ++row) {
+            for (auto& room : floors[row]) {
+                if (room.kind == kind) return;
+                if (row >= first && row <= last &&
+                    (room.kind == RoomKind::COMBAT || room.kind == RoomKind::UNKNOWN)) {
+                    candidates.push_back(&room);
+                }
+            }
+        }
+        if (!candidates.empty()) {
+            const auto index = std::uniform_int_distribution<std::size_t>(
+                0, candidates.size() - 1)(random);
+            candidates[index]->kind = kind;
+        }
+    };
+    ensureRoom(RoomKind::SHOP, 1, 4);
+    ensureRoom(RoomKind::ELITE, 5, 13);
+    // 把支路上的部分普通房间收为路径转折点。保留连线，不跳过分叉和补给。
+    for (int row : {2, 4, 6, 10, 12}) {
+        std::vector<int> candidates;
+        int active = 0;
+        for (int lane = 0; lane < LANES; ++lane) {
+            auto& room = floors[row][lane];
+            if (room.kind != RoomKind::INACTIVE) ++active;
+            if ((room.kind == RoomKind::COMBAT || room.kind == RoomKind::UNKNOWN) &&
+                std::has_single_bit(room.next)) candidates.push_back(lane);
+        }
+        if (active < 2 || candidates.empty()) continue;
+        std::shuffle(candidates.begin(), candidates.end(), random);
+        for (int i = 0; i < std::min(active / 2, static_cast<int>(candidates.size())); ++i)
+            floors[row][candidates[i]].kind = RoomKind::INACTIVE;
+    }
     floors[REST_BEFORE_BOSS][BOSS_LANE] = {RoomKind::BOSS, 1 << BOSS_LANE};
     floors.back()[BOSS_LANE] = {RoomKind::REWARD, 0};
+}
+
+std::vector<int> RouteMap::destinations(int from) const {
+    std::vector<int> result;
+    const int row = from < 0 ? 0 : from / LANES + 1;
+    if (row >= static_cast<int>(floors.size())) return result;
+    for (int lane = 0; lane < LANES; ++lane) {
+        if (from >= 0 && !(room(from).next & (1 << lane))) continue;
+        int id = node(row, lane);
+        const auto& target = room(id);
+        if (target.kind == RoomKind::INACTIVE) {
+            if (!target.next) continue;
+            id = node(row + 1, std::countr_zero(target.next));
+        }
+        if (std::find(result.begin(), result.end(), id) == result.end())
+            result.push_back(id);
+    }
+    return result;
+}
+
+bool RouteMap::connects(int from, int to) const {
+    const auto next = destinations(from);
+    return std::find(next.begin(), next.end(), to) != next.end();
 }
 
 RoomKindEnum UnknownRoomRoller::reveal(std::mt19937& random, bool hasEvents) {
@@ -162,10 +221,14 @@ RoomKindEnum UnknownRoomRoller::reveal(std::mt19937& random, bool hasEvents) {
                       : roll < combatChance + shopChance + treasureChance
                           ? RoomKind::TREASURE
                           : RoomKind::UNKNOWN;
+    record(kind);
+    return kind;
+}
+
+void UnknownRoomRoller::record(RoomKind kind) {
     combatChance =
         kind == RoomKind::COMBAT ? 10 : std::min(64, combatChance + 10);
     shopChance = kind == RoomKind::SHOP ? 3 : std::min(18, shopChance + 3);
     treasureChance =
         kind == RoomKind::TREASURE ? 2 : std::min(12, treasureChance + 2);
-    return kind;
 }
