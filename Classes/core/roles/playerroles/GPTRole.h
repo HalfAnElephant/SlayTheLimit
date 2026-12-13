@@ -4,7 +4,7 @@
 
 #include "core/roles/BaseRole.h"
 
-/** @brief GPT 娘：72 血，玩家角色。 */
+/** @brief GPT 娘：78 血，玩家角色。 */
 class GPTRole final : public BasePlayerRole {
    public:
     GPTRole();

@@ -15,21 +15,10 @@
 // 显示战斗手牌，并将卡牌点击交给战斗界面处理。
 class BattleHand : public cocos2d::Node {
    private:
-    // 扇形布局。长度用游戏坐标单位，角度用度。
-    static constexpr float FAN_RADIUS = 1500.0f;  // 圆心到牌中心的距离。
-    static constexpr float MAX_ADJACENT_ANGLE =
-        6.0f;  // 静止时相邻牌的角度差上限。
-    static constexpr float MAX_FAN_HALF_ANGLE =
-        60.0f;  // 静止时单侧扇形角度上限。
-    // 扇形最高点距底边为牌对角线的 1/2。
-    static constexpr float FAN_TOP_HEIGHT_DIVISOR = 2.0f;
-
-    // 悬浮时的牌位变化。
-    static constexpr float HOVER_NEIGHBOR_ANGLE =
-        1.0f;  // 两侧牌向外转动的角度（度）。
-    static constexpr float HOVER_LIFT =
-        48.0f;  // 悬浮牌向上移动的距离（游戏坐标单位）。
-    static constexpr float HOVER_SCALE = 1.38f;  // 悬浮牌的尺寸倍数。
+    // 横向间距随手牌数收窄，弧高单独限制，保证两端的牌不被窗口裁切。
+    static constexpr float HOVER_LIFT = 76.0f;
+    static constexpr float HOVER_SCALE = 1.60f;
+    static constexpr float CENTER_Y = 176.0f;
 
    public:
     static BattleHand* create(const cocos2d::Size& size) {
@@ -41,7 +30,7 @@ class BattleHand : public cocos2d::Node {
         hand->hoverListener.attach(*hand, [owner = hand.get()](auto cursor) {
             if (cursor) {
                 owner->updateHover(*cursor);
-            } else {
+            } else if (owner->interactionEnabled) {
                 owner->setHoveredCard(nullptr, true);
             }
         });
@@ -49,60 +38,73 @@ class BattleHand : public cocos2d::Node {
         return hand.release();
     }
 
+    cocos2d::Vec2 cardPosition(int index) const {
+        if (index<0 || static_cast<std::size_t>(index)>=handCards.size())
+            return {getContentSize().width/2,CENTER_Y};
+        return handCards[index].button->getPosition();
+    }
+
+    // 用原手牌飞向目标区域，保持鼠标悬停时的起始位置和牌面。
+    void playTo(std::size_t index, cocos2d::Vec2 destination) {
+        if (index>=handCards.size()) return;
+        auto button=handCards[index].button;
+        button->stopAllActions();
+        button->setFocused(false);
+        button->setLocalZOrder(static_cast<int>(handCards.size())+2);
+        button->runAction(cocos2d::Spawn::create(
+            cocos2d::EaseSineIn::create(cocos2d::MoveTo::create(.42f,destination)),
+            cocos2d::ScaleTo::create(.42f,.12f),
+            cocos2d::FadeOut::create(.42f),nullptr));
+    }
+
+    void setInputEnabled(bool enabled) {
+        interactionEnabled = enabled;
+        for (auto& card : handCards) card.button->setTouchEnabled(enabled);
+        if (!enabled) setHoveredCard(nullptr, true);
+    }
+
     // 刷新手牌，并在点击时传出手牌索引和卡牌类型。
     // 传类型而不是效果：一张牌可以有多个效果，类型只有一个，
     // 而且 UI 想知道的本来就是「这是攻击牌还是技能牌」。
     void refresh(
         const Battle& battle,
-        const std::function<void(std::size_t, CardTypeEnum)>& onCardClicked) {
+        const std::function<void(std::size_t, CardTypeEnum)>& onCardClicked,
+        bool enabled = true, int selectedIndex = -1, int target = 0) {
+        interactionEnabled = enabled;
         hoveredCard = nullptr;
         handCards.clear();
         removeAllChildren();
+        CardButton* selectedCard = nullptr;
         const auto& cards = battle.getHand();
         if (cards.empty()) {
             return;
         }
 
-        const auto& [cardWidth, cardHeight] = CardButton::CARD_SIZE;
-        const float cardDiagonal = std::hypot(cardWidth, cardHeight);
-        const float screenWidth = getContentSize().width;
-        circleCenter.set(screenWidth / 2.0f,
-                         cardDiagonal / FAN_TOP_HEIGHT_DIVISOR - FAN_RADIUS);
-
         const float middle = (static_cast<float>(cards.size()) - 1.0f) / 2.0f;
-        // 至少按一轮的抽牌数计算角度间隔，避免出牌后剩余牌突然散开。
-        const float layoutMiddle =
-            std::max(middle, (Battle::CARDS_PER_TURN - 1) / 2.0f);
-        // 扣除两端的牌角空间，由剩余宽度反推最外侧牌的角度。
-        const float edgeSine = std::clamp(
-            (screenWidth - cardDiagonal) / (2.0f * FAN_RADIUS), 0.0f, 1.0f);
-        const float widthAngle = CC_RADIANS_TO_DEGREES(std::asin(edgeSine));
-        const float angleStep =
-            std::min({MAX_ADJACENT_ANGLE, MAX_FAN_HALF_ANGLE / layoutMiddle,
-                      widthAngle / layoutMiddle});
-
-        const auto& player = battle.getPlayer();
-        const bool battleOver = battle.isOver();
+        const float halfCount = std::max(middle, (Battle::CARDS_PER_TURN - 1) / 2.0f);
+        const float gap = std::min(176.f, (getContentSize().width - 918.f) / (2*halfCount));
+        const float angleStep = 10.f / halfCount;
         for (std::size_t handIndex = 0; handIndex < cards.size(); ++handIndex) {
             const Card& card = getCard(cards[handIndex]);
-            // 用 getCardCost 而不是 card.cost：缠结会让攻击牌多花 1 费。
-            // canPlayMoreCards 是昏眩的上限：已经打满允许的张数后，
-            // 剩下的牌一律变灰，哪怕算力还够、费用是 0。
-            // 这里和 tryPlayCard 必须一致，否则卡片会亮着却打不出去。
-            const bool playable =
-                !battleOver && player.canAfford(battle.getCardCost(handIndex)) &&
-                battle.canPlayMoreCards();
+            const bool playable = (enabled || static_cast<int>(handIndex)==selectedIndex) && battle.canPlayCard(handIndex);
             auto* button =
-                CardButton::create(card, playable, handIndex, onCardClicked);
+                CardButton::create(card, playable, handIndex, onCardClicked,
+                                   battle.getCardCost(handIndex), battle.describeHandCard(handIndex, target));
             if (!button) {
                 continue;
             }
+            button->setTouchEnabled(enabled);
+            if (static_cast<int>(handIndex) == selectedIndex) {
+                button->setOpacity(255);
+                selectedCard = button;
+            }
             addChild(button, static_cast<int>(handCards.size()));
             handCards.push_back(
-                {button, (static_cast<float>(handIndex) - middle) * angleStep});
+                {button, (static_cast<float>(handIndex) - middle) * angleStep,
+                getContentSize().width*.5f + (static_cast<float>(handIndex) - middle) * gap});
         }
-        setHoveredCard(nullptr, false);
-        if (auto cursor = hoverListener.getCursor()) {
+        setHoveredCard(selectedCard, false);
+        if (auto cursor = hoverListener.getCursor(); enabled && cursor) {
             updateHover(*cursor);
         }
     }
@@ -112,18 +114,13 @@ class BattleHand : public cocos2d::Node {
        public:
         CardButton* button;
         float restAngle;
+        float restX;
     };
 
     std::vector<HandCard> handCards;
-    cocos2d::Vec2 circleCenter;
     CardButton* hoveredCard = nullptr;
+    bool interactionEnabled = true;
     HoverListener hoverListener;
-
-    static cocos2d::Vec2 getFanDirection(float degrees) {
-        const float radians = CC_DEGREES_TO_RADIANS(degrees);
-        // 以正上方为零度，顺时针为正。
-        return {std::sin(radians), std::cos(radians)};
-    }
 
     void onExit() override {
         setHoveredCard(nullptr, false);
@@ -131,6 +128,7 @@ class BattleHand : public cocos2d::Node {
     }
 
     void updateHover(const cocos2d::Vec2& position) {
+        if (!interactionEnabled) return;
         // 优先命中当前置顶的牌，其余牌按绘制顺序从上往下检查。
         if (hoveredCard && hoveredCard->containsCursor(position)) {
             return;
@@ -150,23 +148,21 @@ class BattleHand : public cocos2d::Node {
             return;
         }
         hoveredCard = hovered;
-        float sideOffset = hovered ? -HOVER_NEIGHBOR_ANGLE : 0.0f;
+        float sideOffset = hovered ? -35.f : 0.f;
         for (std::size_t index = 0; index < handCards.size(); ++index) {
-            const auto& [button, restAngle] = handCards[index];
+            const auto& [button, angle, x] = handCards[index];
             const bool isHovered = button == hovered;
-            const float angle = isHovered ? restAngle : restAngle + sideOffset;
-            const auto direction = getFanDirection(angle);
-            auto position = circleCenter + direction * FAN_RADIUS;
+            cocos2d::Vec2 position(x + sideOffset, CENTER_Y - .17f * angle * angle);
             float scale = 1.0f;
             if (isHovered) {
-                position.y += HOVER_LIFT;
+                position = {x, CENTER_Y + HOVER_LIFT};
                 scale = HOVER_SCALE;
-                sideOffset = HOVER_NEIGHBOR_ANGLE;
+                sideOffset = 35.f;
             }
-            // const auto zOrder = isHovered ? handCards.size() : index;
-            const auto zOrder = index;
+            const auto zOrder = isHovered ? handCards.size() + 1 : index;
+            button->setFocused(isHovered);
             button->setLocalZOrder(static_cast<int>(zOrder));
-            button->setPose(position, scale, angle, animate);
+            button->setPose(position, scale, isHovered ? 0.0f : angle, animate);
         }
     }
 };

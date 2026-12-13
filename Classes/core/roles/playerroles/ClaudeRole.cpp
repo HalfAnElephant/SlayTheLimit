@@ -1,9 +1,9 @@
 ﻿// Classes/core/roles/playerroles/ClaudeRole.cpp
 #include "core/roles/playerroles/ClaudeRole.h"
 
-ClaudeRole::ClaudeRole() : BasePlayerRole(RoleIdEnum::CLAUDE, "Claude 娘", 72) {}
+ClaudeRole::ClaudeRole() : BasePlayerRole(RoleIdEnum::CLAUDE, "Claude 娘", 82) {}
 
 std::string ClaudeRole::getSpritePath() const {
-    // 等待 framesheet 资源就绪，暂时不指定立绘。
+    // 使用 getAnimationFile() 提供的完整图集。
     return "";
 }

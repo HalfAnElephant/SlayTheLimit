@@ -42,6 +42,14 @@ class FeralParserRole final : public Enemy {
     std::string getSpritePath() const override;
     const char* getAnimationFile() const override;
 
+    std::vector<int> getAIState() const override { return {static_cast<int>(lastMove), static_cast<int>(roarUsed)}; }
+    bool restoreAIState(const std::vector<int>& state) override {
+        if (state.size() != 2 || state[0] < 0 || state[0] > 2 || state[1] < 0 || state[1] > 1) return false;
+        lastMove = static_cast<MoveEnum>(state[0]);
+        roarUsed = static_cast<bool>(state[1]);
+        return true;
+    }
+
    private:
     // 三招的身份。用枚举而不是 0/1/2，因为「上一手是谁」要拿去和候选池比较，
     // 纯数字读起来没有意义。

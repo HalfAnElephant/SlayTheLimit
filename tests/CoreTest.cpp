@@ -22,7 +22,14 @@ void require(bool condition, std::string_view message) {
     }
 }
 
+#include "BattleCases.h"
+#include "RouteCases.h"
+#include "ChapterCases.h"
+
 int main() {
+    runBattleCases();
+    runRouteCases();
+    runChapterCases();
     for (const auto roleId : {RoleIdEnum::DEEP_SEEK, RoleIdEnum::GPT,
                               RoleIdEnum::CLAUDE, RoleIdEnum::BIT_NIBBLER,
                               RoleIdEnum::REQUEST_NOISE_SWARM}) {
@@ -134,7 +141,7 @@ int main() {
     const std::mt19937 afterSpawn = random;
     swarm.rollIntent(field, 0);
     swarm.takeTurn(field);
-    require(player->getHealth() == health - 6 && anotherRole->getHealth() == 69,
+    require(player->getHealth() == health - 6 && anotherRole->getHealth() == anotherRole->getMaxHealth() - 3,
             "attack reaches all living players");
     require(swarm.getCurrentIntent().isNone(), "executed intent clears");
     Intent::defend(6, 1).execute(swarm, field);

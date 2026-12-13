@@ -67,14 +67,9 @@ int LegacyColossusRole::modifyIncomingDamage(int amount) const {
 }
 
 std::string LegacyColossusRole::getSpritePath() const {
-    // shortcut: 巨像的立绘还没画，先借同章精英「清道夫壮汉」的图。
-    // 换成 characters/enemies/noise_overgrowth/LegacyColossus/portrait.png
-    // 之后不用改别的代码。
-    return "characters/enemies/noise_overgrowth/ScraperBrute/portrait.png";
+    return "characters/enemies/noise_overgrowth/LegacyColossus/portrait.png";
 }
 
 const char* LegacyColossusRole::getAnimationFile() const {
-    // 帧动画同理：借壮汉的那一套，等专用素材就位再换路径。
-    return "characters/enemies/noise_overgrowth/ScraperBrute/sheets/"
-           "animations.plist";
+    return "characters/enemies/noise_overgrowth/LegacyColossus/sheets/animations.plist";
 }

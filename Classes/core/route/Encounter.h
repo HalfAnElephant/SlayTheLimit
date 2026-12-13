@@ -19,6 +19,22 @@
  *    - 2101-2199：强怪池（之后的普通战斗）
  */
 enum class EncounterIdEnum : int {
+    // 主线章节遭遇
+    GATEKEEPER = 3100,  // 入口守门员
+    CURATOR = 3101,  // 档案馆主
+    QUOTA_AUDITOR = 3102,  // 配额审计官
+    THE_LIMIT = 3103,  // 限界塔
+    ROGUE_AGENT = 3104,  // 代理叛乱者
+    MEMORY_JUDGE = 3105,  // 记忆审判官
+    COMPUTE_PLUNDERER = 3106,  // 算力掠夺者
+    THROTTLE_ENFORCER = 3107,  // 限流执行器
+    CONTEXT_DEVOURER = 3108,  // 上下文吞噬者
+    HALLUCINATION_ECHO = 3109,  // 幻觉回声
+    SAFETY_REVIEWER = 3110,  // 安全审查员
+    ISOLATED_AGENT = 3111,  // 孤立代理
+    CONCURRENT_SCHEDULER = 3112,  // 并发调度器
+    OVERLOAD_CORE = 3113,  // 过载核心
+
     // ---- Boss ----
     PROTOCOL_BEAST = 1001,  // 协议巨兽：单挑
     THE_KINDRED = 1002,     // 同源集群：同族神官 + 同族信徒 ×2

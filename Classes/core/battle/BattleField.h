@@ -30,6 +30,7 @@ class Enemy;
  *       变成「构造上就对」，也是召唤能直接追加到末尾的前提。
  */
 class BattleField {
+    friend class Battle;
    public:
     /**
      * @brief 摆一个空战场。
@@ -63,6 +64,7 @@ class BattleField {
      *  现在场上有几个敌人——位置永远是「当前数量」。
      */
     Enemy& summon(MonsterIdEnum monster);
+    int liveAssistants() const;
 
     /** @brief 结算亡语：阵亡单位退场，召唤物顶替它的站位。
      *
@@ -115,7 +117,7 @@ class BattleField {
      *  传进来的角色必须在这个战场上，否则抛 std::invalid_argument——
      *  记错人比不记更糟，宁可当场报错。
      */
-    void recordCardPlayed(const BasePlayerRole& who);
+    void recordCardPlayed(BasePlayerRole& who, CardIdEnum card = CardIdEnum::TOKEN_THROW);
 
     /** @brief 这名角色本回合打出了几张牌。回合开始时归零。 */
     int getCardsPlayedThisTurn(const BasePlayerRole& who) const;
@@ -166,6 +168,12 @@ class BattleField {
      *  包一层只会让调用点变长，没有封装收益。
      */
     int turn = 1;
+    int nextEnergyLoss = 0;
+    int sealedUntil = 0;
+    CardIdEnum lastCard = CardIdEnum::TOKEN_THROW;
+    bool hasLastCard = false;
+    std::vector<CardIdEnum>* draw = nullptr;
+    std::vector<CardIdEnum>* sealed = nullptr;
 
    private:
     // 每名玩家的出牌计数，和 players 同下标一一对应。

@@ -30,7 +30,15 @@ Follow the [repository naming conventions](CONTRIBUTING.md#命名规范) for all
 
 ## Testing
 
-The game has no dedicated automated test suite or coverage target. For gameplay changes, build and launch the app, then exercise the affected behavior. For a battle scene change, check that assets load and the affected controls or HUD updates work. Record the platform, steps, and results. If you develop on macOS, ask a teammate to verify gameplay changes on Windows. For docs-only changes, check Markdown rendering and links.
+[CoreTest](tests/CoreTest.cpp) is a standalone C++20 test executable registered with [CTest](tests/CMakeLists.txt). It checks roles, cards, status effects, combat, chapter encounters, routes, transactions and save parsing. When local core verification is needed, run these commands from the repository root.
+
+```sh
+cmake -S tests -B build-core -DCMAKE_BUILD_TYPE=Debug
+cmake --build build-core --config Debug
+ctest --test-dir build-core -C Debug --output-on-failure --no-tests=error
+```
+
+The [CI workflow](.github/workflows/ci.yml) selects checks by changed paths. Record the jobs that actually ran. For gameplay changes, also launch the game and exercise the affected controls, assets, HUD, animation timing and save recovery. Record the platform, steps and results in the PR. If you develop on macOS, ask a teammate to check Windows Win32 gameplay. See the [journey checklist](docs/整局验收.md) and [card cases](docs/卡牌验收.md). For docs-only changes, check Markdown rendering and links.
 
 ## Commits and Pull Requests
 

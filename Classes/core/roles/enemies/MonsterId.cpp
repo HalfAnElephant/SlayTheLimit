@@ -72,6 +72,21 @@ const MonsterInfo MONSTER_TABLE[] = {
     // 爪牙：只跟着「同源集群」出场，不单独构成遭遇。
     {MonsterIdEnum::KIN_FOLLOWER, 1251, "同族信徒", "Kin Follower",
      MonsterTierEnum::NORMAL, true},
+    {MonsterIdEnum::GATEKEEPER, 1004, "入口守门员", "The Gatekeeper", MonsterTierEnum::BOSS, false},
+    {MonsterIdEnum::MINI_AGENT, 1271, "小型代理", "Mini Agent", MonsterTierEnum::NORMAL, true},
+    {MonsterIdEnum::ROGUE_AGENT, 1014, "代理叛乱者", "Rogue Agent", MonsterTierEnum::ELITE, false},
+    {MonsterIdEnum::THROTTLE_ENFORCER, 1261, "限流执行器", "Throttle Enforcer", MonsterTierEnum::NORMAL, false},
+    {MonsterIdEnum::CURATOR, 2001, "档案馆主", "The Curator", MonsterTierEnum::BOSS, false},
+    {MonsterIdEnum::MEMORY_JUDGE, 2011, "记忆审判官", "Memory Judge", MonsterTierEnum::ELITE, false},
+    {MonsterIdEnum::CONTEXT_DEVOURER, 2111, "上下文吞噬者", "Context Devourer", MonsterTierEnum::NORMAL, false},
+    {MonsterIdEnum::HALLUCINATION_ECHO, 2121, "幻觉回声", "Hallucination Echo", MonsterTierEnum::NORMAL, false},
+    {MonsterIdEnum::SAFETY_REVIEWER, 2131, "安全审查员", "Safety Reviewer", MonsterTierEnum::NORMAL, false},
+    {MonsterIdEnum::QUOTA_AUDITOR, 3001, "配额审计官", "Quota Auditor", MonsterTierEnum::BOSS, false},
+    {MonsterIdEnum::COMPUTE_PLUNDERER, 3011, "算力掠夺者", "Compute Plunderer", MonsterTierEnum::ELITE, false},
+    {MonsterIdEnum::ISOLATED_AGENT, 3111, "孤立代理", "Isolated Agent", MonsterTierEnum::NORMAL, false},
+    {MonsterIdEnum::CONCURRENT_SCHEDULER, 3121, "并发调度器", "Concurrent Scheduler", MonsterTierEnum::NORMAL, false},
+    {MonsterIdEnum::OVERLOAD_CORE, 3131, "过载核心", "Overload Core", MonsterTierEnum::NORMAL, false},
+    {MonsterIdEnum::THE_LIMIT, 4001, "限界塔", "The Limit", MonsterTierEnum::BOSS, false},
 };
 
 constexpr int MONSTER_COUNT = static_cast<int>(sizeof(MONSTER_TABLE) / sizeof(MONSTER_TABLE[0]));
@@ -117,6 +132,9 @@ const MonsterInfo& getMonsterInfoByCode(int code) {
 }
 
 MonsterTierEnum getTierOfCode(int code) {
+    const int chapter = code / 1000;
+    if (chapter < 1 || chapter > 4) throw std::invalid_argument("invalid chapter");
+    code = 1000 + code % 1000;
     // 号段是硬约定，写死在函数里而不是查表：
     // 这样表填错了（比如把小怪标成 Boss）能被自检抓出来。
     if (code >= 1001 && code <= 1009) {

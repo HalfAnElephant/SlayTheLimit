@@ -17,28 +17,15 @@ class ConfirmDialog {
 
     static Result create(cocos2d::Node& parent, const std::string& message){
         using namespace TOOLKITS;
-        // 用可见区域尺寸，而不是固定常量：标题界面没有缩放画布
-        const auto visible = cocos2d::Director::getInstance()->getVisibleSize();
-        const float width = visible.width;
-        const float height = visible.height;
-
-        //画遮罩，防止点击的穿透
-        auto overlay = cocos2d::ui::Layout::create();
-        overlay->setContentSize({width, height});
-        overlay->setTouchEnabled(true);
-        parent.addChild(overlay, 100);
-        overlay->addChild(cocos2d::LayerColor::create(cocos2d::Color4B(0, 0, 0, 160), width, height));
-        //画面板
-        auto panel = cocos2d::DrawNode::create();
-        drawPanel(*panel, {width / 2 - 260, height / 2 - 90}, {width / 2 + 260, height / 2 + 90}, PANEL, LINE);
-        overlay->addChild(panel);
-
-        addLabel(*overlay, message, 20, {width / 2, height / 2 + 35},TEXT_COLOR, true);
-
+        auto overlay = addOverlay(parent);
+        addPanel(*overlay, {960, 540}, {910, 324});
+        addHeading(*overlay, "新开旅程", {960, 692}, 490, 80);
+        addLabel(*overlay, message, 31, {960, 581}, TEXT_COLOR, true);
         Result result;
         result.overlay = overlay;
-        result.confirm = addButton(*overlay, "确定",{width / 2 - 95, height / 2 - 40},{170, 44}, [] {});
-        result.cancel = addButton(*overlay, "取消",{width / 2 + 95, height / 2 - 40},{170, 44}, [] {});
+        result.confirm = addButton(*overlay, "确定", {800, 485}, {270, 70}, [] {});
+        result.cancel = addButton(*overlay, "取消", {1120, 485}, {270, 70}, [] {},
+                                  30, ButtonStyleEnum::BACK);
         return result;
     }
 };

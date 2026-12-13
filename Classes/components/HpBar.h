@@ -1,6 +1,6 @@
 ﻿#pragma once
 
-#include "components/ToolKits.h"
+#include "components/BattleHud.h"
 
 #include <memory>
 #include <string>
@@ -8,49 +8,49 @@
 class HpBar : public cocos2d::Node {
    public:
     static HpBar* create(int maxHealth, int currentHealth) {
-        std::unique_ptr<HpBar> hpBar(new HpBar);
-        if (maxHealth <= 0 || !hpBar->init()) {
-            return nullptr;
-        }
-        hpBar->maxHealth = maxHealth;
-        hpBar->healthBar = cocos2d::ui::LoadingBar::create("ui/hp_bar.png");
-        if (!hpBar->healthBar) {
-            return nullptr;
-        }
-        const auto size = hpBar->healthBar->getContentSize();
-        const cocos2d::Vec2 center(size.width / 2.0f, size.height / 2.0f);
-        hpBar->setContentSize(size);
-        hpBar->setAnchorPoint({0.5f, 0.5f});
-        if (!TOOLKITS::addBackground(*hpBar,
-                                     cocos2d::Color4B(10, 14, 20, 190))) {
-            return nullptr;
-        }
-        hpBar->healthBar->setPosition(center);
-        hpBar->addChild(hpBar->healthBar);
-        hpBar->healthLabel = TOOLKITS::addLabel(*hpBar, "", 14, center,
-                                                cocos2d::Color4B::WHITE, true);
-        hpBar->healthLabel->enableShadow();
-        if (!hpBar->updateHealth(currentHealth)) {
-            return nullptr;
-        }
-        hpBar->autorelease();
-        return hpBar.release();
+        if (maxHealth<=0 || currentHealth<0 || currentHealth>maxHealth) return nullptr;
+        std::unique_ptr<HpBar> bar(new HpBar);
+        if (!bar->init()) return nullptr;
+        bar->maxHealth=maxHealth;
+        bar->setContentSize({WIDTH,28});
+        bar->setAnchorPoint({.5f,.5f});
+        bar->track=cocos2d::DrawNode::create();
+        bar->addChild(bar->track);
+        bar->healthLabel=BATTLE_HUD::number(*bar,"",24,{WIDTH/2,15});
+        bar->shield=cocos2d::Node::create();
+        bar->shield->setPosition({-5,14});
+        bar->addChild(bar->shield,5);
+        BATTLE_HUD::icon(*bar->shield,"guard",{},62);
+        bar->shieldLabel=BATTLE_HUD::number(*bar->shield,"",26,{0,1});
+        bar->updateHealth(currentHealth);
+        bar->autorelease();
+        return bar.release();
     }
 
-    bool updateHealth(int currentHealth) {
-        if (currentHealth < 0 || currentHealth > maxHealth) {
-            return false;
+    bool updateHealth(int health, int block=0) {
+        using namespace cocos2d;
+        if (health<0 || health>maxHealth) return false;
+        healthLabel->setString(std::to_string(health)+"/"+std::to_string(maxHealth));
+        shield->setVisible(block>0);
+        shieldLabel->setString(std::to_string(block));
+        track->clear();
+        const Vec2 start(10,14), end(WIDTH-10,14);
+        track->drawSegment(start,end,17,Color4F(.05f,.08f,.12f,.88f));
+        if (block>0) track->drawSegment(start,end,15,Color4F(.35f,.89f,1,1));
+        track->drawSegment(start,end,12,Color4F(.19f,.12f,.16f,1));
+        if (health>0) {
+            const auto filled=start+(end-start)*(static_cast<float>(health)/maxHealth);
+            track->drawSegment(start,filled,11,Color4F(.81f,.15f,.19f,1));
+            track->drawSegment(start+Vec2(0,5),filled+Vec2(0,5),4,Color4F(1,.37f,.28f,.89f));
         }
-        healthLabel->setString(std::to_string(currentHealth) + " / " +
-                               std::to_string(maxHealth));
-        healthBar->setPercent(100.0f * currentHealth / maxHealth);
         return true;
     }
 
    private:
-    HpBar() = default;
-
-    int maxHealth = 0;
-    cocos2d::Label* healthLabel = nullptr;
-    cocos2d::ui::LoadingBar* healthBar = nullptr;
+    static constexpr float WIDTH=246;
+    int maxHealth=0;
+    cocos2d::DrawNode* track=nullptr;
+    cocos2d::Label* healthLabel=nullptr;
+    cocos2d::Node* shield=nullptr;
+    cocos2d::Label* shieldLabel=nullptr;
 };

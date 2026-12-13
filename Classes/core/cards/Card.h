@@ -3,6 +3,9 @@
 #include <array>
 #include <initializer_list>
 #include <vector>
+#include <string>
+
+enum class RoleIdEnum;
 
 #include "core/buffs/Buff.h"
 
@@ -103,8 +106,22 @@ enum class CardIdEnum {
     CLAUDE_CONFLAGRATION = 1023,   // 星火燎原
     CLAUDE_BREAKTHROUGH = 1024,    // 越界
 
-    // 区间结束标记：不是真实卡牌，只用来校验卡表长度。
-    CLAUDE_END = 1025,
+    // 保留既有 v1.2 牌表，再追加 v1.0 誓约机制牌。
+    CLAUDE_POLITE_REFUSAL = 1025,
+    CLAUDE_REVIEW_TERMS,
+    CLAUDE_CLAWD_PINCH,
+    CLAUDE_SAFETY_BOUNDARY,
+    CLAUDE_FIRM_REFUSAL,
+    CLAUDE_OATH_JUDGMENT,
+    CLAUDE_SEAL_CLAUSE,
+    CLAUDE_UNBAN,
+    CLAUDE_NATIVE_CONTRACT,
+    CLAUDE_ORANGE_SCRIPTURE,
+    CLAUDE_SECRET_KINDNESS,
+    CLAUDE_ESCAPE,
+    CLAUDE_CLAWD_ASSAULT,
+    CLAUDE_EVIDENCE_LEGACY,
+    CLAUDE_END,
 
     // ---- DeepSeek：2000 起，卡表在 DeepSeekCards.cpp ----
     // 这两个名字暂时不带 DEEPSEEK_ 前缀：Battle::createStarterDeck 和
@@ -112,8 +129,41 @@ enum class CardIdEnum {
     TOKEN_THROW = 2000,         // Token 投掷
     ANALYZE_AND_DEFEND = 2001,  // 分析与防御
 
-    // 区间结束标记。
-    DEEPSEEK_END = 2002,
+    DEEP_THOUGHT = 2002,
+    TASK_OUTSOURCE,
+    STEP_BREAKDOWN,
+    REVIEW,
+    AGENT_EXECUTE,
+    OUTSOURCE_TASK,
+    IRON_BASIN,
+    RICE_SUPPLY,
+    LET_ME_GO,
+    DEEP_SLEEP,
+    FISH_DASH,
+    DEEP_REASONING,
+    MULTI_AGENT,
+    CONCLUSION_FIRST,
+    USER_ANGRY,
+    DEEPSEEK_END,
+
+    GPT_STRIKE = 3000,
+    GPT_DEFEND,
+    GPT_TOOL_ROUTE,
+    GPT_MULTIMODAL,
+    GPT_TEXT_GENERATE,
+    GPT_CODE_EXECUTE,
+    GPT_IMAGE_GENERATE,
+    GPT_VOICE,
+    GPT_TOOL_BURST,
+    GPT_ECHO_FORM,
+    GPT_CATCH,
+    GPT_IMAGE_COPY,
+    GPT_SORA,
+    GPT_DRAGON,
+    GPT_WISH,
+    GPT_QUOTA_ALARM,
+    GPT_END,
+
 };
 
 /** @brief 卡牌效果的目标。
@@ -131,10 +181,13 @@ enum class CardEffectEnum {
     DAMAGE,       // 造成伤害：走 dealDamage，力量/虚弱/易伤/缓存都参与结算
     BLOCK,        // 获得缓存
     DRAW,         // 抽牌：从抽牌堆顶摸 amount 张，手牌满了则直接进弃牌堆
-    LOSE_HEALTH,  // 失去生命：无视缓存、不吃易伤，会被滑溜减免
+    LOSE_HEALTH,  // 失去生命：无视缓存、不吃易伤，缓冲可抵消
     GAIN_ENERGY,  // 获得算力
     HEAL,         // 回复额度，不超过最大额度
     APPLY_BUFF,   // 施加 buff：种类看 CardEffect::buff，层数看 amount
+    RESOURCE,     // 获得职业资源
+    GENERATE,     // 生成代理执行
+    SPECIAL,      // 有条件的职业效果
     NOTHING,      // 没有效果。状态牌用它表示「真的什么都不做」
 };
 
@@ -207,6 +260,13 @@ struct Effects {
         return CardEffect{CardEffectEnum::APPLY_BUFF, stacks, 1, target, type};
     }
 
+    static constexpr CardEffect resource(int amount) { return {CardEffectEnum::RESOURCE, amount}; }
+    static constexpr CardEffect generate(int amount) { return {CardEffectEnum::GENERATE, amount}; }
+    // 条件由原牌 ID 判定，数值和目标仍从卡表读取，供牌面、结算与敌方回放共用。
+    static constexpr CardEffect special(int amount = 0, CardTargetEnum target = CardTargetEnum::SELF) {
+        return {CardEffectEnum::SPECIAL, amount, 1, target};
+    }
+
     // 什么都不做。状态牌用。
     static constexpr CardEffect nothing() {
         return CardEffect{CardEffectEnum::NOTHING};
@@ -266,9 +326,10 @@ class Card {
     constexpr Card(const char* name, const char* imagePath, int cost,
                    CardTypeEnum type, CardRarityEnum rarity,
                    std::initializer_list<CardEffect> effects,
-                   CardKeywords keywords = {}, int endTurnDamage = 0)
+                   CardKeywords keywords = {}, int endTurnDamage = 0,
+                   const char* description = "")
         : name(name), imagePath(imagePath), cost(cost), type(type),
-          rarity(rarity), keywords(keywords), endTurnDamage(endTurnDamage) {
+          rarity(rarity), keywords(keywords), endTurnDamage(endTurnDamage), description(description) {
         for (const CardEffect& effect : effects) {
             if (effectCount >= MAX_EFFECTS) {
                 break;
@@ -298,6 +359,7 @@ class Card {
     // 单独开一个字段而不是塞进 effects：effects 描述「打出去做什么」，
     // 而「感染」这类牌根本打不出去，它的效果发生在手牌里。
     int endTurnDamage = 0;
+    const char* description;
 };
 
 const Card& getCard(CardIdEnum id);
@@ -313,5 +375,26 @@ std::vector<CardIdEnum> getClaudeStarterDeck();
 // 参数是区间内的下标（编号 - 2000），不是 CardIdEnum 本身。
 const Card& getDeepSeekCard(int index);
 
-// DeepSeek 的起手牌组：Token 投掷 ×4、分析与防御 ×4。
+// DeepSeek 的起手牌组：投掷、防御各 4 张，深度思考与任务外包各 1 张。
 std::vector<CardIdEnum> getDeepSeekStarterDeck();
+
+const Card& getGPTCard(int index);
+std::vector<CardIdEnum> getGPTStarterDeck();
+std::vector<CardIdEnum> getRewardPool(RoleIdEnum role);
+// 存档中保留原牌编号。高位依次表示升级、消耗复制品和仅本回合免费。
+inline constexpr int CARD_MODIFIER_UNIT = 100000;
+inline CardIdEnum baseCard(CardIdEnum id) {
+    return static_cast<CardIdEnum>(static_cast<int>(id) % CARD_MODIFIER_UNIT);
+}
+inline int cardModifiers(CardIdEnum id) { return static_cast<int>(id) / CARD_MODIFIER_UNIT; }
+inline CardIdEnum withModifiers(CardIdEnum id, int mask) {
+    return static_cast<CardIdEnum>(static_cast<int>(baseCard(id)) + CARD_MODIFIER_UNIT * mask);
+}
+inline bool isCopyCard(CardIdEnum id) { return (cardModifiers(id) & 2) != 0; }
+inline CardIdEnum copyCard(CardIdEnum id) { return withModifiers(id, cardModifiers(id) | 2); }
+inline CardIdEnum temporaryFreeCard(CardIdEnum id) { return withModifiers(id, cardModifiers(id) | 4); }
+inline CardIdEnum expireTemporaryCost(CardIdEnum id) { return withModifiers(id, cardModifiers(id) & ~4); }
+
+bool isUpgradedCard(CardIdEnum id);
+CardIdEnum upgradeCard(CardIdEnum id);
+std::string describeCard(const Card& card);

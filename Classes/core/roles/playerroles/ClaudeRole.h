@@ -4,7 +4,7 @@
 
 #include "core/roles/BaseRole.h"
 
-/** @brief Claude 娘：72 血，玩家角色。 */
+/** @brief Claude 娘：82 血，玩家角色。 */
 class ClaudeRole final : public BasePlayerRole {
    public:
     ClaudeRole();

@@ -46,6 +46,21 @@ enum class RoleIdEnum {
     SCRAPER_TRACKER = 1235,      // 抓取追踪手
     WRIGGLER_PROCESS = 1241,     // 蠕虫进程
     KIN_FOLLOWER = 1251,         // 同族信徒（爪牙）
+    GATEKEEPER = 1004,  // 入口守门员
+    MINI_AGENT = 1271,  // 代理叛乱者召唤的爪牙
+    ROGUE_AGENT = 1014,  // 代理叛乱者
+    THROTTLE_ENFORCER = 1261,  // 限流执行器
+    CURATOR = 2001,  // 档案馆主
+    MEMORY_JUDGE = 2011,  // 记忆审判官
+    CONTEXT_DEVOURER = 2111,  // 上下文吞噬者
+    HALLUCINATION_ECHO = 2121,  // 幻觉回声
+    SAFETY_REVIEWER = 2131,  // 安全审查员
+    QUOTA_AUDITOR = 3001,  // 配额审计官
+    COMPUTE_PLUNDERER = 3011,  // 算力掠夺者
+    ISOLATED_AGENT = 3111,  // 孤立代理
+    CONCURRENT_SCHEDULER = 3121,  // 并发调度器
+    OVERLOAD_CORE = 3131,  // 过载核心
+    THE_LIMIT = 4001,  // 限界塔
 
     // ---- 噪声密林 · 精英 ----
     LEGACY_COLOSSUS = 1011,  // 遗留巨像
@@ -79,6 +94,7 @@ class Enemy;
 
 /** @brief 战斗单位（玩家角色与敌人）的抽象基类。 */
 class BaseRole {
+    friend class Battle;
    public:
     virtual ~BaseRole() = default;
 
@@ -121,10 +137,12 @@ class BaseRole {
      *  分成两条通道后，每条通道的行为都是确定的，不需要在调用处判断。
      */
     void loseHealth(int amount);
+    void terminate() { health = 0; }
 
     // 格挡：受伤时先扣格挡，扣完才扣血。回合开始时由战斗流程调用 clearBlock()。
     int getBlock() const { return block; }
-    void addBlock(int amount);  // 实际增加量 = amount + 敏捷层数
+    int blockGain(int amount) const;
+    void addBlock(int amount);
     void clearBlock() { block = 0; }
 
     // ---------- buff ----------
@@ -246,6 +264,7 @@ class BaseRole {
  *  就能同时拿到血量接口和费用接口。实现在 BasePlayerRole.cpp。
  */
 class BasePlayerRole : public BaseRole {
+    friend class Battle;
    public:
     // 上限是模板数据，getEnergy 是这一回合的状态。
     int getMaxEnergy() const { return maxEnergy; }

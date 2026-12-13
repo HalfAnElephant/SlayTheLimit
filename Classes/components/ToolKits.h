@@ -1,27 +1,101 @@
 ﻿#pragma once
 
 #include "cocos2d.h"
+#include "HoverListener.h"
+#include <memory>
+#include <string_view>
+#include <algorithm>
+#include <array>
+#include <cmath>
 #include "ui/CocosGUI.h"
 USING_NS_CC;
 
 namespace TOOLKITS {
-inline constexpr float MAP_WIDTH = 1340;
-inline constexpr float MAP_HEIGHT = 888;
-inline constexpr float FLOOR_GAP = 158;
-inline constexpr float FIRST_ROW = 104;
-inline constexpr float LANE_GAP = 178;
-inline constexpr float FIRST_LANE = 136;
+inline constexpr float MAP_WIDTH = 1920;
+inline constexpr float TOPBAR_HEIGHT = 72;
+inline constexpr float MAP_HEIGHT = 1080 - TOPBAR_HEIGHT;
+inline constexpr float FLOOR_GAP = 195;
+inline constexpr float FIRST_ROW = 140;
+inline constexpr float LANE_GAP = 186;
+inline constexpr float FIRST_LANE = 402;
 inline const Color4F PANEL(0.025f, 0.057f, 0.085f, 0.95f);
 inline const Color4F LINE(0.28f, 0.50f, 0.56f, 0.64f);
 inline const Color4F DIM(0.30f, 0.56f, 0.64f, 0.54f);
-inline const Color4F REACHABLE(0.42f, 0.98f, 0.84f, 1.0f);
-inline const Color4F VISITED(0.99f, 0.72f, 0.38f, 1.0f);
-inline const Color4B TEXT_COLOR(231, 247, 249, 255);
-inline const Color4B SUBTLE(159, 193, 203, 255);
-inline const Color4B ACCENT(136, 243, 222, 255);
-inline constexpr float TOPBAR_HEIGHT = 96.0f;
+inline const Color4F REACHABLE(0.02f, 0.52f, 0.49f, 1.0f);
+inline const Color4F VISITED(0.83f, 0.35f, 0.14f, 1.0f);
+inline const Color4B TEXT_COLOR(34, 60, 67, 255);
+inline const Color4B SUBTLE(64, 87, 94, 255);
+inline const Color4B ACCENT(8, 106, 105, 255);
 inline constexpr float TOPBAR_INSET = 32.0f;
 inline constexpr float TOPBAR_STAT_GAP = 40.0f;
+
+enum class ButtonStyleEnum { ACTION, BACK, PRIMARY };
+
+// 素材切片以像素标注，Cocos 的纹理坐标使用点。先还原像素比例，再按目标尺寸缩放边框。
+inline void sizeFrame(ui::Scale9Sprite& frame, Size size, float scale) {
+    scale *= Director::getInstance()->getContentScaleFactor();
+    frame.setScale(scale);
+    frame.setContentSize({size.width / scale, size.height / scale});
+    frame.setPosition(size.width * .5f, size.height * .5f);
+}
+
+inline ui::Scale9Sprite* addFrame(Node& parent, const char* file, Rect pixels, float scale) {
+    auto frame = ui::Scale9Sprite::create(CC_RECT_PIXELS_TO_POINTS(pixels), file);
+    CCASSERT(frame && pixels.getMaxX() <= frame->getTexture()->getPixelsWide() &&
+             pixels.getMaxY() <= frame->getTexture()->getPixelsHigh(), "UI slice outside texture");
+    sizeFrame(*frame, parent.getContentSize(), scale);
+    parent.addChild(frame, -1);
+    return frame;
+}
+
+inline Node* addPanel(Node& parent, Vec2 center, Size size) {
+    auto panel = Node::create();
+    panel->setAnchorPoint(Vec2::ANCHOR_MIDDLE);
+    panel->setContentSize(size);
+    panel->setPosition(center);
+    parent.addChild(panel);
+    addFrame(*panel, "ui/paper.png", {58, 58, 396, 396}, std::min(1.f, size.height / 248));
+    return panel;
+}
+
+inline ui::Layout* addOverlay(Node& parent, GLubyte opacity = 141) {
+    auto layer = ui::Layout::create();
+    layer->setContentSize(parent.getContentSize());
+    layer->setTouchEnabled(true);
+    layer->setSwallowTouches(true);
+    layer->setBackGroundColorType(ui::Layout::BackGroundColorType::SOLID);
+    layer->setBackGroundColor({18, 35, 60});
+    layer->setBackGroundColorOpacity(opacity);
+    parent.addChild(layer, 100);
+    return layer;
+}
+
+inline void hover(Node& node, std::function<void()> enter,
+                  std::function<void()> leave) {
+    auto listener = std::make_shared<HoverListener>();
+    listener->attachHover(node, {
+        [enter](Vec2) { enter(); }, std::move(leave), {}});
+    // HoverListener 的回调引用自身，生命周期跟随所属节点。
+    auto previous = node.getOnExitCallback();
+    node.setOnExitCallback([listener, previous] { if (previous) previous(); });
+}
+
+inline void onEscape(Node& node, std::function<void()> close) {
+    auto keyboard = EventListenerKeyboard::create();
+    keyboard->onKeyPressed = [close](EventKeyboard::KeyCode key, Event* event) {
+        if (key != EventKeyboard::KeyCode::KEY_ESCAPE) return;
+        event->stopPropagation();
+        close();
+    };
+    node.getEventDispatcher()->addEventListenerWithSceneGraphPriority(keyboard, &node);
+}
+
+inline void animatePanel(Node& panel) {
+    if (UserDefault::getInstance() &&
+        UserDefault::getInstance()->getBoolForKey("reduceMotion", false)) return;
+    panel.setScale(.95f);
+    panel.runAction(EaseSineOut::create(ScaleTo::create(.18f, 1)));
+}
 
 /**
  * @brief 绘制一个带边框的面板。
@@ -64,32 +138,21 @@ inline Label* addLabel(Node& parent,
     return label;
 }
 
-/**
- * @brief 在指定的父节点上添加一个文本按钮。
- * @param parent 父节点。
- * @param text 按钮文本。
- * @param position 按钮位置。
- * @param fontSize 按钮文本的字体大小。
- * @param action 按钮点击时的回调函数。
- * @param zOrder 按钮的渲染顺序。
- * @return 返回创建的按钮。
- */
-inline ui::Button* addTextButton(Node& parent,
-                                 const std::string& text,
-                                 Vec2 position,
-                                 float fontSize,
-                                 const std::function<void()>& action,
-                                 int zOrder) {
-    auto button = ui::Button::create();
-    if (!button) {
-        return nullptr;
-    }
-    button->setTitleText(text);
-    button->setTitleFontSize(fontSize);
-    button->setPosition(position);
-    button->addClickEventListener([action](Ref*) { action(); });
-    parent.addChild(button, zOrder);
-    return button;
+inline Node* addHeading(Node& parent, const std::string& title, Vec2 center,
+                        float width = 640, float height = 94) {
+    auto banner = Node::create();
+    banner->setContentSize({width, height});
+    banner->setAnchorPoint(Vec2::ANCHOR_MIDDLE);
+    banner->setPosition(center);
+    parent.addChild(banner);
+    addFrame(*banner, "ui/banner.png", {58, 12, 340, 56}, height / 80);
+    auto label = addLabel(*banner, title, height * .45f, {width * .5f, height * .51f},
+                          {255, 242, 194, 255}, true);
+    label->setDimensions(width - 132, height - 19);
+    label->setAlignment(TextHAlignment::CENTER, TextVAlignment::CENTER);
+    label->setOverflow(Label::Overflow::SHRINK);
+    label->enableShadow({8, 19, 43, 255}, {0,-2});
+    return banner;
 }
 
 /**
@@ -107,21 +170,44 @@ inline ui::Button* addButton(Node& parent,
                              Vec2 position,
                              Size size,
                              const std::function<void()>& action,
-                             float fontSize = 32.0f) {
-    auto frame = DrawNode::create();
-    const Vec2 half(size.width / 2, size.height / 2);
-    drawPanel(*frame, position - half, position + half,
-              Color4F(.075f, .21f, .24f, 1), LINE);
-    parent.addChild(frame);
+                             float fontSize = 32.0f,
+                             ButtonStyleEnum style = ButtonStyleEnum::ACTION) {
     auto button = ui::Button::create();
+    const bool primary = style == ButtonStyleEnum::PRIMARY;
+    const auto file = primary ? "ui/start.png" :
+        style == ButtonStyleEnum::BACK ? "ui/back.png" : "ui/button.png";
+    button->setCascadeOpacityEnabled(true);
     button->ignoreContentAdaptWithSize(false);
+    button->setPressedActionEnabled(true);
     button->setContentSize(size);
     button->setPosition(position);
-    button->setTitleFontName("Arial");
+    auto skin = addFrame(*button, file, {46, 12, 364, 56}, size.height / 80);
+    skin->setName("skin");
+    const Color3B color = primary ? Color3B(61, 34, 16) : Color3B(255, 255, 242);
+    button->setTitleColor(color);
+    auto title = button->getTitleRenderer();
+    title->setSystemFontName("Arial");
+    title->enableShadow(primary ? Color4B(255,246,172,225) : Color4B(8,35,56,255), {0,-2});
     button->setTitleFontSize(fontSize);
     button->setTitleText(text);
+    title->setDimensions(size.width - 54, size.height - 15);
+    title->setAlignment(TextHAlignment::CENTER, TextVAlignment::CENTER);
+    title->setOverflow(Label::Overflow::SHRINK);
+
     button->addClickEventListener([action](Ref*) { action(); });
     parent.addChild(button);
+    hover(*button, [button, primary] {
+        if (!button->isEnabled()) return;
+        button->setTitleColor(primary ? Color3B(119, 47, 9) : Color3B(255, 241, 146));
+        button->stopActionByTag(901);
+        auto zoom = ScaleTo::create(.09f, 1.035f);
+        zoom->setTag(901);
+        button->runAction(zoom);
+    }, [button, color] {
+        button->stopActionByTag(901);
+        button->setScale(1);
+        if (button->isEnabled()) button->setTitleColor(color);
+    });
     return button;
 }
 
@@ -134,7 +220,12 @@ inline void disableButton(ui::Button* button) {
         return;
     }
     button->setEnabled(false);
-    button->setTitleColor(Color3B(110, 110, 110));
+    if (auto skin = dynamic_cast<ui::Scale9Sprite*>(button->getChildByName("skin"))) {
+        skin->setState(ui::Scale9Sprite::State::GRAY);
+        skin->setColor({148, 148, 148});
+    }
+    button->setTitleColor(Color3B(240, 243, 246));
+    button->getTitleRenderer()->enableShadow({6, 18, 38, 255}, {0, -2});
 }
 
 /**
@@ -159,6 +250,20 @@ inline Sprite* addArt(Node& parent,
         }
     }
     return nullptr;
+}
+
+inline ui::Button* iconButton(Node& parent, const char* file, Vec2 center, float size,
+                              const std::function<void()>& click) {
+    auto button = ui::Button::create();
+    button->ignoreContentAdaptWithSize(false);
+    button->setContentSize({size,size});
+    button->setAnchorPoint({.5f,.5f});
+    button->setPosition(center);
+    button->setCascadeOpacityEnabled(true);
+    TOOLKITS::addArt(*button, file, {size/2,size/2}, {size,size});
+    button->addClickEventListener([click](Ref*) { if (click) click(); });
+    parent.addChild(button,25);
+    return button;
 }
 
 /**
@@ -190,11 +295,11 @@ inline cocos2d::LayerColor* addBackground(Node& parent, const Color4B& color) {
 }
 
 inline cocos2d::LayerColor* addTopbarBackground(Node& parent) {
-    return addBackground(parent, Color4B(18, 28, 42, 210));
+    return addBackground(parent, Color4B(23, 32, 50, 229));
 }
 
 inline Label* addTopbarStat(Node& parent, const char* iconFile, int value,
-                            float scale = 1.0f) {
+                            float scale = .75f) {
     auto item = Node::create();
     if (!item) {
         return nullptr;
@@ -207,19 +312,28 @@ inline Label* addTopbarStat(Node& parent, const char* iconFile, int value,
     if (auto art = addArt(*item, iconFile, {30.0f * scale, centerY})) {
         art->setScale(iconSize / art->getContentSize().width);
     }
-    return addLabel(*item, std::to_string(value), 40.0f * scale,
-                    {68.0f * scale, centerY});
+    const bool health = std::string_view(iconFile) == "hud/heart.png";
+    auto tip = addPanel(*item, {health ? 144.f : 94.f, -54}, {316, 86});
+    addLabel(*tip, health ? "额度  ·  耗尽后旅程结束" : "金币  ·  在商店购买补给",
+             23, {158, 43}, TEXT_COLOR, true);
+    tip->setVisible(false);
+    hover(*item, [tip] { tip->setVisible(true); }, [tip] { tip->setVisible(false); });
+    auto label = addLabel(*item, std::to_string(value), 40.0f * scale,
+                          {68.0f * scale, centerY},
+                          health ? Color4B(255,126,113,255) : Color4B(255,219,101,255));
+    label->enableShadow();
+    return label;
 }
 
 /**
- * @brief  给场景盖一层全黑再淡出，做出 0.3 秒淡入效果。
+ * @brief  场景淡入。
  * @param scene 淡入的场景。
  * @param duration 淡入时间。
  */
 inline void fadeIn(Node* scene, float duration = 0.3f) {
     const auto& size = scene->getContentSize();
-    auto cover = LayerColor::create(Color4B(0, 0, 0, 255), size.width, size.height);
-    scene->addChild(cover, 9999);//最高层级黑幕
+    auto cover = LayerColor::create(Color4B(244, 249, 234, 220), size.width, size.height);
+    scene->addChild(cover, 9999);
     cover->runAction(Sequence::create(FadeOut::create(duration),
                                       RemoveSelf::create(), nullptr));
 }

@@ -100,15 +100,9 @@ void ProtocolBeastRole::enterSecondPhase() {
 }
 
 std::string ProtocolBeastRole::getSpritePath() const {
-    // shortcut: Boss 立绘还没画，先借「野性解析兽」的图——
-    // 它也是四足巨兽的轮廓，凑合能看。换成
-    // characters/enemies/noise_overgrowth/ProtocolBeast/portrait.png
-    // 之后不用改别的代码。
-    return "characters/enemies/noise_overgrowth/FeralParser/portrait.png";
+    return "characters/enemies/noise_overgrowth/ProtocolBeast/portrait.png";
 }
 
 const char* ProtocolBeastRole::getAnimationFile() const {
-    // 帧动画同理，借解析兽的那一套。
-    return "characters/enemies/noise_overgrowth/FeralParser/sheets/"
-           "animations.plist";
+    return "characters/enemies/noise_overgrowth/ProtocolBeast/sheets/animations.plist";
 }

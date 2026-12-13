@@ -2,6 +2,7 @@
 #include "core/route/EncounterDirector.h"
 
 #include <algorithm>
+#include <array>
 #include <stdexcept>
 
 EncounterBag::EncounterBag(std::span<const EncounterIdEnum> pool,
@@ -45,6 +46,41 @@ EncounterDirector::EncounterDirector(std::uint32_t seed)
     // 不会因为构造函数多抽一次而让第一章的 Boss 跟别的章不同步。
     // 种子只在这一次构造时用掉，之后整局都靠引擎状态往前推。
 }
+
+namespace {
+using Id = EncounterIdEnum;
+constexpr Id GATE_STRONG[] = {Id::THROTTLE_ENFORCER, Id::INKLETS,
+    Id::STRANGLER_AND_FRIEND, Id::PAIR_OF_NIBBITS, Id::MAWLER,
+    Id::SHROOM_AND_SLIME, Id::HALLUCINATION_FOGCAP};
+constexpr Id GATE_ELITES[] = {Id::ROGUE_AGENT, Id::BYRDONIS, Id::PARASITE_PROCESS};
+constexpr Id ARCHIVE[] = {Id::CONTEXT_DEVOURER, Id::HALLUCINATION_ECHO, Id::SAFETY_REVIEWER};
+constexpr Id ARCHIVE_STRONG[] = {Id::CONTEXT_DEVOURER, Id::HALLUCINATION_ECHO,
+    Id::SAFETY_REVIEWER, Id::RUBY_RAIDERS, Id::OVERGROWTH_CRAWLERS, Id::VINE_SHAMBLER};
+constexpr Id ARCHIVE_ELITES[] = {Id::MEMORY_JUDGE, Id::LEGACY_COLOSSUS};
+constexpr Id FURNACE[] = {Id::ISOLATED_AGENT, Id::CONCURRENT_SCHEDULER, Id::OVERLOAD_CORE};
+constexpr Id FURNACE_STRONG[] = {Id::ISOLATED_AGENT, Id::CONCURRENT_SCHEDULER,
+    Id::OVERLOAD_CORE, Id::CUBEX_CONSTRUCT, Id::OVERGROWTH_FLORA, Id::SWARM_OF_SLIMES};
+constexpr Id FURNACE_ELITES[] = {Id::COMPUTE_PLUNDERER};
+struct ChapterPool {
+    std::span<const Id> weak;
+    std::span<const Id> strong;
+    std::span<const Id> elite;
+    Id boss;
+};
+const std::array<ChapterPool, 4> CHAPTER_POOLS{{
+    {getWeakPool(), GATE_STRONG, GATE_ELITES, Id::GATEKEEPER},
+    {ARCHIVE, ARCHIVE_STRONG, ARCHIVE_ELITES, Id::CURATOR},
+    {FURNACE, FURNACE_STRONG, FURNACE_ELITES, Id::QUOTA_AUDITOR},
+    {FURNACE, FURNACE_STRONG, getBossPool(), Id::THE_LIMIT},
+}};
+}  // namespace
+
+EncounterDirector::EncounterDirector(std::uint32_t seed, int chapter)
+    : random(seed ^ (0x85ebca6bu * (chapter + 1u))),
+      weakBag(CHAPTER_POOLS.at(chapter).weak, random),
+      strongBag(CHAPTER_POOLS.at(chapter).strong, random),
+      eliteBag(CHAPTER_POOLS.at(chapter).elite, random),
+      bossEncounter(CHAPTER_POOLS.at(chapter).boss) {}
 
 void EncounterDirector::startChapter() {
     // 每章重新数「前 3 场」。

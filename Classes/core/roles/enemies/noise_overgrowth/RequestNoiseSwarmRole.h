@@ -39,6 +39,13 @@ class RequestNoiseSwarmRole final : public Enemy {
     std::string getSpritePath() const override;
     const char* getAnimationFile() const override;
 
+    std::vector<int> getAIState() const override { return {static_cast<int>(nextIsBig)}; }
+    bool restoreAIState(const std::vector<int>& state) override {
+        if (state.size() != 1 || state[0] < 0 || state[0] > 1) return false;
+        nextIsBig = static_cast<bool>(state[0]);
+        return true;
+    }
+
    private:
     // 大动作：锐利凝视 / 旋风 等概率二选一。
     void useBigMove(BattleField& field);

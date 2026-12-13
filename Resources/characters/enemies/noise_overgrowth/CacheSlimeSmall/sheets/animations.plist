@@ -19,6 +19,11 @@
 				<dict>
 					<key>delayUnits</key>
 					<integer>14</integer>
+					<key>notification</key>
+					<dict>
+						<key>impact</key>
+						<true/>
+					</dict>
 					<key>spriteframe</key>
 					<string>CacheSlimeSmall/attack/01.png</string>
 				</dict>

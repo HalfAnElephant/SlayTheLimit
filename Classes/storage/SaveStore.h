@@ -7,6 +7,7 @@
 class SaveStore {
     public:
     static bool isSaved();
+    static SaveStatusEnum status(SaveData& out);
     static bool load(SaveData& out);
     static bool save(const SaveData& data);
     static void clear();

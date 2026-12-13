@@ -148,7 +148,37 @@ std::vector<EnemySlot> resolveStranglerAndFriend(std::mt19937& random) {
 
 // ================= 表 =================
 
+constexpr EnemySlot GATEKEEPER_SLOTS[] = {{MonsterIdEnum::GATEKEEPER, 0}};
+constexpr EnemySlot CURATOR_SLOTS[] = {{MonsterIdEnum::CURATOR, 0}};
+constexpr EnemySlot QUOTA_AUDITOR_SLOTS[] = {{MonsterIdEnum::QUOTA_AUDITOR, 0}};
+constexpr EnemySlot THE_LIMIT_SLOTS[] = {{MonsterIdEnum::THE_LIMIT, 0}};
+constexpr EnemySlot ROGUE_AGENT_SLOTS[] = {{MonsterIdEnum::ROGUE_AGENT, 0}};
+constexpr EnemySlot MEMORY_JUDGE_SLOTS[] = {{MonsterIdEnum::MEMORY_JUDGE, 0}};
+constexpr EnemySlot COMPUTE_PLUNDERER_SLOTS[] = {{MonsterIdEnum::COMPUTE_PLUNDERER, 0}};
+constexpr EnemySlot THROTTLE_ENFORCER_SLOTS[] = {{MonsterIdEnum::THROTTLE_ENFORCER, 0}};
+constexpr EnemySlot CONTEXT_DEVOURER_SLOTS[] = {{MonsterIdEnum::CONTEXT_DEVOURER, 0}};
+constexpr EnemySlot HALLUCINATION_ECHO_SLOTS[] = {{MonsterIdEnum::HALLUCINATION_ECHO, 0}};
+constexpr EnemySlot SAFETY_REVIEWER_SLOTS[] = {{MonsterIdEnum::SAFETY_REVIEWER, 0}};
+constexpr EnemySlot ISOLATED_AGENT_SLOTS[] = {{MonsterIdEnum::ISOLATED_AGENT, 0}};
+constexpr EnemySlot CONCURRENT_SCHEDULER_SLOTS[] = {{MonsterIdEnum::CONCURRENT_SCHEDULER, 0}};
+constexpr EnemySlot OVERLOAD_CORE_SLOTS[] = {{MonsterIdEnum::OVERLOAD_CORE, 0}};
+
 const EncounterInfo ENCOUNTER_TABLE[] = {
+    {EncounterIdEnum::GATEKEEPER, 3100, "入口守门员", MonsterTierEnum::BOSS, GATEKEEPER_SLOTS},
+    {EncounterIdEnum::CURATOR, 3101, "档案馆主", MonsterTierEnum::BOSS, CURATOR_SLOTS},
+    {EncounterIdEnum::QUOTA_AUDITOR, 3102, "配额审计官", MonsterTierEnum::BOSS, QUOTA_AUDITOR_SLOTS},
+    {EncounterIdEnum::THE_LIMIT, 3103, "限界塔", MonsterTierEnum::BOSS, THE_LIMIT_SLOTS},
+    {EncounterIdEnum::ROGUE_AGENT, 3104, "代理叛乱者", MonsterTierEnum::ELITE, ROGUE_AGENT_SLOTS},
+    {EncounterIdEnum::MEMORY_JUDGE, 3105, "记忆审判官", MonsterTierEnum::ELITE, MEMORY_JUDGE_SLOTS},
+    {EncounterIdEnum::COMPUTE_PLUNDERER, 3106, "算力掠夺者", MonsterTierEnum::ELITE, COMPUTE_PLUNDERER_SLOTS},
+    {EncounterIdEnum::THROTTLE_ENFORCER, 3107, "限流执行器", MonsterTierEnum::NORMAL, THROTTLE_ENFORCER_SLOTS},
+    {EncounterIdEnum::CONTEXT_DEVOURER, 3108, "上下文吞噬者", MonsterTierEnum::NORMAL, CONTEXT_DEVOURER_SLOTS},
+    {EncounterIdEnum::HALLUCINATION_ECHO, 3109, "幻觉回声", MonsterTierEnum::NORMAL, HALLUCINATION_ECHO_SLOTS},
+    {EncounterIdEnum::SAFETY_REVIEWER, 3110, "安全审查员", MonsterTierEnum::NORMAL, SAFETY_REVIEWER_SLOTS},
+    {EncounterIdEnum::ISOLATED_AGENT, 3111, "孤立代理", MonsterTierEnum::NORMAL, ISOLATED_AGENT_SLOTS},
+    {EncounterIdEnum::CONCURRENT_SCHEDULER, 3112, "并发调度器", MonsterTierEnum::NORMAL, CONCURRENT_SCHEDULER_SLOTS},
+    {EncounterIdEnum::OVERLOAD_CORE, 3113, "过载核心", MonsterTierEnum::NORMAL, OVERLOAD_CORE_SLOTS},
+
     // ---- Boss：1001-1009 ----
     {EncounterIdEnum::PROTOCOL_BEAST, 1001, "协议巨兽", MonsterTierEnum::BOSS,
      PROTOCOL_BEAST_SLOTS},

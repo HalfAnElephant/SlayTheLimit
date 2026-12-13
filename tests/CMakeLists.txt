@@ -5,7 +5,7 @@ enable_testing()
 file(GLOB_RECURSE CORE_SOURCES CONFIGURE_DEPENDS
     "${CMAKE_CURRENT_SOURCE_DIR}/../Classes/core/*.cpp"
 )
-add_executable(CoreTest CoreTest.cpp ${CORE_SOURCES})
+add_executable(CoreTest CoreTest.cpp ../Classes/save/SaveData.cpp ${CORE_SOURCES})
 target_compile_features(CoreTest PRIVATE cxx_std_20)
 target_include_directories(CoreTest PRIVATE ../Classes)
 add_test(NAME CoreTest COMMAND CoreTest)

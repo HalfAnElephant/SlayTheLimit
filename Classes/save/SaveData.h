@@ -1,42 +1,48 @@
 ﻿#pragma once
 
-#include <cstdint>
-#include <string>
-#include <vector>
-
 #include "core/cards/Card.h"
+#include "core/roles/BaseRole.h"
+#include "core/route/EncounterDirector.h"
 #include "core/route/RouteMap.h"
 
-enum class SavePositionEnum{
-    MAP,
-    REWARD
-};
+enum class SavePositionEnum { MAP, ROOM, BATTLE, REWARD, GATE, ENDING };
+enum class SaveStatusEnum { OK, MISSING, INCOMPATIBLE, DAMAGED, UNAVAILABLE };
 
+// 主线存档。地图由种子重建，只记下已走的通道和实际揭示的房型。
 struct SaveData {
     SavePositionEnum position = SavePositionEnum::MAP;
-    //seed
-    std::uint32_t seed = 0;// 地图种子，用于同种子重开
-    std::string randomState;//完整状态，用于精确恢复随机序列
-    //局内数据
+    std::uint32_t seed = 0;
+    RoleIdEnum role = RoleIdEnum::DEEP_SEEK;
     int chapter = 0;
     int maxHealth = 0;
     int health = 0;
-    int credits = 0;
+    int credits = 99;
+    int modules = 0;
+    int hotfixes = 0;
+    int fragments = 0;
+    int stories = 0;
+    int purchases = 0;
+    int pendingFloor = -1;
+    int pendingLane = -1;
+    int eventIndex = -1;
     std::vector<CardIdEnum> deck;
     std::vector<int> route;
     std::vector<int> seenEvents;
-    //地图
-    std::vector<int> roomKinds;//每层每通道的房间类型
-    std::vector<int> roomNext;//每层每通道的下一房间
-    std::vector<int> revealedRooms;//已揭示的未知房型
-    //已进入待完成房间
-    int pendingFloor = -1;// 第几层，-1 = 没有
-    int pendingLane  = -1;   // 第几个通道，-1 = 没有
-    bool isFinished = false; // 是否已完成游戏
-    bool isLost = false;
+    std::vector<RoomKindEnum> visited;
+    std::string battleState;
 
-    std::string serialize() const;//序列化
-    static bool deserialize(const std::string& text, SaveData& out);//反序列化
-
-
+    static SaveData start(RoleIdEnum role, std::uint32_t seed);
+    void beginChapter(int number);
+    bool enter(int id, const RouteMap& map);
+    void complete();
+    std::pair<EncounterIdEnum, std::uint32_t> encounter() const;
+    std::vector<CardIdEnum> offers() const;
+    bool buy(int slot, int removeIndex = -1);
+    bool canRewrite() const { return fragments == 7 && stories == 7; }
+    bool valid() const;
+    std::string serialize() const;
+    static SaveStatusEnum parse(const std::string& text, SaveData& out);
+    static bool deserialize(const std::string& text, SaveData& out) {
+        return parse(text, out) == SaveStatusEnum::OK;
+    }
 };

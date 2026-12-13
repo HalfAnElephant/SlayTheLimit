@@ -31,6 +31,13 @@ class LogSlimeMediumRole final : public Enemy {
     std::string getSpritePath() const override;
     const char* getAnimationFile() const override;
 
+    std::vector<int> getAIState() const override { return {static_cast<int>(consecutivePounces)}; }
+    bool restoreAIState(const std::vector<int>& state) override {
+        if (state.size() != 1 || state[0] < 0 || state[0] > 2) return false;
+        consecutivePounces = static_cast<int>(state[0]);
+        return true;
+    }
+
    private:
     int consecutivePounces = 0;  // 戳刺扑击已经连用了几次
 };

@@ -29,11 +29,9 @@ void KinFollowerRole::rollIntent(BattleField& field, int) {
 }
 
 std::string KinFollowerRole::getSpritePath() const {
-    // shortcut: 立绘还没画，路径先占好。文件就位后不用改代码。
     return "characters/enemies/noise_overgrowth/KinFollower/portrait.png";
 }
 
 const char* KinFollowerRole::getAnimationFile() const {
-    // 还没有专属帧动画，走静态立绘。
-    return "";
+    return "characters/enemies/noise_overgrowth/KinFollower/sheets/animations.plist";
 }

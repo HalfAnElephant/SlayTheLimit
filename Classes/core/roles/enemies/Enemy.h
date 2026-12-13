@@ -23,6 +23,7 @@ int nextRandom(BattleField& field, int bound);
 
 /** @brief 敌人这一回合要做的事。所有意图都收在这一个类里。 */
 class Intent {
+    friend class Battle;
    public:
     /** @brief 意图种类。加新意图时在这里加一项。 */
     enum class IntentTypeEnum {
@@ -37,6 +38,7 @@ class Intent {
         ADD_CARD_AND_BUFF,    // 洗牌顺便给自己上状态，例如「扭动」
         SUMMON,               // 召唤：按怪物编号造一只新单位，例如「虚幻孢子」
         STUN,                 // 眩晕：这一回合不行动，例如蠕虫进程出场
+        PRESSURE,             // 牌堆、算力与终止等特殊规则
     };
 
     Intent() = default;  // 默认 NONE，表示“还没决定”
@@ -131,6 +133,7 @@ class Intent {
      *  这样「出场即眩晕」就变成怪物自己的属性，召唤方不用额外做什么。
      */
     static Intent stun();
+    static Intent pressure(int operation, int amount);
 
     /** @brief 沉睡：这一回合什么都不做，只是文案叫「沉睡」。
      *
@@ -213,6 +216,8 @@ class Intent {
  *  站位不在对象里存，统一由 BattleField 的下标表达，避免两份真相。
  */
 class Enemy : public BaseRole {
+    friend class Battle;
+    friend class BattleField;
    public:
     // 所有敌人都是敌人，派生类不用再各自重写一遍。
     bool isEnemy() const override { return true; }
@@ -228,6 +233,7 @@ class Enemy : public BaseRole {
      *  默认 false。同族信徒、幻觉之眼这类跟着别人出场的怪才重写成 true。
      */
     virtual bool isMinion() const { return false; }
+    virtual std::string describeMechanic() const { return ""; }
 
     /** @brief 阵亡后会不会复活。
      *
@@ -269,6 +275,11 @@ class Enemy : public BaseRole {
      *  只广播给存活单位：尸体不再吃任何状态。
      */
     virtual void onCardPlayed() {}
+    virtual void onCardPlayed(CardIdEnum, BasePlayerRole&) { onCardPlayed(); }
+    virtual void onDeath(BattleField&) {}
+
+    virtual std::vector<int> getAIState() const { return {}; }
+    virtual bool restoreAIState(const std::vector<int>& state) { return state.empty(); }
 
     /** @brief 取走亡语：阵亡时该召唤谁。没有亡语返回 std::nullopt。
      *
@@ -320,6 +331,7 @@ class Enemy : public BaseRole {
 
     // 亡语：阵亡时要召唤的怪物。取走即清空。
     std::optional<MonsterIdEnum> deathSummon;
+    bool deathResolved = false;
 };
 
 #endif  // SLAY_THE_LIMIT_CORE_ROLES_ENEMIES_ENEMY_H

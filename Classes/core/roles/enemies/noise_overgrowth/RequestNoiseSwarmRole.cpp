@@ -17,7 +17,7 @@ void RequestNoiseSwarmRole::rollIntent(BattleField& field, int slot) {
             // 大动作刚用过，下一手该刺击了。
             nextIsBig = false;
         } else {
-            setIntent(Intent::attack(JAB_DAMAGE));
+            setIntent(Intent::attackAndAddCard(JAB_DAMAGE, CardIdEnum::DIZZY, 1));
             nextIsBig = true;
         }
         return;
@@ -28,7 +28,7 @@ void RequestNoiseSwarmRole::rollIntent(BattleField& field, int slot) {
         useBigMove(field);
         nextIsBig = false;
     } else {
-        setIntent(Intent::attack(JAB_DAMAGE));
+        setIntent(Intent::attackAndAddCard(JAB_DAMAGE, CardIdEnum::DIZZY, 1));
         nextIsBig = true;
     }
 }
@@ -47,6 +47,6 @@ std::string RequestNoiseSwarmRole::getSpritePath() const {
 }
 
 const char* RequestNoiseSwarmRole::getAnimationFile() const {
-    // 目前只有请求噪声团有专属帧动画，其余怪物都走静态立绘。
+    // 刺击会同时向弃牌堆加入一张晕眩。
     return "characters/enemies/noise_overgrowth/RequestNoiseSwarm/sheets/animations.plist";
 }

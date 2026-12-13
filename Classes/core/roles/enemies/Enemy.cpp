@@ -102,6 +102,10 @@ Intent Intent::summon(MonsterIdEnum monster) {
     return intent;
 }
 
+Intent Intent::pressure(int operation, int amount) {
+    return Intent(IntentTypeEnum::PRESSURE, amount, operation);
+}
+
 Intent Intent::stun() {
     // 眩晕不带任何数值：它唯一的作用就是让 execute 什么都不做。
     // label 留空，describe 会用默认的「眩晕」。
@@ -170,6 +174,17 @@ std::string Intent::describe() const {
             // 玩家要能从意图条看出「这回合它要叫帮手」，
             // 所以这里把召唤对象的名字写出来。
             return "召唤 " + std::string(getMonsterInfo(monster).name);
+        case IntentTypeEnum::PRESSURE:
+            switch (slot) {
+                case 0: return "下回合扣除 " + std::to_string(value) + " 算力";
+                case 1: return "弃置抽牌堆顶 " + std::to_string(value) + " 张牌";
+                case 2: return "封存 " + std::to_string(value) + " 张牌一回合";
+                case 3: return "复制上一张牌的伤害、缓存和状态";
+                case 4: return "立即终止运行（无视缓存与缓冲）";
+                case 5: return "抽牌堆污染 " + std::to_string(value) + " 张伤口";
+                case 7: return "攻击 " + std::to_string(value) + "，下回合扣除 1 算力";
+                default: return "规则压力";
+            }
         case IntentTypeEnum::STUN:
             // 把「不行动」写清楚，否则玩家会以为是漏了意图。
             // 顺带和手牌里的「晕眩」区分开：那个是卡，这个是状态。
@@ -310,6 +325,47 @@ void Intent::execute(Enemy& self, BattleField& field) const {
             return;
         }
 
+        case IntentTypeEnum::PRESSURE:
+            switch (slot) {
+                case 0: field.nextEnergyLoss += value; break;
+                case 1:
+                case 2:
+                    if (field.draw && field.getDiscardPile()) {
+                        for (int n = 0; n < value && !field.draw->empty(); ++n) {
+                            const CardIdEnum id = field.draw->back(); field.draw->pop_back();
+                            if (slot == 2 && field.sealed) field.sealed->push_back(id);
+                            else field.getDiscardPile()->push_back(id);
+                        }
+                        if (slot == 2) field.sealedUntil = field.turn + 2;
+                    }
+                    break;
+                case 3:
+                    if (field.hasLastCard) {
+                        const Card& copied = getCard(field.lastCard);
+                        for (int i = 0; i < copied.effectCount && self.isAlive(); ++i) {
+                            const auto& e = copied.effects[i];
+                            if (e.kind == CardEffectEnum::DAMAGE) {
+                                for (int hit = 0; hit < e.hits && self.isAlive(); ++hit) self.dealDamage(field.getPlayer(), e.amount);
+                            } else if (e.kind == CardEffectEnum::BLOCK) self.addBlock(e.amount);
+                            else if (e.kind == CardEffectEnum::APPLY_BUFF) {
+                                if (isDebuffBuff(e.buff)) field.getPlayer().addBuff(e.buff, e.amount, &self, true);
+                                else self.addBuff(e.buff, e.amount);
+                            } else if (e.kind == CardEffectEnum::SPECIAL && copied.type == CardTypeEnum::ATTACK) {
+                                // 回放只取基础攻击，不借用玩家的职业资源。
+                                if (baseCard(field.lastCard) != CardIdEnum::GPT_TOOL_BURST)
+                                    self.dealDamage(field.getPlayer(), e.amount);
+                            }
+                        }
+                    }
+                    break;
+                case 4: field.getPlayer().terminate(); break;
+                case 5:
+                    if (field.draw) for (int n = 0; n < value; ++n) field.draw->push_back(CardIdEnum::WOUND);
+                    break;
+                case 7: self.dealDamage(field.getPlayer(), value); ++field.nextEnergyLoss; break;
+                default: break;
+            }
+            return;
         case IntentTypeEnum::STUN:
             // 眩晕：什么都不做。
             // 意图不需要手动清除——takeTurn 结算完会统一把 intent 置空，

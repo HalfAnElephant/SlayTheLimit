@@ -219,7 +219,7 @@ CommandBufferMTL::CommandBufferMTL(DeviceMTL* deviceMTL)
 
 CommandBufferMTL::~CommandBufferMTL()
 {
-    dispatch_semaphore_signal(_frameBoundarySemaphore);
+    dispatch_release(_frameBoundarySemaphore);
 }
 
 void CommandBufferMTL::beginFrame()
@@ -362,10 +362,13 @@ void CommandBufferMTL::endFrame()
     
     [_mtlCommandBuffer presentDrawable:DeviceMTL::getCurrentDrawable()];
     _drawableTexture = DeviceMTL::getCurrentDrawable().texture;
+    // The last frame can finish after the window has destroyed this command buffer.
+    // Keep only the semaphore alive until the GPU returns its in-flight slot.
+    dispatch_semaphore_t frameSemaphore = _frameBoundarySemaphore;
+    dispatch_retain(frameSemaphore);
     [_mtlCommandBuffer addCompletedHandler:^(id<MTLCommandBuffer> commandBuffer) {
-        // GPU work is complete
-        // Signal the semaphore to start the CPU work
-        dispatch_semaphore_signal(_frameBoundarySemaphore);
+        dispatch_semaphore_signal(frameSemaphore);
+        dispatch_release(frameSemaphore);
     }];
 
     [_mtlCommandBuffer commit];

@@ -46,7 +46,12 @@ class BattleScene : public cocos2d::Scene {
                                        int health,
                                        int credits,
                                        RouteBattleResult onBattleFinished,
-                                       std::function<void(int)> showMap);
+                                       std::function<void(int)> showMap,
+                                       RoleIdEnum role = RoleIdEnum::CLAUDE,
+                                       const std::string& snapshot = {},
+                                       std::function<void(const std::string&)> onStateChanged = {},
+                                       int modules = 0, int hotfixes = 0,
+                                       std::function<void()> onHotfix = {});
 
     bool init() override;
     void onEnter() override;
@@ -73,9 +78,10 @@ class BattleScene : public cocos2d::Scene {
                 std::uint32_t seed,
                 const std::vector<CardIdEnum>& deck,
                 int health,
-                int credits)
+                int credits,
+                RoleIdEnum role)
         : chapter(chapter),
-          battle(encounter, deck, health, seed),
+          battle(encounter, deck, health, seed, role),
           credits(credits) {}
 
     BattleChapterEnum chapter = BattleChapterEnum::PROMPT_GATEWAY;
@@ -83,6 +89,11 @@ class BattleScene : public cocos2d::Scene {
     int credits = 0;
     RouteBattleResult onBattleFinished;
     std::function<void(int)> showMap;
+    std::function<void(const std::string&)> onStateChanged;
+    std::function<void()> onHotfix;
+    std::string restoredSnapshot;
+    int modules = 0;
+    int hotfixes = 0;
 };
 
 #endif  // SLAY_THE_LIMIT_BATTLE_SCENE_H

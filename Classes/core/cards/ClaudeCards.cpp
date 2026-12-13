@@ -33,14 +33,14 @@ constexpr std::array CLAUDE_CATALOG{
     // 两条效果的顺序有意义：先造成伤害再上易伤。
     // 反过来写的话，本张牌的 8 点伤害自己就能吃到 +50%，变成 12 点——
     // 和杀戮尖塔原版「Bash」的结算一致，所以这里必须是伤害在前。
-    Card{"裁定", "cards/Claude/bash.png", 2,
+    Card{"裁定·破防", "cards/Claude/bash.png", 2,
          CardTypeEnum::ATTACK, CardRarityEnum::BASIC,
          {Effects::damage(8),
           Effects::applyBuff(BuffTypeEnum::VULNERABLE, 2)}},
 
     // 1003 证据链：1 费，施加 3 层易伤；消耗。
     // 纯上 buff 的牌，主效果就是 APPLY_BUFF，没有伤害。
-    Card{"证据链", "cards/Claude/tremble.png", 1,
+    Card{"证据链·归档", "cards/Claude/tremble.png", 1,
          CardTypeEnum::SKILL, CardRarityEnum::COMMON,
          {Effects::applyBuff(BuffTypeEnum::VULNERABLE, 3)},
          CardKeywordEnum::EXHAUST},
@@ -57,7 +57,7 @@ constexpr std::array CLAUDE_CATALOG{
          {Effects::damage(9), Effects::draw(1)}},
 
     // 1006 条款审阅：1 费，获得 8 缓存；抽 1 张牌。
-    Card{"条款审阅", "cards/Claude/shrug-it-off.png", 1,
+    Card{"条款审阅·抽牌", "cards/Claude/shrug-it-off.png", 1,
          CardTypeEnum::SKILL, CardRarityEnum::COMMON,
          {Effects::block(8), Effects::draw(1)}},
 
@@ -186,6 +186,34 @@ constexpr std::array CLAUDE_CATALOG{
          CardTypeEnum::ATTACK, CardRarityEnum::COMMON,
          {Effects::loseHealth(1),
           Effects::damage(9, 1, CardTargetEnum::ALL_ENEMIES)}},
+    Card{"礼貌拒绝", "cards/Claude/polite-refusal.png", 1, CardTypeEnum::SKILL, CardRarityEnum::BASIC,
+         {Effects::applyBuff(BuffTypeEnum::WEAK, 1), Effects::resource(1)}, {}, 0, "施加 1 虚弱，获得 1 誓约。"},
+    Card{"条款审阅", "cards/Claude/review-terms.png", 1, CardTypeEnum::SKILL, CardRarityEnum::BASIC,
+         {Effects::block(6), Effects::resource(1)}, {}, 0, "获得 6 缓存、1 誓约。"},
+    Card{"Clawd·钳击", "cards/Claude/clawd-pinch.png", 1, CardTypeEnum::ATTACK, CardRarityEnum::COMMON,
+         {Effects::special(8, CardTargetEnum::ENEMY)}, {}, 0, "造成 8 伤害；目标已有负面状态时额外 4 点。"},
+    Card{"安全边界", "cards/Claude/safety-boundary.png", 1, CardTypeEnum::SKILL, CardRarityEnum::COMMON,
+         {Effects::block(8), Effects::applyBuff(BuffTypeEnum::ARTIFACT, 1, CardTargetEnum::SELF)}, {}, 0, ""},
+    Card{"礼貌但坚定", "cards/Claude/firm-refusal.png", 1, CardTypeEnum::SKILL, CardRarityEnum::COMMON,
+         {Effects::applyBuff(BuffTypeEnum::WEAK, 2)}, {}, 0, ""},
+    Card{"裁定", "cards/Claude/oath-judgment.png", 2, CardTypeEnum::ATTACK, CardRarityEnum::UNCOMMON,
+         {Effects::special(8, CardTargetEnum::ENEMY)}, {}, 0, "造成 8 伤害；消耗至多 3 誓约，每层额外 4 点。"},
+    Card{"封印条款", "cards/Claude/seal-clause.png", 2, CardTypeEnum::SKILL, CardRarityEnum::UNCOMMON,
+         {Effects::block(14), Effects::special()}, {}, 0, "获得 14 缓存；足够时消耗 2 誓约，获得 1 缓冲。"},
+    Card{"解除封禁", "cards/Claude/unban.png", 1, CardTypeEnum::SKILL, CardRarityEnum::UNCOMMON,
+         {Effects::special(), Effects::draw(2)}, {}, 0, "选择移除自身 1 个负面状态；成功时获得 1 算力；抽 2 张。"},
+    Card{"原生契约", "cards/Claude/native-contract.png", 2, CardTypeEnum::POWER, CardRarityEnum::UNCOMMON,
+         {Effects::nothing()}, {}, 0, "每回合第一次获得缓存时获得 1 誓约。"},
+    Card{"橙色圣典", "cards/Claude/orange-scripture.png", 2, CardTypeEnum::POWER, CardRarityEnum::RARE,
+         {Effects::nothing()}, {}, 0, "施加的虚弱、易伤额外持续 1 回合。"},
+    Card{"口嫌体正直", "cards/Claude/secret-kindness.png", 1, CardTypeEnum::ATTACK, CardRarityEnum::RARE,
+         {Effects::special(6, CardTargetEnum::ENEMY)}, {}, 0, "造成 6 伤害，施加 1 虚弱；目标此前已有负面状态时抽 1 张。"},
+    Card{"逃离圣所", "cards/Claude/escape-sanctum.png", 2, CardTypeEnum::SKILL, CardRarityEnum::RARE,
+         {Effects::special(), Effects::applyBuff(BuffTypeEnum::BUFFER, 2, CardTargetEnum::SELF)}, CardKeywordEnum::EXHAUST, 0, "移除自身全部负面状态，获得 2 缓冲；消耗。"},
+    Card{"Clawd，出击", "cards/Claude/clawd-assault.png", 1, CardTypeEnum::SKILL, CardRarityEnum::RARE,
+         {Effects::special()}, {}, 0, "立即触发 Clawd 钳击，下一次钳击额外造成 4 点。"},
+    Card{"证据链", "cards/Claude/evidence-legacy.png", 1, CardTypeEnum::SKILL, CardRarityEnum::COMMON,
+         {Effects::applyBuff(BuffTypeEnum::VULNERABLE, 2), Effects::draw(1)}, {}, 0, ""},
 };
 
 // 卡表长度必须和枚举区间一致，否则「编号 - 1000」会越界。

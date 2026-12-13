@@ -59,6 +59,9 @@ class EncounterDirector {
      */
     explicit EncounterDirector(std::uint32_t seed);
 
+    // 主线按章独立抽签，续局只需重放本章经过的战斗节点。
+    EncounterDirector(std::uint32_t seed, int chapter);
+
     /** @brief 普通战斗：前 3 场走弱池，之后走强池。 */
     EncounterIdEnum nextCombat();
 

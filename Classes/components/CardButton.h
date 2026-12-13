@@ -1,74 +1,56 @@
 ﻿#pragma once
 
-#include "2d/CCActionEase.h"
+#include "cocos2d.h"
+#include "components/BattleHud.h"
 #include "core/cards/Card.h"
 #include "ui/CocosGUI.h"
 
 #include <cstddef>
 #include <functional>
 #include <memory>
+#include <string>
 
 class CardButton : public cocos2d::ui::Button {
    public:
-    inline static const cocos2d::Size CARD_SIZE{189.0f, 265.5f};
+    inline static const cocos2d::Size CARD_SIZE{196.0f, 282.0f};
 
-    /**
-     * @brief 创建一个卡牌按钮实例。
-     * @param card 要显示的卡牌对象。
-     * @param playable 指示卡牌是否可出。
-     * @param handIndex 卡牌在手牌中的索引。
-     * @param onCardClicked 当卡牌被点击时的回调函数，传入手牌索引和卡牌类型。
-     * @return 返回创建的 CardButton 实例，如果创建失败则返回 nullptr。
-     */
     static CardButton* create(
-        const Card& card,
-        bool playable,
-        std::size_t handIndex,
-        const std::function<void(std::size_t, CardTypeEnum)>& onCardClicked) {
+        const Card& card, bool playable, std::size_t handIndex,
+        const std::function<void(std::size_t, CardTypeEnum)>& onCardClicked,
+        int currentCost = -999, const std::string& description = {}) {
         std::unique_ptr<CardButton> button(new CardButton);
-        if (!button->init(card.imagePath, "", "", TextureResType::LOCAL)) {
-            return nullptr;
-        }
-
+        if (!button->init()) return nullptr;
         button->ignoreContentAdaptWithSize(false);
         button->setContentSize(CARD_SIZE);
-        button->setAnchorPoint(cocos2d::Vec2(0.5f, 0.5f));
-        // 让不可出的牌仍能截住点击，避免误出下方被遮住的牌。
-        button->setBright(playable);
+        button->setAnchorPoint({0.5f, 0.5f});
+        button->playable = playable;
+        button->setCascadeOpacityEnabled(true);
+        button->setOpacity(playable ? 255 : 165);
+        button->setPressedActionEnabled(false);
+        button->drawFace(card, currentCost == -999 ? card.cost : currentCost, description);
+        // Disabled cards still swallow touches so the card underneath cannot fire.
         button->addClickEventListener(
-            [onCardClicked, handIndex, type = card.type](cocos2d::Ref*) {
-                onCardClicked(handIndex, type);
+            [owner = button.get(), onCardClicked, handIndex,
+             type = card.type](cocos2d::Ref*) {
+                if (owner->playable && onCardClicked)
+                    onCardClicked(handIndex, type);
             });
-
         button->autorelease();
         return button.release();
     }
 
-    /**
-     * @brief 检查给定的光标位置是否在卡牌按钮的范围内。
-     * @param cursor 光标的屏幕坐标。
-     * @return 如果光标在卡牌按钮范围内，返回 true；否则返回 false。
-     */
     bool containsCursor(const cocos2d::Vec2& cursor) const {
         return cocos2d::Rect(cocos2d::Vec2::ZERO, getContentSize())
             .containsPoint(convertToNodeSpace(cursor));
     }
 
-    /**
-     * @brief
-     * 设置卡牌按钮的姿态，包括位置、缩放和旋转角度，并可选择是否使用动画过渡。
-     * @param position 卡牌按钮的新位置。
-     * @param scale 卡牌按钮的新缩放比例。
-     * @param degrees 卡牌按钮的新旋转角度（以度为单位）。
-     * @param animate 是否使用动画过渡，默认为 false。
-     */
-    void setPose(const cocos2d::Vec2& position,
-                 float scale,
-                 float degrees,
+    void setFocused(bool focused) {
+        glow->setVisible(focused);
+    }
+
+    void setPose(const cocos2d::Vec2& position, float scale, float degrees,
                  bool animate = false) {
         constexpr int HOVER_ACTION_TAG = 1;
-        constexpr float HOVER_DURATION = 0.16f;
-
         stopActionByTag(HOVER_ACTION_TAG);
         if (!animate) {
             setPosition(position);
@@ -77,10 +59,101 @@ class CardButton : public cocos2d::ui::Button {
             return;
         }
         auto action = cocos2d::EaseSineOut::create(cocos2d::Spawn::create(
-            cocos2d::MoveTo::create(HOVER_DURATION, position),
-            cocos2d::ScaleTo::create(HOVER_DURATION, scale),
-            cocos2d::RotateTo::create(HOVER_DURATION, degrees), nullptr));
+            cocos2d::MoveTo::create(0.16f, position),
+            cocos2d::ScaleTo::create(0.16f, scale),
+            cocos2d::RotateTo::create(0.16f, degrees), nullptr));
         action->setTag(HOVER_ACTION_TAG);
         runAction(action);
+    }
+
+   private:
+    bool playable = false;
+    cocos2d::DrawNode* glow = nullptr;
+
+    cocos2d::Label* text(const std::string& value, float fontSize,
+                          cocos2d::Vec2 position, cocos2d::Color4B color,
+                          float width = 0) {
+        auto label = cocos2d::Label::createWithSystemFont(value, "Arial", fontSize);
+        label->setPosition(position);
+        label->setTextColor(color);
+        if (width > 0) {
+            label->setDimensions(width, 0);
+            label->setAlignment(cocos2d::TextHAlignment::CENTER);
+        }
+        addChild(label, 4);
+        return label;
+    }
+
+    void drawFace(const Card& card, int cost, const std::string& liveDescription) {
+        using namespace cocos2d;
+        const Color4F accent = card.type == CardTypeEnum::ATTACK
+            ? Color4F(0.81f, 0.29f, 0.18f, 1)
+            : card.type == CardTypeEnum::POWER
+                ? Color4F(0.47f, 0.26f, 0.67f, 1)
+                : Color4F(0.03f, 0.46f, 0.47f, 1);
+        auto frame=Sprite::create("ui/card.png");
+        frame->setPosition(CARD_SIZE.width/2, CARD_SIZE.height/2);
+        frame->setScaleX(CARD_SIZE.width/frame->getContentSize().width);
+        frame->setScaleY(CARD_SIZE.height/frame->getContentSize().height);
+        addChild(frame);
+        const Vec2 polygon[] = {{9,1},{187,1},{195,9},{195,273},
+                                {187,281},{9,281},{1,273},{1,9}};
+        auto shadow=DrawNode::create();
+        shadow->drawPolygon(polygon,8,Color4F(.03f,.04f,.12f,.36f),2,
+                            Color4F(.01f,.02f,.08f,.46f));
+        shadow->setPosition(0,-4);
+        addChild(shadow,-2);
+        glow = DrawNode::create();
+        glow->drawPolygon(polygon,8,Color4F(0,0,0,0), 5,
+                          playable ? Color4F(.45f,1,.86f,1) : Color4F(.98f,.53f,.43f,1));
+        addChild(glow,-1);
+        glow->setVisible(false);
+        auto texture = Director::getInstance()->getTextureCache()->addImage(card.imagePath);
+        if (texture) {
+            // 旧立绘含印刷的费用、描述，只截取插画。横向新图直接居中裁切。
+            const auto size = texture->getContentSize();
+            auto crop = size.width > size.height ? Rect(Vec2::ZERO, size) :
+                Rect(size.width*.087f,size.height*.157f,size.width*.826f,size.height*.394f);
+            constexpr float ratio = 177.f / 112.f;
+            if (crop.size.width > crop.size.height * ratio) {
+                crop.origin.x += (crop.size.width - crop.size.height * ratio)/2;
+                crop.size.width=crop.size.height*ratio;
+            } else {
+                crop.origin.y += (crop.size.height - crop.size.width/ratio)/2;
+                crop.size.height=crop.size.width/ratio;
+            }
+            auto art = Sprite::createWithTexture(texture, crop);
+            if (art) {
+                art->setPosition(98, 185.f);
+                art->setScaleX(177.f/art->getContentSize().width);
+                art->setScaleY(112.f/art->getContentSize().height);
+                addChild(art, 3);
+            }
+        }
+        const bool unplayable=card.keywords.contains(CardKeywordEnum::UNPLAYABLE);
+        BATTLE_HUD::number(*this,unplayable ? "×" : std::to_string(cost),22,{22,260},
+            !playable || cost > card.cost ? Color4B(255,149,119,255) :
+            cost < card.cost ? Color4B(124,255,175,255) : Color4B::WHITE);
+        const bool upgraded = std::string_view(card.name).ends_with("+");
+        auto title = text(card.name, 18, {113,260},
+                          upgraded ? Color4B(152,255,180,255) : Color4B(255,252,221,255), 145);
+        title->setDimensions(142,28);
+        title->setVerticalAlignment(TextVAlignment::CENTER);
+        title->setOverflow(Label::Overflow::SHRINK);
+        title->enableShadow({9,23,36,255},{0,-1});
+        const char* type = card.type == CardTypeEnum::ATTACK ? "攻击指令"
+            : card.type == CardTypeEnum::SKILL ? "技能指令"
+            : card.type == CardTypeEnum::POWER ? "持续协议"
+            : card.type == CardTypeEnum::STATUS ? "异常状态" : "诅咒";
+        const char* icon = card.type == CardTypeEnum::ATTACK ? "hud/battle/attack.png"
+            : card.type == CardTypeEnum::SKILL ? "ui/scroll.png"
+            : card.type == CardTypeEnum::POWER ? "ui/shard.png" : "hud/battle/curse.png";
+        TOOLKITS::addArt(*this, icon, {65,116}, {18,18});
+        text(type, 14, {109,116}, Color4B(accent));
+        auto description = text(liveDescription.empty() ? describeCard(card) : liveDescription, 17, {98,60},
+                                Color4B(34,42,51,255), 165);
+        description->setDimensions(165, 80);
+        description->setOverflow(Label::Overflow::SHRINK);
+        description->setVerticalAlignment(TextVAlignment::CENTER);
     }
 };

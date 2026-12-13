@@ -31,16 +31,14 @@ bool SaveStore::isSaved() {
     return instance->getStringForKey(kSaveKey, "").size() > 0;//读键的大小，空串=> 没有存档
 }
 
-bool SaveStore::load(SaveData& out){
+SaveStatusEnum SaveStore::status(SaveData& out) {
     auto* instance = store();
-    if (instance == nullptr) {
-        return false;
-    }
-    const std::string text = instance->getStringForKey(kSaveKey, "");
-    if (text.empty()) {
-        return false;
-    }
-    return SaveData::deserialize(text, out);
+    if (!instance) return SaveStatusEnum::UNAVAILABLE;
+    return SaveData::parse(instance->getStringForKey(kSaveKey, ""), out);
+}
+
+bool SaveStore::load(SaveData& out) {
+    return status(out) == SaveStatusEnum::OK;
 }
 
 bool SaveStore::save(const SaveData& data){

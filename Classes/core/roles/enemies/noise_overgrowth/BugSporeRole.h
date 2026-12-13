@@ -37,6 +37,15 @@ class BugSporeRole final : public Enemy {
     std::string getSpritePath() const override;
     const char* getAnimationFile() const override;
 
+    std::vector<int> getAIState() const override { return {static_cast<int>(lastVulnerableTurn), static_cast<int>(lastFrailTurn), static_cast<int>(lastWasSmash)}; }
+    bool restoreAIState(const std::vector<int>& state) override {
+        if (state.size() != 3 || state[0] < -99 || state[0] > 1000000 || state[1] < -99 || state[1] > 1000000 || state[2] < 0 || state[2] > 1) return false;
+        lastVulnerableTurn = static_cast<int>(state[0]);
+        lastFrailTurn = static_cast<int>(state[1]);
+        lastWasSmash = static_cast<bool>(state[2]);
+        return true;
+    }
+
    private:
     // 三个招式的编号，用来在「当前可用」的列表里挑一个。
     enum class MoveEnum { VULNERABLE_SPORES, FRAIL_SPORES, SMASH };

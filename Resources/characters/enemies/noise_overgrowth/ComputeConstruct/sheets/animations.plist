@@ -25,6 +25,11 @@
 				<dict>
 					<key>delayUnits</key>
 					<integer>14</integer>
+					<key>notification</key>
+					<dict>
+						<key>impact</key>
+						<true/>
+					</dict>
 					<key>spriteframe</key>
 					<string>ComputeConstruct/attack/02.png</string>
 				</dict>

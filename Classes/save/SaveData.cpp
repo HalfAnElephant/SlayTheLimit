@@ -1,140 +1,244 @@
 ﻿#include "save/SaveData.h"
 
-#include <map>
+#include "contents/RouteMapContent.h"
+#include "core/battle/Battle.h"
+
+#include <algorithm>
+#include <iomanip>
 #include <sstream>
 
 namespace {
-    //@brief 整数数组拼成 "1,2,3"。空数组返回 "-"
-    
-    std::string joinInts(const std::vector<int>& values) {
-        if(values.empty()){
-            return "-";
-        }
-        std::string out;
-        for(std::size_t i = 0; i < values.size(); ++i){
-            if(i != 0){
-                out += ",";
-            }
-            out += std::to_string(values[i]);
-        }
-        return out;
-    }
+using Kind = RoomKindEnum;
+using Position = SavePositionEnum;
 
-    //@brief 字符串拆成整数数组。空字符串返回空数组
-    std::vector<int> splitInts(const std::string& text) {
-        std::vector<int> out;
-        if(text.empty() || text == "-"){
-            return out;
-        }
-        std::istringstream iss(text);
-        std::string ch;
-        while(std::getline(iss,ch,',')){
-            out.push_back(std::stoi(ch));
-        }
-        return out;
-    }
-
-}//namespace
-
-std::string SaveData::serialize() const{
-    std::vector<int> deckInts;
-    deckInts.reserve(deck.size());
-    for (const auto id : deck) {
-        deckInts.push_back(static_cast<int>(id));
-    }
-
-    std::ostringstream oss;
-    oss << "save.position=" << static_cast<int>(position) << '\n'
-        << "save.seed=" << seed << '\n'
-        << "save.random=" << randomState << '\n'
-        << "save.chapter=" << chapter << '\n'
-        << "save.maxHealth=" << maxHealth << '\n'
-        << "save.health=" << health << '\n'
-        << "save.credits=" << credits << '\n'
-        << "save.deck="
-        << joinInts(deckInts) << '\n'
-        << "save.route=" << joinInts(route) << '\n'
-        << "save.seenEvents=" << joinInts(seenEvents) << '\n'
-        << "save.roomKinds=" << joinInts(roomKinds) << '\n'
-        << "save.roomNext=" << joinInts(roomNext) << '\n'
-        << "save.revealed=" << joinInts(revealedRooms) << '\n'
-        << "save.pendingFloor=" << pendingFloor << '\n'
-        << "save.pendingLane=" << pendingLane << '\n'
-        << "save.finished=" << (isFinished ? 1 : 0) << '\n'
-        << "save.lost=" << (isLost ? 1 : 0) << '\n';
-    return oss.str();
+bool isBattle(Kind kind) {
+    return kind == Kind::COMBAT || kind == Kind::ELITE || kind == Kind::BOSS;
 }
 
-/*@brief 反序列化。将字符串解析成 SaveData 对象
-*@param text 序列化的字符串
-*@param out 输出的 SaveData 对象
-*/
-bool SaveData::deserialize(const std::string& text, SaveData& out){
-    try {
-        //将序列化的text按行拆分成键值对表
-        std::map<std::string, std::string> values;
-        std::istringstream iss(text);//拆成行
-        std::string line;
-        while(std::getline(iss, line)){
-            const auto stop = line.find('=');
-            if(stop != std::string::npos){
-                const auto key = line.substr(0, stop);
-                const auto value = line.substr(stop + 1);
-                values[key] = value;
-            }
+std::mt19937 roomRandom(const SaveData& data) {
+    std::seed_seq seq{data.seed, static_cast<unsigned>(data.chapter),
+        static_cast<unsigned>(data.pendingFloor), static_cast<unsigned>(data.pendingLane)};
+    return std::mt19937(seq);
+}
+}  // namespace
 
-        }
-        //@brief 读int值，如果没有找到对应的键，或者值为空，则返回默认值
-        auto readInt = [&values](const std::string& key, int deFault)  {
-            const auto it = values.find(key);
-            if (it == values.end() || it->second.empty()) {
-                    return deFault;//如果没有找到对应的键，或者值为空，则返回默认值
-                }
-            return std::stoi(it->second);
-        };
-        //@brief 读字符串值，如果没有找到对应的键，或者值为空，则返回默认值
-        auto readText = [&values](const std::string& key, const std::string& deFault) {
-            const auto it = values.find(key);
-            if (it == values.end() || it->second.empty()) {
-                return deFault;//如果没有找到对应的键，或者值为空，则返回默认值
-            }
-            return it->second;
-        };
-        //@brief 读 uint32 值。种子来自 std::random_device，会超过 INT_MAX，
-        //       用 std::stoi 会抛 out_of_range，所以单独走 stoul。
-        auto readUint32 = [&values](const std::string& key, std::uint32_t deFault) {
-            const auto it = values.find(key);
-            if (it == values.end() || it->second.empty()) {
-                return deFault;
-            }
-            return static_cast<std::uint32_t>(std::stoul(it->second));
-        };
+SaveData SaveData::start(RoleIdEnum role, std::uint32_t seed) {
+    SaveData data;
+    data.role = role;
+    data.seed = seed;
+    data.maxHealth = data.health = createRole(role)->getMaxHealth();
+    data.deck = Battle::createStarterDeck(role);
+    return data;
+}
 
-        out.position = static_cast<SavePositionEnum>(readInt("save.position", 0));
-        out.seed = readUint32("save.seed", 0);
-        out.randomState = readText("save.random", "");
-        out.chapter = readInt("save.chapter", 0);
-        out.maxHealth = readInt("save.maxHealth", 0);
-        out.health = readInt("save.health", 0);
-        out.credits = readInt("save.credits", 0);
-        out.deck.clear();
-        for (const int v : splitInts(readText("save.deck", ""))) {
-            out.deck.push_back(static_cast<CardIdEnum>(v));
+void SaveData::beginChapter(int number) {
+    chapter = number;
+    health = maxHealth;
+    route.clear();
+    visited.clear();
+    pendingLane = pendingFloor = eventIndex = -1;
+    purchases = 0;
+    position = Position::MAP;
+    battleState.clear();
+}
+
+bool SaveData::enter(int id, const RouteMap& map) {
+    const int row = id / RouteMap::LANES;
+    const int lane = id % RouteMap::LANES;
+    if (position != Position::MAP ||
+        !map.connects(route.empty() ? -1 : route.back(), id)) return false;
+    pendingLane = lane;
+    pendingFloor = row;
+    Kind kind = map.getFloors()[row][lane].kind;
+    if (kind == Kind::UNKNOWN) {
+        std::vector<int> candidates;
+        for (int i = 0; i < static_cast<int>(EVENTS.size()); ++i) {
+            if ((EVENTS[i].chapter == chapter || EVENTS[i].chapter == -1) &&
+                std::find(seenEvents.begin(), seenEvents.end(), i) == seenEvents.end())
+                candidates.push_back(i);
         }
-        out.route = splitInts(readText("save.route", ""));
-        out.seenEvents = splitInts(readText("save.seenEvents", ""));
-        out.roomKinds = splitInts(readText("save.roomKinds", ""));
-        out.roomNext = splitInts(readText("save.roomNext", ""));
-        out.revealedRooms = splitInts(readText("save.revealed", ""));
-        out.pendingFloor = readInt("save.pendingFloor", -1);
-        out.pendingLane = readInt("save.pendingLane", -1);
-        out.isFinished = static_cast<bool>(readInt("save.finished", 0));
-        out.isLost = static_cast<bool>(readInt("save.lost", 0));
-        return true;       
-    } 
-    catch (...) {
-        // std::stoi 遇到非法输入会抛异常。。
-        return false;
+        UnknownRoomRoller roller;
+        for (std::size_t i = 0; i < route.size(); ++i)
+            if (map.room(route[i]).kind == Kind::UNKNOWN)
+                roller.record(visited[i]);
+        auto random = roomRandom(*this);
+        kind = roller.reveal(random, !candidates.empty());
+        if (kind == Kind::UNKNOWN) {
+            std::shuffle(candidates.begin(), candidates.end(), random);
+            eventIndex = candidates.front();
+            seenEvents.push_back(eventIndex);
+        }
     }
-    
+    visited.push_back(kind);
+    position = isBattle(kind) ? Position::BATTLE : Position::ROOM;
+    return true;
+}
+
+void SaveData::complete() {
+    route.push_back(RouteMap::node(pendingFloor, pendingLane));
+    pendingFloor = pendingLane = eventIndex = -1;
+    purchases = 0;
+    position = Position::MAP;
+    battleState.clear();
+}
+
+std::pair<EncounterIdEnum, std::uint32_t> SaveData::encounter() const {
+    EncounterDirector director(seed, chapter);
+    std::pair<EncounterIdEnum, std::uint32_t> result{};
+    for (Kind kind : visited) {
+        if (!isBattle(kind)) continue;
+        result.first = kind == Kind::BOSS ? director.getBoss() :
+                       kind == Kind::ELITE ? director.nextElite() : director.nextCombat();
+        result.second = director.nextBattleSeed();
+    }
+    return result;
+}
+
+std::vector<CardIdEnum> SaveData::offers() const {
+    auto pool = getRewardPool(role);
+    auto random = roomRandom(*this);
+    std::shuffle(pool.begin(), pool.end(), random);
+    const auto kind = visited.back();
+    const bool elite = kind == Kind::ELITE || kind == Kind::BOSS;
+    const auto rare = std::find_if(pool.begin(), pool.end(), [elite](CardIdEnum id) {
+        return (getCard(id).rarity >= CardRarityEnum::RARE) == elite;
+    });
+    if (rare != pool.end()) std::iter_swap(pool.begin(), rare);
+    pool.resize(std::min<std::size_t>(pool.size(), kind == Kind::COMBAT ? 3 : 4));
+    if (kind == Kind::BOSS) for (auto& id : pool) id = upgradeCard(id);
+    return pool;
+}
+
+bool SaveData::buy(int slot, int removeIndex) {
+    if (position != Position::ROOM || visited.back() != Kind::SHOP ||
+        slot < 0 || slot >= 5 || (purchases & (1 << slot)) || credits < SHOP_PRICES[slot])
+        return false;
+    if (slot < 2) {
+        auto cards = offers();
+        if (slot >= static_cast<int>(cards.size())) return false;
+        deck.push_back(cards[slot]);
+    } else if (slot == 2) {
+        ++modules;
+    } else if (slot == 3) {
+        ++hotfixes;
+    } else {
+        if (deck.size() <= 1 || removeIndex < 0 ||
+            removeIndex >= static_cast<int>(deck.size())) return false;
+        deck.erase(deck.begin() + removeIndex);
+    }
+    credits -= SHOP_PRICES[slot];
+    purchases |= 1 << slot;
+    return true;
+}
+
+bool SaveData::valid() const {
+    if (role < RoleIdEnum::DEEP_SEEK || role > RoleIdEnum::CLAUDE ||
+        chapter < 0 || chapter > 3 || fragments != (1 << chapter) - 1 ||
+        stories < 0 || (stories & ~fragments) ||
+        maxHealth != createRole(role)->getMaxHealth() || health <= 0 || health > maxHealth ||
+        credits < 0 || credits > 100000 || modules < 0 || modules > 100 ||
+        hotfixes < 0 || hotfixes > 100 || deck.empty() || deck.size() > 128 ||
+        purchases < 0 || purchases > 31 ||
+        position < Position::MAP || position > Position::ENDING) return false;
+    auto allowed = getRewardPool(role);
+    const auto starter = Battle::createStarterDeck(role);
+    allowed.insert(allowed.end(), starter.begin(), starter.end());
+    for (auto id : deck)
+        if (std::none_of(allowed.begin(), allowed.end(), [id](auto card) {
+                return id == card || id == upgradeCard(card);
+            })) return false;
+    const RouteMap map(seed, chapter);
+    if (position == Position::GATE && (chapter != 3 || !route.empty())) return false;
+    const bool pending = position != Position::MAP && position != Position::GATE;
+    if (route.size() >= map.getFloors().size() ||
+        visited.size() != route.size() + pending ||
+        (pending && (pendingFloor < 0 || pendingFloor >= static_cast<int>(map.getFloors().size()) ||
+                     pendingLane < 0 || pendingLane >= RouteMap::LANES)) ||
+        (!pending && (pendingFloor != -1 || pendingLane != -1))) return false;
+    for (std::size_t i = 0; i < visited.size(); ++i) {
+        const int id = i == route.size() ? RouteMap::node(pendingFloor, pendingLane) : route[i];
+        if (!map.connects(i ? route[i - 1] : -1, id)) return false;
+        if (i < route.size() && map.destinations(id).empty()) return false;
+        auto original = map.room(id).kind;
+        if (original == Kind::UNKNOWN) {
+            if (visited[i] != Kind::UNKNOWN && visited[i] != Kind::SHOP &&
+                visited[i] != Kind::TREASURE && visited[i] != Kind::COMBAT) return false;
+        } else if (original != visited[i]) return false;
+    }
+    std::array<bool, EVENTS.size()> seen{};
+    for (int index : seenEvents) {
+        if (index < 0 || index >= static_cast<int>(EVENTS.size()) ||
+            seen[index] || EVENTS[index].chapter > chapter) return false;
+        seen[index] = true;
+    }
+    const Kind kind = pending ? visited.back() : Kind::INACTIVE;
+    if (kind == Kind::UNKNOWN) {
+        if (seenEvents.empty() || eventIndex != seenEvents.back() ||
+            (EVENTS[eventIndex].chapter >= 0 && EVENTS[eventIndex].chapter != chapter)) return false;
+    } else if (eventIndex != -1) return false;
+    if ((kind != Kind::SHOP && purchases) ||
+        (position == Position::ROOM && isBattle(kind)) ||
+        (position == Position::ENDING && !(chapter == 3 && kind == Kind::BOSS)) ||
+        (position == Position::REWARD && (!isBattle(kind) || (chapter == 3 && kind == Kind::BOSS))))
+        return false;
+    if (position != Position::BATTLE) return battleState.empty();
+    if (!isBattle(kind)) return false;
+    if (battleState.empty()) return true;
+    auto [id, battleSeed] = encounter();
+    Battle battle(id, deck, health, battleSeed, role);
+    return battle.restore(battleState);
+}
+
+std::string SaveData::serialize() const {
+    std::ostringstream out;
+    out << "STL 2 " << static_cast<int>(position) << ' ' << seed << ' '
+        << static_cast<int>(role) << ' ' << chapter << ' ' << maxHealth << ' '
+        << health << ' ' << credits << ' ' << modules << ' ' << hotfixes << ' '
+        << fragments << ' ' << stories << ' ' << purchases << ' ' << pendingFloor
+        << ' ' << pendingLane << ' ' << eventIndex << ' ';
+    const auto write = [&out](const auto& values) {
+        out << values.size() << ' ';
+        for (auto value : values) out << static_cast<int>(value) << ' ';
+    };
+    write(deck);
+    write(route);
+    write(visited);
+    write(seenEvents);
+    out << std::quoted(battleState);
+    return out.str();
+}
+
+SaveStatusEnum SaveData::parse(const std::string& text, SaveData& out) {
+    using Status = SaveStatusEnum;
+    if (text.empty()) return Status::MISSING;
+    if (text.starts_with("save.position=")) return Status::INCOMPATIBLE;
+    if (text.size() > 2 * 1024 * 1024) return Status::DAMAGED;
+    std::istringstream in(text);
+    std::string magic;
+    int version, position, role;
+    if (!(in >> magic >> version) || magic != "STL") return Status::DAMAGED;
+    if (version != 2) return Status::INCOMPATIBLE;
+    SaveData data;
+    if (!(in >> position >> data.seed >> role >> data.chapter >> data.maxHealth
+          >> data.health >> data.credits >> data.modules >> data.hotfixes
+          >> data.fragments >> data.stories >> data.purchases >> data.pendingFloor
+          >> data.pendingLane >> data.eventIndex)) return Status::DAMAGED;
+    data.position = static_cast<Position>(position);
+    data.role = static_cast<RoleIdEnum>(role);
+    const auto read = [&in]<typename T>(std::vector<T>& values, unsigned limit) {
+        unsigned count;
+        if (!(in >> count) || count > limit) return false;
+        for (unsigned i = 0; i < count; ++i) {
+            int value;
+            if (!(in >> value)) return false;
+            values.push_back(static_cast<T>(value));
+        }
+        return true;
+    };
+    if (!read(data.deck, 128) || !read(data.route, RouteMap::STANDARD_FLOORS) ||
+        !read(data.visited, RouteMap::STANDARD_FLOORS) || !read(data.seenEvents, EVENTS.size()) ||
+        !(in >> std::quoted(data.battleState)) || text != data.serialize() || !data.valid())
+        return Status::DAMAGED;
+    out = std::move(data);
+    return Status::OK;
 }
