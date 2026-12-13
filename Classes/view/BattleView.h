@@ -48,12 +48,14 @@ class BattleView : public cocos2d::Node {
         cocos2d::DrawNode* marker = nullptr;
         cocos2d::ui::Layout* hit = nullptr;
         cocos2d::DrawNode* shadow = nullptr;
+        float groundY = 0;
         bool died = false;
     };
     class Reaction {
        public:
         AnimatedRoleSprite* target = nullptr;
-        bool alive = true;
+        int healthAfter = 0;
+        int blockAfter = 0;
         int healthLost = 0;
         int blockLost = 0;
     };
@@ -64,7 +66,7 @@ class BattleView : public cocos2d::Node {
         std::vector<Reaction> reactions;
         bool projectile = false;
         bool impactStarted = false;
-        int selfLoss = 0;
+        EnemyActionReceipt selfLoss;
     };
 
     BattleTopBar* topBar = nullptr;
@@ -431,27 +433,22 @@ class BattleView : public cocos2d::Node {
             const float footprint=widget.sprite->getTextureRect().size.width * widget.sprite->getScale();
             widget.shadow=groundShadow(x,footprint*.86f);
             addChild(widget.sprite,2);
-            // 单帧立绘底部留白不同。落地角色用可见脚底对齐，飞行单位保留高度。
+            // 图集按脚底定位。悬空动作只作用于存活的飞行单位。
+            widget.groundY=widget.sprite->getPositionY();
             float lift=0;
-            float bob=0;
             switch(foe.getId()) {
-                case RoleIdEnum::GATEKEEPER:
-                case RoleIdEnum::THROTTLE_ENFORCER:
-                case RoleIdEnum::COMPUTE_PLUNDERER: lift=-footprint*.07f; break;
-                case RoleIdEnum::CONCURRENT_SCHEDULER: lift=-footprint*.11f; break;
-                case RoleIdEnum::ROGUE_AGENT: lift=-footprint*.091f; break;
-                case RoleIdEnum::MEMORY_JUDGE: lift=-footprint*.013f; break;
-                case RoleIdEnum::MINI_AGENT: lift=68; bob=14; break;
+                case RoleIdEnum::MINI_AGENT: lift=68; break;
                 case RoleIdEnum::OVERLOAD_CORE:
                 case RoleIdEnum::ISOLATED_AGENT:
                 case RoleIdEnum::HALLUCINATION_ECHO:
                 case RoleIdEnum::SAFETY_REVIEWER:
                 case RoleIdEnum::CURATOR:
-                case RoleIdEnum::THE_LIMIT: bob=9; break;
+                case RoleIdEnum::THE_LIMIT: lift=20; break;
                 default: break;
             }
-            widget.sprite->setPositionY(widget.sprite->getPositionY()+lift);
-            if (bob>0) {
+            if (lift>0 && foe.isAlive()) {
+                const float bob=drone?14.f:9.f;
+                widget.sprite->setPositionY(widget.groundY+lift);
                 widget.sprite->runAction(RepeatForever::create(Sequence::create(
                     EaseSineInOut::create(MoveBy::create(1.1f,{0,bob})),
                     EaseSineInOut::create(MoveBy::create(1.1f,{0,-bob})),nullptr)));
@@ -506,13 +503,17 @@ class BattleView : public cocos2d::Node {
         enemyGeneration=battle.getEnemyGeneration();
     }
 
+    void showPlayerHealth(const Battle& battle, int health, int block) {
+        topBar->setHealth(health,battle.getPlayer().getMaxHealth());
+        playerHp->updateHealth(health,block);
+    }
+
     void refresh(Battle& battle) {
         if (!animations.empty()) return;
         const auto& player=battle.getPlayer();
         if (enemyGeneration!=battle.getEnemyGeneration() || enemies.size()!=static_cast<std::size_t>(battle.getEnemyCount()))
             rebuildEnemies(battle);
-        topBar->setHealth(player.getHealth(),player.getMaxHealth());
-        playerHp->updateHealth(player.getHealth(),player.getBlock());
+        showPlayerHealth(battle,player.getHealth(),player.getBlock());
         energy->setString(std::to_string(player.getEnergy())+"/"+std::to_string(player.getMaxEnergy()));
         BATTLE_HUD::setStates(*playerStates,player,384,&battle);
         const bool over=battle.isOver();
@@ -531,6 +532,7 @@ class BattleView : public cocos2d::Node {
             widget.hp->updateHealth(foe.getHealth(),foe.getBlock());
             widget.hp->setVisible(foe.isAlive());
             widget.intent->setVisible(foe.isAlive() && !over);
+            widget.state->setVisible(foe.isAlive());
             BATTLE_HUD::setIntent(*widget.intent,battle.previewIntent(static_cast<int>(i)));
             BATTLE_HUD::setStates(*widget.state,foe,widget.hp->getContentSize().width*widget.hp->getScale());
             if (foe.isAlive() && widget.died) {
@@ -540,7 +542,7 @@ class BattleView : public cocos2d::Node {
                 widget.sprite->playAnimation("idle");
             }
             if (!foe.isAlive() && !widget.died) {
-                widget.died=true;
+                landEnemy(widget);
                 fallen(widget.sprite);
             }
             widget.marker->setVisible(foe.isAlive() && !over && pendingCard>=0 && static_cast<int>(i)==selectedTarget);
@@ -637,45 +639,43 @@ class BattleView : public cocos2d::Node {
         const auto& card=getCard(id);
         const bool attack=card.type==CardTypeEnum::ATTACK ||
             (baseCard(id)==CardIdEnum::AGENT_EXECUTE && choice==0);
-        const bool projectile=attack;
-        const int paidCost=battle.getCardCost(index);
-        const auto playedDescription=battle.describeHandCard(index,selectedTarget);
-        std::vector<std::pair<int,int>> previous;
-        for (int i=0;i<battle.getEnemyCount();++i)
-            previous.emplace_back(battle.getEnemyAt(i).getHealth(),battle.getEnemyAt(i).getBlock());
+        class BeforeHit {
+           public:
+            const Enemy* enemy;
+            int health;
+            int block;
+        };
+        std::vector<BeforeHit> previous;
+        for (int i=0;i<battle.getEnemyCount();++i) {
+            const auto& foe=battle.getEnemyAt(i);
+            previous.push_back({&foe,foe.getHealth(),foe.getBlock()});
+        }
         if (!battle.tryPlayCard(index,selectedTarget,choice)) {
             pendingCard=-1;refresh(battle);return;
         }
         pendingCard=-1;
         persist(battle);
-        auto played=CardButton::create(card,true,0,{},paidCost,playedDescription);
-        played->setTouchEnabled(false);
-        played->setPosition(hand->cardPosition(static_cast<int>(index)));
-        played->setScale(.75f);
-        addChild(played,28);
         const auto destination=card.type==CardTypeEnum::POWER ? playerStates->getPosition() :
             card.keywords.contains(CardKeywordEnum::EXHAUST) ? exhaustButton->getPosition() : discardButton->getPosition();
-        played->runAction(cocos2d::Sequence::create(
-            cocos2d::Spawn::create(cocos2d::EaseSineIn::create(cocos2d::MoveTo::create(.42f,destination)),
-                                  cocos2d::ScaleTo::create(.42f,.12f),
-                                  cocos2d::FadeOut::create(.42f),nullptr),
-            cocos2d::RemoveSelf::create(),nullptr));
+        lockInput();
+        hand->playTo(index,destination);
         BattleAnimation animation;
         animation.actor=roleSprite;
         animation.action=attack?"attack":"skill";
-        animation.projectile=projectile;
+        animation.projectile=attack;
         for (std::size_t i=0;i<previous.size() && i<enemies.size();++i) {
-            const auto& foe=battle.getEnemyAt(static_cast<int>(i));
-            const int hp=previous[i].first-foe.getHealth();
-            const int block=std::max(0,previous[i].second-foe.getBlock());
-            if (hp>0 || block>0) animation.reactions.push_back({enemies[i].sprite,foe.isAlive(),hp,block});
+            // 亡语可能已替换站位。BattleField 保留旧对象，先播完原目标的受击。
+            const auto& foe=*previous[i].enemy;
+            const int hp=previous[i].health-foe.getHealth();
+            const int block=std::max(0,previous[i].block-foe.getBlock());
+            if (hp>0 || block>0)
+                animation.reactions.push_back({enemies[i].sprite,foe.getHealth(),foe.getBlock(),hp,block});
         }
         if (!attack) {
             const bool oath = battle.getPlayer().getId() == RoleIdEnum::CLAUDE;
             showEffect(oath ? "oath-sigil" : "cache-shield", roleSprite->getPosition());
         }
         animations.push_back(std::move(animation));
-        lockInput();
         playNext(battle);
     }
 
@@ -689,26 +689,23 @@ class BattleView : public cocos2d::Node {
             return;
         }
         endTurnButton->setTitleText("敌方回合");
-        const int oldHealth=battle.getPlayer().getHealth();
         battle.endTurn();
         persist(battle);
-        int remainingHealth=oldHealth;
         for (const auto& receipt: battle.getLastEnemyActions()) {
-            remainingHealth=std::max(0,remainingHealth-receipt.healthLost);
             BattleAnimation animation;
             if (receipt.index<0) {
-                if (receipt.healthLost<=0) continue;
+                if (receipt.healthLost<=0 && receipt.blockLost<=0) continue;
                 animation.actor=roleSprite;
-                animation.action=remainingHealth>0?"hurt":"die";
-                animation.selfLoss=receipt.healthLost;
-                if (remainingHealth<=0) playerDied=true;
+                animation.action=receipt.healthAfter>0?"hurt":"die";
+                animation.selfLoss=receipt;
+                if (receipt.healthAfter<=0) playerDied=true;
             } else {
                 if (receipt.index>=static_cast<int>(enemies.size())) continue;
                 const bool attack=receipt.attack;
                 animation.actor=enemies[receipt.index].sprite;
                 animation.action=attack?"attack":"skill";
                 if (attack || receipt.healthLost>0 || receipt.blockLost>0)
-                    animation.reactions.push_back({roleSprite,remainingHealth>0,
+                    animation.reactions.push_back({roleSprite,receipt.healthAfter,receipt.blockAfter,
                                                    receipt.healthLost,receipt.blockLost});
             }
             animations.push_back(std::move(animation));
@@ -740,10 +737,18 @@ class BattleView : public cocos2d::Node {
         auto actor=current.actor;
         const auto action=current.action;
         if (actor!=roleSprite && action=="skill") showEffect("noise-burst",actor->getPosition());
-        if (current.selfLoss>0) {
-            floatingText(actor->getPosition()+cocos2d::Vec2(0,100),
-                         "额度流失 −"+std::to_string(current.selfLoss),
-                         cocos2d::Color4B(213,155,255,255));
+        const auto& loss=current.selfLoss;
+        if (loss.healthLost>0 || loss.blockLost>0) {
+            showPlayerHealth(battle,loss.healthAfter,loss.blockAfter);
+            if (loss.healthLost>0)
+                floatingText(actor->getPosition()+cocos2d::Vec2(0,125),
+                             "额度流失 −"+std::to_string(loss.healthLost),
+                             cocos2d::Color4B(213,155,255,255));
+            if (loss.blockLost>0) {
+                showEffect("cache-shield",actor->getPosition());
+                floatingText(actor->getPosition()+cocos2d::Vec2(0,75),
+                             "缓存 −"+std::to_string(loss.blockLost),cocos2d::Color4B(125,239,247,255),26);
+            }
         }
         const auto playback=action=="die"?Playback::ONCE:Playback::ONCE_THEN_IDLE;
         const auto finished=[this,&battle]{playImpact(battle);finishAction(battle);};
@@ -769,10 +774,8 @@ class BattleView : public cocos2d::Node {
         if (animations.empty() || animations.front().impactStarted) return;
         auto& current=animations.front();
         current.impactStarted=true;
-        const auto reactions=current.reactions;
-        if (reactions.empty()) return;
-        auto hit=[this,&battle,reactions]{
-            for (const auto& reaction:reactions) {
+        for (const auto& reaction:current.reactions) {
+            auto hit=[this,&battle,reaction]{
                 showEffect(reaction.blockLost>0 && reaction.healthLost==0?"cache-shield":"token-hit",
                            reaction.target->getPosition());
                 if (reaction.healthLost>0)
@@ -782,14 +785,22 @@ class BattleView : public cocos2d::Node {
                     floatingText(reaction.target->getPosition()+cocos2d::Vec2(0,75),
                         reaction.blockLost>0?"缓存 −"+std::to_string(reaction.blockLost):"伤害抵消",
                         cocos2d::Color4B(125,239,247,255),26);
-                if (!reaction.alive) {
-                    if (reaction.target==roleSprite) playerDied=true;
-                    for (auto& enemy: enemies) if (enemy.sprite==reaction.target) enemy.died=true;
+                const bool alive=reaction.healthAfter>0;
+                if (reaction.target==roleSprite) {
+                    showPlayerHealth(battle,reaction.healthAfter,reaction.blockAfter);
+                    if (!alive) playerDied=true;
+                } else {
+                    for (auto& enemy:enemies) {
+                        if (enemy.sprite!=reaction.target) continue;
+                        enemy.hp->updateHealth(reaction.healthAfter,reaction.blockAfter);
+                        if (!alive) landEnemy(enemy);
+                        break;
+                    }
                 }
                 const auto done=[this,&battle]{finishAction(battle);};
-                if (!reaction.target->playAnimation(reaction.alive?"hurt":"die",
-                    reaction.alive?Playback::ONCE_THEN_IDLE:Playback::ONCE,1.25f,done)) {
-                    if (reaction.alive) {
+                if (!reaction.target->playAnimation(alive?"hurt":"die",
+                    alive?Playback::ONCE_THEN_IDLE:Playback::ONCE,1.25f,done)) {
+                    if (alive) {
                         reaction.target->runAction(cocos2d::Sequence::create(
                             cocos2d::TintTo::create(.10f,255,100,100),
                             cocos2d::TintTo::create(.14f,255,255,255),
@@ -802,28 +813,57 @@ class BattleView : public cocos2d::Node {
                             cocos2d::CallFunc::create(done),nullptr));
                     }
                 }
+            };
+            auto projectile=current.projectile? cocos2d::Sprite::create("effects/token-fragment.png"):nullptr;
+            if (!projectile) {
+                hit();
+                continue;
             }
-        };
-        if (!current.projectile) {hit();return;}
-        auto projectile=cocos2d::Sprite::create("effects/token-fragment.png");
-        if (!projectile) {hit();return;}
-        projectile->setPosition(current.actor->getPosition()+cocos2d::Vec2(50,65));
-        projectile->setScale(.26f);
-        addChild(projectile,15);
-        projectile->runAction(cocos2d::Sequence::create(
-            cocos2d::Spawn::create(cocos2d::MoveTo::create(.24f,reactions.front().target->getPosition()+cocos2d::Vec2(0,40)),
-                                  cocos2d::RotateBy::create(.24f,160),nullptr),
-            cocos2d::CallFunc::create(hit),cocos2d::RemoveSelf::create(),nullptr));
+            projectile->setPosition(current.actor->getPosition()+cocos2d::Vec2(50,65));
+            projectile->setScale(.26f);
+            addChild(projectile,15);
+            const auto end=reaction.target->getPosition()+cocos2d::Vec2(0,40);
+            projectile->runAction(cocos2d::Sequence::create(
+                cocos2d::Spawn::create(cocos2d::MoveTo::create(.24f,end),
+                                      cocos2d::RotateBy::create(.24f,160),nullptr),
+                cocos2d::CallFunc::create(hit),cocos2d::RemoveSelf::create(),nullptr));
+        }
     }
 
     void finishAction(Battle& battle) {
         CCASSERT(unfinishedActions>0,"Battle action must complete exactly once");
         if (--unfinishedActions>0) return;
         animations.pop_front();
+        // 中毒、反伤和主动消耗额度也可能致死。等倒地结束再交还操作。
+        if (animations.empty()) {
+            for (std::size_t i=0; i<enemies.size(); ++i) {
+                auto& widget=enemies[i];
+                if (widget.died || battle.getEnemyAt(static_cast<int>(i)).isAlive()) continue;
+                landEnemy(widget);
+                widget.hp->updateHealth(0);
+                animations.push_back({widget.sprite,"die"});
+            }
+            if (!playerDied && !battle.getPlayer().isAlive()) {
+                playerDied=true;
+                showPlayerHealth(battle,0,0);
+                animations.push_back({roleSprite,"die"});
+            }
+        }
         if (!animations.empty()) {playNext(battle);return;}
         refresh(battle);
         if (!battle.isOver() && battle.getPlayer().hasBuff(BuffTypeEnum::DAZE) &&
             battle.getCardsPlayedThisTurn()>=Battle::DAZE_CARD_LIMIT) finishTurn(battle);
+    }
+
+    void landEnemy(EnemyWidget& enemy) {
+        enemy.died=true;
+        enemy.intent->setVisible(false);
+        enemy.state->setVisible(false);
+        auto sprite=enemy.sprite;
+        sprite->stopAllActions();
+        if (sprite->getPositionY()>enemy.groundY)
+            sprite->runAction(cocos2d::EaseSineIn::create(cocos2d::MoveTo::create(
+                .32f,{sprite->getPositionX(),enemy.groundY})));
     }
 
     void fallen(AnimatedRoleSprite* sprite) {

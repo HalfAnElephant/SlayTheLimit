@@ -38,11 +38,9 @@ void KinPriestRole::rollIntent(BattleField& field, int) {
 }
 
 std::string KinPriestRole::getSpritePath() const {
-    // shortcut: 立绘还没画，路径先占好。文件就位后不用改代码。
     return "characters/enemies/noise_overgrowth/KinPriest/portrait.png";
 }
 
 const char* KinPriestRole::getAnimationFile() const {
-    // 还没有专属帧动画，走静态立绘。
-    return "";
+    return "characters/enemies/noise_overgrowth/KinPriest/sheets/animations.plist";
 }

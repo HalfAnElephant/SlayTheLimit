@@ -33,15 +33,9 @@ void ParasiteProcessRole::rollIntent(BattleField& field, int) {
 }
 
 std::string ParasiteProcessRole::getSpritePath() const {
-    // shortcut: 立绘还没画，先借它死后召唤出来的「蠕虫进程」的图——
-    // 两者本来就是一体的，看上去不违和。换成
-    // characters/enemies/noise_overgrowth/ParasiteProcess/portrait.png
-    // 之后不用改别的代码。
-    return "characters/enemies/noise_overgrowth/WrigglerProcess/portrait.png";
+    return "characters/enemies/noise_overgrowth/ParasiteProcess/portrait.png";
 }
 
 const char* ParasiteProcessRole::getAnimationFile() const {
-    // 帧动画同理，借蠕虫的那一套。
-    return "characters/enemies/noise_overgrowth/WrigglerProcess/sheets/"
-           "animations.plist";
+    return "characters/enemies/noise_overgrowth/ParasiteProcess/sheets/animations.plist";
 }

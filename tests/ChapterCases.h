@@ -3,12 +3,48 @@
 #include "core/battle/Battle.h"
 #include "core/roles/enemies/ChapterEnemy.h"
 
+#include <set>
+
 // 在阶段刚切换、随从阵亡和连续出牌时保存，覆盖按整回合检查容易跳过的边界。
 inline void runChapterCases() {
     using R=RoleIdEnum;
     using C=CardIdEnum;
     using K=Intent::IntentTypeEnum;
     const auto deck=Battle::createStarterDeck(R::DEEP_SEEK);
+    {
+        std::set<std::string> animationFiles;
+        for (int i=0; i<getMonsterCount(); ++i) {
+            auto enemy=createRole(toRoleId(getMonsterAt(i).id));
+            const std::string path=enemy->getAnimationFile();
+            require(path.ends_with("/sheets/animations.plist") && animationFiles.insert(path).second,
+                    "every enemy has its own animation set");
+        }
+    }
+    {
+        Battle volley(EncounterIdEnum::INKLETS,deck,72,29,R::DEEP_SEEK);
+        volley.getPlayer().addBlock(5);
+        volley.endTurn();
+        const auto& actions=volley.getLastEnemyActions();
+        require(actions.size()==3 && actions[0].healthAfter==72 && actions[0].blockAfter==2 &&
+                actions[1].healthAfter==68 && actions[1].blockAfter==0 &&
+                actions[2].healthAfter==65 && actions[2].healthAfter==volley.getPlayer().getHealth(),
+                "each hit carries its own health and block before the next enemy acts");
+    }
+    {
+        Battle infection(R::BIT_NIBBLER,deck,72,3,R::DEEP_SEEK);
+        infection.getPlayer().addBlock(7);
+        infection.addCard(C::INFECTION,CardZoneEnum::HAND);
+        infection.endTurn();
+        const auto& actions=infection.getLastEnemyActions();
+        require(actions.size()==2 && actions[0].index==-1 && actions[0].blockLost==3 &&
+                actions[0].blockAfter==4 && actions[0].healthAfter==72 && actions[1].healthAfter==64,
+                "infection spends block visibly before the enemy moves");
+        Battle fatal(R::BIT_NIBBLER,deck,2,3,R::DEEP_SEEK);
+        fatal.addCard(C::INFECTION,CardZoneEnum::HAND);
+        fatal.endTurn();
+        require(fatal.isOver() && fatal.getLastEnemyActions().size()==1 &&
+                fatal.getLastEnemyActions()[0].healthAfter==0, "fatal infection prevents enemy action");
+    }
     for (auto id:{R::GATEKEEPER,R::CURATOR,R::QUOTA_AUDITOR,R::THE_LIMIT}) {
         Battle played(id,deck,72,29,R::DEEP_SEEK);
         const int phases=id==R::THE_LIMIT?3:2;

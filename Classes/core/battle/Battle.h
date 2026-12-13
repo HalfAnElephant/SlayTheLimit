@@ -40,6 +40,9 @@ public:
     int healthLost = 0;
     int blockLost = 0;
     bool attack = false;
+    // 保存本次行动刚结束时的数值。下一名敌人出手和新回合清缓存都会继续改动它们。
+    int healthAfter = 0;
+    int blockAfter = 0;
 };
 
 class Battle {

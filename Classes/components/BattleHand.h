@@ -44,6 +44,19 @@ class BattleHand : public cocos2d::Node {
         return handCards[index].button->getPosition();
     }
 
+    // 用原手牌飞向目标区域，保持鼠标悬停时的起始位置和牌面。
+    void playTo(std::size_t index, cocos2d::Vec2 destination) {
+        if (index>=handCards.size()) return;
+        auto button=handCards[index].button;
+        button->stopAllActions();
+        button->setFocused(false);
+        button->setLocalZOrder(static_cast<int>(handCards.size())+2);
+        button->runAction(cocos2d::Spawn::create(
+            cocos2d::EaseSineIn::create(cocos2d::MoveTo::create(.42f,destination)),
+            cocos2d::ScaleTo::create(.42f,.12f),
+            cocos2d::FadeOut::create(.42f),nullptr));
+    }
+
     void setInputEnabled(bool enabled) {
         interactionEnabled = enabled;
         for (auto& card : handCards) card.button->setTouchEnabled(enabled);

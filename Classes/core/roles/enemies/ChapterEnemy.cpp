@@ -23,30 +23,35 @@ int healthFor(RoleIdEnum id) {
         default: throw std::invalid_argument("unknown chapter enemy");
     }
 }
+
+std::string artBase(RoleIdEnum id) {
+    switch (id) {
+        case RoleIdEnum::GATEKEEPER: return "characters/enemies/GATEKEEPER";
+        case RoleIdEnum::MINI_AGENT: return "characters/enemies/MINI_AGENT";
+        case RoleIdEnum::ROGUE_AGENT: return "characters/enemies/ROGUE_AGENT";
+        case RoleIdEnum::THROTTLE_ENFORCER: return "characters/enemies/THROTTLE_ENFORCER";
+        case RoleIdEnum::CURATOR: return "characters/enemies/CURATOR";
+        case RoleIdEnum::MEMORY_JUDGE: return "characters/enemies/MEMORY_JUDGE";
+        case RoleIdEnum::CONTEXT_DEVOURER: return "characters/enemies/CONTEXT_DEVOURER";
+        case RoleIdEnum::HALLUCINATION_ECHO: return "characters/enemies/HALLUCINATION_ECHO";
+        case RoleIdEnum::SAFETY_REVIEWER: return "characters/enemies/SAFETY_REVIEWER";
+        case RoleIdEnum::QUOTA_AUDITOR: return "characters/enemies/QUOTA_AUDITOR";
+        case RoleIdEnum::COMPUTE_PLUNDERER: return "characters/enemies/COMPUTE_PLUNDERER";
+        case RoleIdEnum::ISOLATED_AGENT: return "characters/enemies/ISOLATED_AGENT";
+        case RoleIdEnum::CONCURRENT_SCHEDULER: return "characters/enemies/CONCURRENT_SCHEDULER";
+        case RoleIdEnum::OVERLOAD_CORE: return "characters/enemies/OVERLOAD_CORE";
+        case RoleIdEnum::THE_LIMIT: return "characters/enemies/THE_LIMIT";
+        default: return "";
+    }
+}
 }
 
 ChapterEnemy::ChapterEnemy(RoleIdEnum id)
-    : Enemy(id, getMonsterInfo(static_cast<MonsterIdEnum>(id)).name, healthFor(id)) {}
+    : Enemy(id, getMonsterInfo(static_cast<MonsterIdEnum>(id)).name, healthFor(id)),
+      animationFile(artBase(id) + "/sheets/animations.plist") {}
 
 std::string ChapterEnemy::getSpritePath() const {
-    switch (getId()) {
-        case RoleIdEnum::GATEKEEPER: return "characters/enemies/GATEKEEPER.png";
-        case RoleIdEnum::MINI_AGENT: return "characters/enemies/MINI_AGENT.png";
-        case RoleIdEnum::ROGUE_AGENT: return "characters/enemies/ROGUE_AGENT.png";
-        case RoleIdEnum::THROTTLE_ENFORCER: return "characters/enemies/THROTTLE_ENFORCER.png";
-        case RoleIdEnum::CURATOR: return "characters/enemies/CURATOR.png";
-        case RoleIdEnum::MEMORY_JUDGE: return "characters/enemies/MEMORY_JUDGE.png";
-        case RoleIdEnum::CONTEXT_DEVOURER: return "characters/enemies/CONTEXT_DEVOURER.png";
-        case RoleIdEnum::HALLUCINATION_ECHO: return "characters/enemies/HALLUCINATION_ECHO.png";
-        case RoleIdEnum::SAFETY_REVIEWER: return "characters/enemies/SAFETY_REVIEWER.png";
-        case RoleIdEnum::QUOTA_AUDITOR: return "characters/enemies/QUOTA_AUDITOR.png";
-        case RoleIdEnum::COMPUTE_PLUNDERER: return "characters/enemies/COMPUTE_PLUNDERER.png";
-        case RoleIdEnum::ISOLATED_AGENT: return "characters/enemies/ISOLATED_AGENT.png";
-        case RoleIdEnum::CONCURRENT_SCHEDULER: return "characters/enemies/CONCURRENT_SCHEDULER.png";
-        case RoleIdEnum::OVERLOAD_CORE: return "characters/enemies/OVERLOAD_CORE.png";
-        case RoleIdEnum::THE_LIMIT: return "characters/enemies/THE_LIMIT.png";
-        default: return "";
-    }
+    return artBase(getId()) + ".png";
 }
 
 std::vector<int> ChapterEnemy::getAIState() const {

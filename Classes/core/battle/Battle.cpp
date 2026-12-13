@@ -360,6 +360,7 @@ void Battle::endTurn() {
     logEvent("回合结束：敌方行动");
     if (delayedBlock > 0) gainBlock(delayedBlock * playerRole.getEnergy());
     delayedBlock = 0;
+    const int boundaryBlock = playerRole.getBlock();
     // 本回合零费在回合结束时恢复，不修改永久升级标记。
     const auto expireFree = [](std::vector<CardIdEnum>& pile) {
         for (CardIdEnum& id : pile) id = expireTemporaryCost(id);
@@ -376,7 +377,8 @@ void Battle::endTurn() {
         }
     }
     if (!playerRole.isAlive()) {
-        lastEnemyActions.push_back({-1, boundaryHealth, 0});
+        lastEnemyActions.push_back({-1, boundaryHealth, boundaryBlock - playerRole.getBlock(), false,
+                                    playerRole.getHealth(), playerRole.getBlock()});
         logEvent("感染：额度耗尽");
         return;  // 被感染打死，后面的敌人行动没有意义
     }
@@ -422,9 +424,13 @@ void Battle::endTurn() {
     //
     // 上界用快照而不是实时数量：第 3 步里可能有敌人召唤新单位，
     // 战场会因此变长，而新单位这一回合不该行动（它还没有意图）。
-    if (boundaryHealth > playerRole.getHealth()) {
+    const int spentBlock = std::max(0, boundaryBlock - playerRole.getBlock());
+    if (spentBlock>0) logEvent("回合末缓存抵消 " + std::to_string(spentBlock));
+    if (boundaryHealth > playerRole.getHealth())
         logEvent("回合末额度流失 " + std::to_string(boundaryHealth - playerRole.getHealth()));
-        lastEnemyActions.push_back({-1, boundaryHealth - playerRole.getHealth(), 0});
+    if (spentBlock>0 || boundaryHealth > playerRole.getHealth()) {
+        lastEnemyActions.push_back({-1, boundaryHealth - playerRole.getHealth(), spentBlock, false,
+                                    playerRole.getHealth(), playerRole.getBlock()});
     }
     if (!playerRole.isAlive()) return;
     const std::size_t actingCount = field.getActingCount();
@@ -451,7 +457,9 @@ void Battle::endTurn() {
         foe.takeTurn(field);
         if (artifacts > playerRole.getBuffStacks(BuffTypeEnum::ARTIFACT)) logEvent("人工制品抵消负面状态");
         if (buffers > playerRole.getBuffStacks(BuffTypeEnum::BUFFER)) logEvent("缓冲抵消额度损失");
-        lastEnemyActions.push_back({static_cast<int>(i), std::max(0, hp - playerRole.getHealth()), std::max(0, block - playerRole.getBlock()), attack});
+        lastEnemyActions.push_back({static_cast<int>(i), std::max(0, hp - playerRole.getHealth()),
+                                    std::max(0, block - playerRole.getBlock()), attack,
+                                    playerRole.getHealth(), playerRole.getBlock()});
         if (attack || hp != playerRole.getHealth())
             logEvent("缓存抵消 " + std::to_string(block - playerRole.getBlock()) +
                      "，额度减少 " + std::to_string(hp - playerRole.getHealth()));
@@ -577,7 +585,9 @@ void Battle::startTurn() {
     // 其实顺序不影响结果（中毒不看格挡），但语义上更清楚。
     const int previousHP = playerRole.getHealth();
     playerRole.tickBuffs(BuffTimingEnum::TURN_START);
-    if (previousHP > playerRole.getHealth()) lastEnemyActions.push_back({-1, previousHP - playerRole.getHealth(), 0});
+    if (previousHP > playerRole.getHealth())
+        lastEnemyActions.push_back({-1, previousHP - playerRole.getHealth(), 0, false,
+                                    playerRole.getHealth(), playerRole.getBlock()});
     if (!playerRole.isAlive()) {
         return;  // 被中毒打死，不再抽牌
     }
