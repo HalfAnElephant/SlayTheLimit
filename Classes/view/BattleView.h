@@ -35,6 +35,8 @@ class BattleView : public cocos2d::Node {
         return view.release();
     }
 
+    void setTraining(bool value) { training = value; }
+
     void setReturnToTitle(std::function<void()> action) { returnToTitle=std::move(action); }
 
    private:
@@ -73,6 +75,7 @@ class BattleView : public cocos2d::Node {
     AnimatedRoleSprite* roleSprite = nullptr;
     HpBar* playerHp = nullptr;
     cocos2d::Label* energy = nullptr;
+    cocos2d::Label* actionHint = nullptr;
     cocos2d::Node* playerStates = nullptr;
     cocos2d::DrawNode* aim = nullptr;
     cocos2d::Label* drawCount = nullptr;
@@ -99,6 +102,7 @@ class BattleView : public cocos2d::Node {
     int selectedTarget = 0;
     int pendingCard = -1;
     int hotfixCount = 0;
+    bool training = false;
     bool resultAvailable = false;
     bool playerDied = false;
     std::function<void(bool,int)> onFinished;
@@ -268,6 +272,12 @@ class BattleView : public cocos2d::Node {
         endTurnButton=EndTurnButton::create([this,&battle]{finishTurn(battle);});
         endTurnButton->setPosition({width-154,291});
         addChild(endTurnButton,25);
+        actionHint = label("", 24, {width - 170, 205}, 326, TOOLKITS::TEXT_COLOR);
+        actionHint->setDimensions(326, 76);
+        actionHint->setVerticalAlignment(TextVAlignment::CENTER);
+        actionHint->setOverflow(Label::Overflow::SHRINK);
+        actionHint->enableShadow(Color4B(6, 20, 35, 230), {1, -2});
+        actionHint->setLocalZOrder(25);
         describe(endTurnButton,[&battle]{
             return battle.isOver() ? "继续旅程  [E]" : "结束回合  [E]\n弃置剩余手牌，敌人按意图行动。";
         }, {width-302,536});
@@ -548,6 +558,11 @@ class BattleView : public cocos2d::Node {
             widget.marker->setVisible(foe.isAlive() && !over && pendingCard>=0 && static_cast<int>(i)==selectedTarget);
             widget.hit->setTouchEnabled(!over && !overlay && foe.isAlive());
         }
+        actionHint->setVisible(!overlay);
+        actionHint->setTextColor(pendingCard >= 0 ? Color4B(255, 224, 138, 255) : Color4B::WHITE);
+        actionHint->setString(over ? "按 E 查看战斗结果" : pendingCard >= 0 ?
+            "点击敌人出牌\nEsc 取消选择" : player.getEnergy() == 0 ?
+            "算力已用完\n按 E 结束回合" : "点击手牌出牌\nE 结束回合 · Esc 暂停");
         const bool ready=!overlay && pendingCard<0;
         endTurnButton->setEnabled(ready && (!over || resultAvailable));
         endTurnButton->setOpacity(endTurnButton->isEnabled()?255:150);
@@ -721,6 +736,8 @@ class BattleView : public cocos2d::Node {
     }
 
     void lockInput() {
+        actionHint->setString("指令执行中…");
+        actionHint->setTextColor(Color4B::WHITE);
         hand->setInputEnabled(false);
         endTurnButton->setEnabled(false);
         hotfixButton->setEnabled(false);
@@ -933,7 +950,7 @@ class BattleView : public cocos2d::Node {
             closeOverlay(battle);
             showLog(battle);
         });
-        TOOLKITS::addButton(*overlay,"保存并返回标题",{960,393},{452,74},[this,&battle]{
+        TOOLKITS::addButton(*overlay,training ? "退出训练（不保存）" : "保存并返回标题",{960,393},{452,74},[this,&battle]{
             if (!returnToTitle) return;
             persist(battle);
             returnToTitle();

@@ -246,6 +246,7 @@ class Battle {
     void triggerClawd();
     int specialDamage(CardIdEnum id, int amount, const BaseRole* target) const;
     void resolveSpecial(CardIdEnum id, const CardEffect& effect, Enemy& primary, int choice);
+    Enemy* findCardTarget(std::size_t handIndex, int target);
     void resolvePlayedCard(CardIdEnum id, Enemy& primary, int choice);
     void executeCardEffects(CardIdEnum id, Enemy& primary, int choice, bool echo);
 

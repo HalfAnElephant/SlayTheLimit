@@ -668,6 +668,50 @@ inline void interactions(std::vector<std::string>& failures) {
     });
 }
 
+inline void expandedCatalog() {
+    static_assert(static_cast<int>(CardIdEnum::USER_ANGRY) == 2016);
+    static_assert(static_cast<int>(CardIdEnum::GPT_QUOTA_ALARM) == 3015);
+    for (auto role : {RoleIdEnum::CLAUDE, RoleIdEnum::DEEP_SEEK, RoleIdEnum::GPT}) {
+        const auto pool = getRewardPool(role);
+        check(count(pool, CardIdEnum::FOCUSED_STRIKE) == 1 &&
+              count(pool, CardIdEnum::SAFE_STEP) == 1, "shared cards must be obtainable by all classes");
+        if (role != RoleIdEnum::CLAUDE) {
+            const int start = role == RoleIdEnum::DEEP_SEEK ? 2000 : 3000;
+            check(std::count_if(pool.begin(), pool.end(), [start](CardIdEnum id) {
+                return static_cast<int>(id) >= start && static_cast<int>(id) < start + 1000;
+            }) >= 25, "class reward catalog must contain at least twenty-five distinct cards");
+        }
+    }
+    for (auto role : {RoleIdEnum::DEEP_SEEK, RoleIdEnum::GPT}) {
+        const int first = role == RoleIdEnum::DEEP_SEEK ? 2017 : 3016;
+        const int end = role == RoleIdEnum::DEEP_SEEK ? static_cast<int>(CardIdEnum::DEEPSEEK_END) :
+                                                       static_cast<int>(CardIdEnum::GPT_END);
+        std::vector<CardIdEnum> added{CardIdEnum::FOCUSED_STRIKE, CardIdEnum::SAFE_STEP};
+        for (int i = first; i < end; ++i) added.push_back(static_cast<CardIdEnum>(i));
+        for (auto id : added) {
+            check(!describeCard(getCard(id)).empty(), "new card needs a generated description");
+            check(isUpgradedCard(upgradeCard(id)), "new obtainable card must support upgrading");
+            for (auto variant : {id, upgradeCard(id)}) {
+                Fixture fixture(role);
+                const auto index = fixture.add(variant);
+                const auto snapshot = fixture.battle.snapshot();
+                check(fixture.battle.restore(snapshot) && fixture.battle.getHand().at(index) == variant,
+                      "new card identity and upgrade must survive snapshot recovery");
+                const int health = fixture.battle.getEnemy().getHealth();
+                int damage = 0;
+                const auto& card = getCard(variant);
+                for (int e = 0; e < card.effectCount; ++e)
+                    if (card.effects[e].kind == CardEffectEnum::DAMAGE)
+                        damage += card.effects[e].amount * card.effects[e].hits;
+                check(fixture.battle.tryPlayCard(index, 0), "new card must resolve through real combat");
+                if (damage > 0)
+                    check(fixture.battle.getEnemy().getHealth() == health - damage,
+                          "new card damage or upgraded damage must match its catalog effects");
+            }
+        }
+    }
+}
+
 } // namespace card_cases
 
 inline void runCardCases() {
@@ -685,6 +729,7 @@ inline void runCardCases() {
         }
     }
     std::fprintf(stdout, "CARD SUMMARY %d/49 passed\n", passed);
+    card_cases::expandedCatalog();
     card_cases::interactions(failures);
     if (!failures.empty()) throw std::runtime_error("v1.0 card acceptance failed: " + failures.front());
 }

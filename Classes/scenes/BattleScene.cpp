@@ -27,6 +27,32 @@ Scene* BattleScene::createScene(BattleChapterEnum chapter,
     return scene.release();
 }
 
+Scene* BattleScene::createTraining() {
+    std::unique_ptr<BattleScene> scene(new BattleScene(
+        BattleChapterEnum::PROMPT_GATEWAY, RoleIdEnum::CACHE_SLIME_S,
+        Battle::createStarterDeck(RoleIdEnum::CLAUDE), 72, 0));
+    // 训练只持有临时战斗，不连接地图、存档或奖励回调。
+    scene->training = true;
+    auto owner = scene.get();
+    scene->onBattleFinished = [owner](bool won, int) {
+        auto overlay = TOOLKITS::addOverlay(*owner);
+        TOOLKITS::addPanel(*overlay, {960, 540}, {1000, 480});
+        TOOLKITS::addHeading(*overlay, won ? "实战训练完成" : "再试一次也没关系", {960, 706});
+        TOOLKITS::addLabel(*overlay, "训练不会改变旅程或存档，可以随时再次练习。", 30,
+                          {960, 564}, TOOLKITS::TEXT_COLOR, true);
+        TOOLKITS::addButton(*overlay, "再练一次", {720, 420}, {360, 80}, [] {
+            if (auto next = BattleScene::createTraining())
+                Director::getInstance()->replaceScene(next);
+        });
+        TOOLKITS::addButton(*overlay, "返回标题", {1200, 420}, {360, 80}, [] {
+            Director::getInstance()->replaceScene(SceneSwitch::createScene());
+        }, 30, TOOLKITS::ButtonStyleEnum::BACK);
+    };
+    if (!scene->init()) return nullptr;
+    scene->autorelease();
+    return scene.release();
+}
+
 /**
  * @brief 创建一个 BattleScene 场景，并初始化战斗相关参数。
  * @param chapter 当前章节的枚举值。
@@ -111,6 +137,8 @@ bool BattleScene::init() {
             backgroundFile = "backgrounds/arena/root-kernel.png";
             break;
     }
+    CCASSERT(!training || (!onStateChanged && !showMap && !onHotfix && restoredSnapshot.empty()),
+             "Training must never connect to run persistence");
     auto view = BattleView::create(battle, getContentSize(), backgroundFile,
                                    credits, onBattleFinished, showMap,
                                    onStateChanged, hotfixes, onHotfix, modules);
@@ -118,6 +146,32 @@ bool BattleScene::init() {
         return false;
     }
     addChild(view);
+    if (training) {
+        view->setTraining(true);
+        auto guide = TOOLKITS::addPanel(*view, {930, 1044}, {1020, 58});
+        guide->setLocalZOrder(20);
+        auto text = TOOLKITS::addLabel(*guide, "", 28, {510, 29}, TOOLKITS::TEXT_COLOR, true);
+        text->setDimensions(960, 48);
+        text->setOverflow(Label::Overflow::SHRINK);
+        text->setAlignment(TextHAlignment::CENTER, TextVAlignment::CENTER);
+        auto updateGuide = [this, text](float) {
+            if (battle.isOver()) {
+                text->setString("训练结束    /    按 E 查看结果，可再次练习");
+            } else if (battle.getTurn() > 1) {
+                text->setString("03    自由练习    /    观察敌人意图，击败对手");
+            } else if (battle.getCardsPlayedTotal() > 0) {
+                text->setString("02    规划防御    /    缓存优先抵消伤害，按 E 结束回合");
+            } else {
+                text->setString("01    试着出牌    /    攻击牌需点选敌人，防御牌直接使用");
+            }
+        };
+        updateGuide(0);
+        schedule(updateGuide, .2f, "training.guide");
+        auto exit = TOOLKITS::addButton(*view, "退出训练", {1575, 1044}, {210, 58}, [] {
+            Director::getInstance()->replaceScene(SceneSwitch::createScene());
+        }, 25, TOOLKITS::ButtonStyleEnum::BACK);
+        exit->setLocalZOrder(21);
+    }
     view->setReturnToTitle([this] {
             auto director = Director::getInstance();
             if (!showMap) {

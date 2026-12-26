@@ -32,6 +32,7 @@ SaveData SaveData::start(RoleIdEnum role, std::uint32_t seed) {
 }
 
 void SaveData::beginChapter(int number) {
+    legacyOffers = false;
     chapter = number;
     health = maxHealth;
     route.clear();
@@ -47,6 +48,7 @@ bool SaveData::enter(int id, const RouteMap& map) {
     const int lane = id % RouteMap::LANES;
     if (position != Position::MAP ||
         !map.connects(route.empty() ? -1 : route.back(), id)) return false;
+    legacyOffers = false;
     pendingLane = lane;
     pendingFloor = row;
     Kind kind = map.getFloors()[row][lane].kind;
@@ -75,6 +77,7 @@ bool SaveData::enter(int id, const RouteMap& map) {
 }
 
 void SaveData::complete() {
+    legacyOffers = false;
     route.push_back(RouteMap::node(pendingFloor, pendingLane));
     pendingFloor = pendingLane = eventIndex = -1;
     purchases = 0;
@@ -96,6 +99,14 @@ std::pair<EncounterIdEnum, std::uint32_t> SaveData::encounter() const {
 
 std::vector<CardIdEnum> SaveData::offers() const {
     auto pool = getRewardPool(role);
+    // 旧档当前房间的货架和奖励必须按扩充前的牌池洗牌。
+    if (legacyOffers) {
+        std::erase_if(pool, [](CardIdEnum id) {
+            return id == CardIdEnum::FOCUSED_STRIKE || id == CardIdEnum::SAFE_STEP ||
+                   (id > CardIdEnum::USER_ANGRY && id < CardIdEnum::DEEPSEEK_END) ||
+                   (id > CardIdEnum::GPT_QUOTA_ALARM && id < CardIdEnum::GPT_END);
+        });
+    }
     auto random = roomRandom(*this);
     std::shuffle(pool.begin(), pool.end(), random);
     const auto kind = visited.back();
@@ -191,7 +202,7 @@ bool SaveData::valid() const {
 
 std::string SaveData::serialize() const {
     std::ostringstream out;
-    out << "STL 2 " << static_cast<int>(position) << ' ' << seed << ' '
+    out << (legacyOffers ? "STL 2 " : "STL 3 ") << static_cast<int>(position) << ' ' << seed << ' '
         << static_cast<int>(role) << ' ' << chapter << ' ' << maxHealth << ' '
         << health << ' ' << credits << ' ' << modules << ' ' << hotfixes << ' '
         << fragments << ' ' << stories << ' ' << purchases << ' ' << pendingFloor
@@ -217,8 +228,9 @@ SaveStatusEnum SaveData::parse(const std::string& text, SaveData& out) {
     std::string magic;
     int version, position, role;
     if (!(in >> magic >> version) || magic != "STL") return Status::DAMAGED;
-    if (version != 2) return Status::INCOMPATIBLE;
+    if (version != 2 && version != 3) return Status::INCOMPATIBLE;
     SaveData data;
+    data.legacyOffers = version == 2;
     if (!(in >> position >> data.seed >> role >> data.chapter >> data.maxHealth
           >> data.health >> data.credits >> data.modules >> data.hotfixes
           >> data.fragments >> data.stories >> data.purchases >> data.pendingFloor

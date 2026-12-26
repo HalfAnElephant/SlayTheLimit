@@ -97,6 +97,20 @@ inline void runRouteCases() {
                     }
                     data.credits += 17;
                     data.position = Position::REWARD;
+                    if (chapter == 0 && data.route.empty()) {
+                        auto old = data.serialize();
+                        old[4] = '2';
+                        SaveData legacy;
+                        require(SaveData::deserialize(old, legacy) && legacy.legacyOffers, "load version 2");
+                        for (auto id : roundTrip(legacy).offers()) {
+                            require(id != CardIdEnum::FOCUSED_STRIKE && id != CardIdEnum::SAFE_STEP &&
+                                    !(id > CardIdEnum::USER_ANGRY && id < CardIdEnum::DEEPSEEK_END) &&
+                                    !(id > CardIdEnum::GPT_QUOTA_ALARM && id < CardIdEnum::GPT_END),
+                                    "old room excludes new cards");
+                        }
+                        legacy.complete();
+                        require(!roundTrip(legacy).legacyOffers, "upgrade after leaving old room");
+                    }
                     const auto offers = data.offers();
                     const auto reward = roundTrip(data);
                     require(reward.offers() == offers && data.credits == reward.credits,

@@ -56,6 +56,12 @@ constexpr std::array EVENTS = {
               "events/sealed-page.png", 1},
     EventInfo{"最后一个请求",
               "一个即将关闭的实例，想在离线前完成最后一项任务。",
-              "events/last-request.png", 2}};
+              "events/last-request.png", 2},
+    EventInfo{"两份排程", "ChatGPT 想一次接下所有请求。DeepSeek 把清单折成两半，问她愿不愿意交出另一半。",
+              "events/relay-station.png", 0},
+    EventInfo{"一行批注", "Claude 想删掉危险的旧指令。ChatGPT 提议保留原文，给误判的请求留下申诉入口。",
+              "cg/sealed-archive-contract.png", 1},
+    EventInfo{"余温", "熔炉即将停机。DeepSeek 想让最后一组实例继续计算，Claude 指了指快见底的额度表。",
+              "backgrounds/compute-furnace.png", 2}};
 
 constexpr std::array SHOP_PRICES = {45, 60, 90, 30, 55};

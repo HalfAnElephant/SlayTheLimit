@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>限界塔 · 双人协作</title>
+<style>
+*{box-sizing:border-box}
+body{background:radial-gradient(ellipse at 50% 0,#19415b,#0a1527 75%);min-height:100vh;color:#ffe6ab;font:16px system-ui;margin:auto;padding:12px;max-width:1320px}
+header,nav{display:flex;gap:8px;align-items:center;flex-wrap:wrap;justify-content:center}
+header{justify-content:space-between;padding:0 4px 10px}strong{letter-spacing:.14em}
+span{color:#b6e9e1;font-size:14px}
+img{display:block;width:100%;max-height:calc(100dvh - 150px);object-fit:contain;cursor:crosshair;touch-action:manipulation}
+main{position:relative;background:#07101e;border:1px solid #b69860;border-radius:12px;overflow:hidden;min-height:80px;box-shadow:0 10px 32px #030b1844}
+#tap{pointer-events:none;position:absolute;border:3px solid #ffd787;border-radius:50%;width:34px;height:34px;transform:translate(-50%,-50%);box-shadow:0 0 14px #ffd787;opacity:0}
+nav{margin:12px auto}button{border:1px solid #51728b;background:linear-gradient(#245172,#142f4e);color:#fff9df;padding:10px 16px;border-radius:9px;font:inherit;min-height:44px;cursor:pointer}
+button:disabled{opacity:.55;cursor:wait}button:enabled:hover,button:focus-visible{outline:2px solid #f4ce82}
+button:enabled:active{background:#237a78}button[data-action=end]{background:linear-gradient(#ffda87,#e8a44d);color:#182533;font-weight:bold}#leave{background:transparent;font-size:14px}
+@media(max-width:650px){body{padding:6px}header{gap:4px}span{order:3;width:100%;text-align:center}nav{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}button{font-size:14px;padding:6px}strong{font-size:15px}}
+@media(orientation:landscape) and (max-height:550px){body{padding:4px}header{font-size:12px;padding-bottom:4px}span{font-size:12px;width:auto;order:0}nav{display:flex;gap:4px;margin:5px auto}button,#leave{font-size:12px;padding:4px 7px;min-height:34px}img{max-height:calc(100dvh - 92px)}}
+</style>
+<header><strong>限界塔 · 双人协作</strong><span role="status">正在连接房主…</span><button id="leave">离开房间</button></header>
+<main><img alt="等待游戏画面" draggable="false"><i id="tap" aria-hidden="true"></i></main>
+<nav aria-label="游戏操作">
+<button data-action="cancel">取消 / 返回</button><button data-action="up">向上</button><button data-action="down">向下</button>
+<button data-action="focus">定位</button><button data-action="map">地图</button><button data-action="deck">牌组</button>
+<button data-action="draw">抽牌堆</button><button data-action="discard">弃牌堆</button>
+<button data-action="exhaust">消耗堆</button><button data-action="log">记录</button><button data-action="end">结束回合</button>
+</nav>
+<script>
+const picture=document.querySelector('img'), note=document.querySelector('span'), buttons=document.querySelectorAll('nav button');
+const key=location.pathname;
+if(!sessionStorage[key]) sessionStorage[key]=Array.from(crypto.getRandomValues(new Uint8Array(16)),n=>n.toString(16).padStart(2,'0')).join('');
+const headers={'X-Player':sessionStorage[key]};
+const controls={
+    title:[],mirror:['cancel'],map:['cancel','up','down','focus','deck'],
+    battle:['cancel','map','deck','draw','discard','exhaust','log','end']
+};
+let mode='title';
+let revision=0, stopped=false, sending=false, last=0, generation=0;
+function state(id,text){
+    revision=id;
+    note.textContent=text;
+    buttons.forEach(button=>{
+        button.hidden=!controls[mode].includes(button.dataset.action);
+        button.disabled=!id;
+    });
+}
+function clearFrame(text){
+    URL.revokeObjectURL(picture.src);
+    picture.removeAttribute('src');
+    state(0,text);
+}
+async function refresh(){
+    if(stopped)return;
+    const current=generation;
+    try{
+        if(!sending && !document.hidden){
+            const response=await fetch('frame',{headers,cache:'no-store',signal:AbortSignal.timeout(4000)});
+            if(stopped || current!==generation)return;
+            if(response.status===409){clearFrame('队友席位已被占用，等待空位…');return}
+            if(response.status===204){
+                if(Date.now()-last>2000)clearFrame('等待房主恢复画面…');
+                return;
+            }
+            if(!response.ok)throw Error();
+            const blob=await response.blob();
+            const next=new Image();
+            next.src=URL.createObjectURL(blob);
+            await next.decode();
+            if(stopped || current!==generation){URL.revokeObjectURL(next.src);return}
+            URL.revokeObjectURL(picture.src);
+            picture.src=next.src;
+            last=Date.now();
+            const id=Number(response.headers.get('X-Revision'));
+            mode=response.headers.get('X-Scene') || 'title';
+            state(id,id?'已连接 · 点击画面与房主共同操作':'已连接 · 等待房主开始旅程或训练');
+        }
+    }catch{if(!stopped)clearFrame('连接中断，正在重连…')}
+    finally{if(!stopped)setTimeout(refresh,180)}
+}
+async function send(action){
+    if(!revision || sending || Date.now()-last>2000)return;
+    const id=revision;
+    generation++;
+    sending=true;
+    state(0,'等待游戏更新…');
+    try{
+        const res=await fetch('input/'+id+'/'+action,{method:'POST',headers,signal:AbortSignal.timeout(3000)});
+        if(!res.ok)throw Error();
+    }catch{if(!stopped)state(0,'画面已变化，请确认后重试')}
+    finally{sending=false}
+}
+picture.onclick=e=>{
+    const r=picture.getBoundingClientRect(), scale=Math.min(r.width/picture.naturalWidth,r.height/picture.naturalHeight);
+    const x=(e.clientX-r.left-r.width/2)/(picture.naturalWidth*scale)+.5;
+    const y=(e.clientY-r.top-r.height/2)/(picture.naturalHeight*scale)+.5;
+    if(!revision || x<0 || x>1 || y<0 || y>1)return;
+    const tap=document.querySelector('#tap');
+    tap.style.left=(e.clientX-r.left)+'px';
+    tap.style.top=(e.clientY-r.top)+'px';
+    tap.animate([{opacity:1},{opacity:0}],350);
+    send('click/'+Math.round(10000*x)+'/'+Math.round(10000*y));
+};
+document.onkeydown=e=>{
+    if(e.repeat || e.ctrlKey || e.metaKey || e.altKey)return;
+    const action={Escape:'cancel',ArrowUp:'up',ArrowDown:'down',Home:'focus',KeyE:'end',
+                  KeyM:'map',KeyC:'deck',KeyA:'draw',KeyD:'discard',KeyX:'exhaust',KeyL:'log'}[e.code];
+    if(controls[mode].includes(action)){e.preventDefault();send(action)}
+};
+buttons.forEach(b=>b.onclick=()=>send(b.dataset.action));
+document.querySelector('#leave').onclick=async()=>{
+    stopped=true;
+    clearFrame('已离开 · 刷新可重新加入');
+    try{await fetch('leave',{method:'POST',headers})}catch{}
+};
+state(0,'正在连接房主…');
+refresh();
+</script>
+</html>
