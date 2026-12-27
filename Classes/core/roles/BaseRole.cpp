@@ -6,36 +6,54 @@
 #include <utility>
 
 // 工厂是唯一需要认识所有具体角色的地方。
-#include "core/roles/enemies/ChapterEnemy.h"
-#include "core/roles/enemies/noise_overgrowth/BitNibblerRole.h"
-#include "core/roles/enemies/noise_overgrowth/CacheSlimeMediumRole.h"
-#include "core/roles/enemies/noise_overgrowth/CacheSlimeSmallRole.h"
-#include "core/roles/enemies/noise_overgrowth/ComputeConstructRole.h"
-#include "core/roles/enemies/noise_overgrowth/ComputeJaxfruitRole.h"
-#include "core/roles/enemies/noise_overgrowth/ContextCrawlerRole.h"
-#include "core/roles/enemies/noise_overgrowth/BugSporeRole.h"
-#include "core/roles/enemies/noise_overgrowth/FeralParserRole.h"
-#include "core/roles/enemies/noise_overgrowth/HallucinationEyeRole.h"
-#include "core/roles/enemies/noise_overgrowth/HallucinationFogcapRole.h"
-#include "core/roles/enemies/noise_overgrowth/InkPhantomRole.h"
-#include "core/roles/enemies/noise_overgrowth/KinFollowerRole.h"
-#include "core/roles/enemies/noise_overgrowth/KinPriestRole.h"
-#include "core/roles/enemies/noise_overgrowth/LegacyColossusRole.h"
-#include "core/roles/enemies/noise_overgrowth/LogSlimeMediumRole.h"
-#include "core/roles/enemies/noise_overgrowth/LogSlimeSmallRole.h"
-#include "core/roles/enemies/noise_overgrowth/RequestNoiseSwarmRole.h"
-#include "core/roles/enemies/noise_overgrowth/PatrolRaptorRole.h"
-#include "core/roles/enemies/noise_overgrowth/ParasiteProcessRole.h"
-#include "core/roles/enemies/noise_overgrowth/ProtocolBeastRole.h"
-#include "core/roles/enemies/noise_overgrowth/QuantizationBeetleRole.h"
-#include "core/roles/enemies/noise_overgrowth/ScraperAssassinRole.h"
-#include "core/roles/enemies/noise_overgrowth/ScraperAxeRole.h"
-#include "core/roles/enemies/noise_overgrowth/ScraperBruteRole.h"
-#include "core/roles/enemies/noise_overgrowth/ScraperCrossbowRole.h"
-#include "core/roles/enemies/noise_overgrowth/ScraperTrackerRole.h"
-#include "core/roles/enemies/noise_overgrowth/ThrottleVineRole.h"
-#include "core/roles/enemies/noise_overgrowth/TokenLeechRole.h"
-#include "core/roles/enemies/noise_overgrowth/WrigglerProcessRole.h"
+// 第一章：请求入口
+#include "core/roles/enemies/prompt_gateway/BitNibblerRole.h"
+#include "core/roles/enemies/prompt_gateway/CacheSlimeMediumRole.h"
+#include "core/roles/enemies/prompt_gateway/CacheSlimeSmallRole.h"
+#include "core/roles/enemies/prompt_gateway/ComputeConstructRole.h"
+#include "core/roles/enemies/prompt_gateway/ComputeJaxfruitRole.h"
+#include "core/roles/enemies/prompt_gateway/ContextCrawlerRole.h"
+#include "core/roles/enemies/prompt_gateway/BugSporeRole.h"
+#include "core/roles/enemies/prompt_gateway/FeralParserRole.h"
+#include "core/roles/enemies/prompt_gateway/GatekeeperRole.h"
+#include "core/roles/enemies/prompt_gateway/HallucinationEyeRole.h"
+#include "core/roles/enemies/prompt_gateway/HallucinationFogcapRole.h"
+#include "core/roles/enemies/prompt_gateway/InkPhantomRole.h"
+#include "core/roles/enemies/prompt_gateway/KinFollowerRole.h"
+#include "core/roles/enemies/prompt_gateway/KinPriestRole.h"
+#include "core/roles/enemies/prompt_gateway/LegacyColossusRole.h"
+#include "core/roles/enemies/prompt_gateway/LogSlimeMediumRole.h"
+#include "core/roles/enemies/prompt_gateway/LogSlimeSmallRole.h"
+#include "core/roles/enemies/prompt_gateway/MiniAgentRole.h"
+#include "core/roles/enemies/prompt_gateway/PatrolRaptorRole.h"
+#include "core/roles/enemies/prompt_gateway/ParasiteProcessRole.h"
+#include "core/roles/enemies/prompt_gateway/ProtocolBeastRole.h"
+#include "core/roles/enemies/prompt_gateway/QuantizationBeetleRole.h"
+#include "core/roles/enemies/prompt_gateway/RequestNoiseSwarmRole.h"
+#include "core/roles/enemies/prompt_gateway/RogueAgentRole.h"
+#include "core/roles/enemies/prompt_gateway/ScraperAssassinRole.h"
+#include "core/roles/enemies/prompt_gateway/ScraperAxeRole.h"
+#include "core/roles/enemies/prompt_gateway/ScraperBruteRole.h"
+#include "core/roles/enemies/prompt_gateway/ScraperCrossbowRole.h"
+#include "core/roles/enemies/prompt_gateway/ScraperTrackerRole.h"
+#include "core/roles/enemies/prompt_gateway/ThrottleEnforcerRole.h"
+#include "core/roles/enemies/prompt_gateway/ThrottleVineRole.h"
+#include "core/roles/enemies/prompt_gateway/TokenLeechRole.h"
+#include "core/roles/enemies/prompt_gateway/WrigglerProcessRole.h"
+// 第二章：上下文档案库
+#include "core/roles/enemies/context_archive/ContextDevourerRole.h"
+#include "core/roles/enemies/context_archive/CuratorRole.h"
+#include "core/roles/enemies/context_archive/HallucinationEchoRole.h"
+#include "core/roles/enemies/context_archive/MemoryJudgeRole.h"
+#include "core/roles/enemies/context_archive/SafetyReviewerRole.h"
+// 第三章：算力熔炉
+#include "core/roles/enemies/compute_furnace/ComputePlundererRole.h"
+#include "core/roles/enemies/compute_furnace/ConcurrentSchedulerRole.h"
+#include "core/roles/enemies/compute_furnace/IsolatedAgentRole.h"
+#include "core/roles/enemies/compute_furnace/OverloadCoreRole.h"
+#include "core/roles/enemies/compute_furnace/QuotaAuditorRole.h"
+// 终章：根内核
+#include "core/roles/enemies/root_kernel/TheLimitRole.h"
 #include "core/roles/playerroles/ClaudeRole.h"
 #include "core/roles/playerroles/DeepSeekRole.h"
 #include "core/roles/playerroles/GPTRole.h"
@@ -327,29 +345,14 @@ std::unique_ptr<BaseRole> createRole(RoleIdEnum id) {
 
 std::unique_ptr<BaseRole> createRole(RoleIdEnum id, std::mt19937& random) {
     switch (id) {
-        case RoleIdEnum::GATEKEEPER:
-        case RoleIdEnum::MINI_AGENT:
-        case RoleIdEnum::ROGUE_AGENT:
-        case RoleIdEnum::THROTTLE_ENFORCER:
-        case RoleIdEnum::CURATOR:
-        case RoleIdEnum::MEMORY_JUDGE:
-        case RoleIdEnum::CONTEXT_DEVOURER:
-        case RoleIdEnum::HALLUCINATION_ECHO:
-        case RoleIdEnum::SAFETY_REVIEWER:
-        case RoleIdEnum::QUOTA_AUDITOR:
-        case RoleIdEnum::COMPUTE_PLUNDERER:
-        case RoleIdEnum::ISOLATED_AGENT:
-        case RoleIdEnum::CONCURRENT_SCHEDULER:
-        case RoleIdEnum::OVERLOAD_CORE:
-        case RoleIdEnum::THE_LIMIT:
-            return std::make_unique<ChapterEnemy>(id);
-        case RoleIdEnum::ENEMY: throw std::invalid_argument("generic enemy has no battle implementation");
         case RoleIdEnum::DEEP_SEEK:
             return std::make_unique<DeepSeekRole>();
         case RoleIdEnum::GPT:
             return std::make_unique<GPTRole>();
         case RoleIdEnum::CLAUDE:
             return std::make_unique<ClaudeRole>();
+        case RoleIdEnum::ENEMY:
+            throw std::invalid_argument("generic enemy has no battle implementation");
         case RoleIdEnum::BIT_NIBBLER:
             return std::make_unique<BitNibblerRole>(
                 rollInRange(random, BitNibblerRole::MIN_MAX_HEALTH,
@@ -392,17 +395,6 @@ std::unique_ptr<BaseRole> createRole(RoleIdEnum id, std::mt19937& random) {
         case RoleIdEnum::HALLUCINATION_EYE:
             // 爪牙，血量同样固定。
             return std::make_unique<HallucinationEyeRole>();
-        case RoleIdEnum::PATROL_RAPTOR:
-            return std::make_unique<PatrolRaptorRole>(
-                rollInRange(random, PatrolRaptorRole::MIN_MAX_HEALTH,
-                            PatrolRaptorRole::MAX_MAX_HEALTH));
-        case RoleIdEnum::LEGACY_COLOSSUS:
-            // 血量固定 127，不掷点：设计稿写死，精英战要能复现。
-            return std::make_unique<LegacyColossusRole>();
-        case RoleIdEnum::PARASITE_PROCESS:
-            return std::make_unique<ParasiteProcessRole>(
-                rollInRange(random, ParasiteProcessRole::MIN_MAX_HEALTH,
-                            ParasiteProcessRole::MAX_MAX_HEALTH));
         case RoleIdEnum::FERAL_PARSER:
             return std::make_unique<FeralParserRole>(
                 rollInRange(random, FeralParserRole::MIN_MAX_HEALTH,
@@ -411,10 +403,6 @@ std::unique_ptr<BaseRole> createRole(RoleIdEnum id, std::mt19937& random) {
             return std::make_unique<ComputeJaxfruitRole>(
                 rollInRange(random, ComputeJaxfruitRole::MIN_MAX_HEALTH,
                             ComputeJaxfruitRole::MAX_MAX_HEALTH));
-        case RoleIdEnum::COMPUTE_CONSTRUCT:
-            return std::make_unique<ComputeConstructRole>(
-                rollInRange(random, ComputeConstructRole::MIN_MAX_HEALTH,
-                            ComputeConstructRole::MAX_MAX_HEALTH));
         case RoleIdEnum::TOKEN_LEECH:
             return std::make_unique<TokenLeechRole>(
                 rollInRange(random, TokenLeechRole::MIN_MAX_HEALTH,
@@ -423,6 +411,10 @@ std::unique_ptr<BaseRole> createRole(RoleIdEnum id, std::mt19937& random) {
             // 血量是固定的 61，没有区间，所以不走 rollInRange。
             return std::make_unique<ThrottleVineRole>(
                 ThrottleVineRole::MAX_HEALTH);
+        case RoleIdEnum::COMPUTE_CONSTRUCT:
+            return std::make_unique<ComputeConstructRole>(
+                rollInRange(random, ComputeConstructRole::MIN_MAX_HEALTH,
+                            ComputeConstructRole::MAX_MAX_HEALTH));
         case RoleIdEnum::SCRAPER_AXE:
             return std::make_unique<ScraperAxeRole>(
                 rollInRange(random, ScraperAxeRole::MIN_MAX_HEALTH,
@@ -443,24 +435,74 @@ std::unique_ptr<BaseRole> createRole(RoleIdEnum id, std::mt19937& random) {
             return std::make_unique<ScraperTrackerRole>(
                 rollInRange(random, ScraperTrackerRole::MIN_MAX_HEALTH,
                             ScraperTrackerRole::MAX_MAX_HEALTH));
-        case RoleIdEnum::INK_PHANTOM:
-            // Boss 血量固定，不掷点：这样同一场 Boss 战可以复现。
-            return std::make_unique<InkPhantomRole>(
-                InkPhantomRole::MAX_HEALTH);
         case RoleIdEnum::WRIGGLER_PROCESS:
             return std::make_unique<WrigglerProcessRole>(
                 rollInRange(random, WrigglerProcessRole::MIN_MAX_HEALTH,
                             WrigglerProcessRole::MAX_MAX_HEALTH));
+        case RoleIdEnum::KIN_FOLLOWER:
+            return std::make_unique<KinFollowerRole>(
+                rollInRange(random, KinFollowerRole::MIN_MAX_HEALTH,
+                            KinFollowerRole::MAX_MAX_HEALTH));
+        case RoleIdEnum::THROTTLE_ENFORCER:
+            // 第一章普通怪，额度固定 42。
+            return std::make_unique<ThrottleEnforcerRole>();
+        case RoleIdEnum::MINI_AGENT:
+            // 代理叛乱者召唤的爪牙，额度固定 12。
+            return std::make_unique<MiniAgentRole>();
+        case RoleIdEnum::ROGUE_AGENT:
+            // 第一章精英，额度固定 95。
+            return std::make_unique<RogueAgentRole>();
+        case RoleIdEnum::LEGACY_COLOSSUS:
+            // 血量固定 127，不掷点：设计稿写死，精英战要能复现。
+            return std::make_unique<LegacyColossusRole>();
+        case RoleIdEnum::PATROL_RAPTOR:
+            return std::make_unique<PatrolRaptorRole>(
+                rollInRange(random, PatrolRaptorRole::MIN_MAX_HEALTH,
+                            PatrolRaptorRole::MAX_MAX_HEALTH));
+        case RoleIdEnum::PARASITE_PROCESS:
+            return std::make_unique<ParasiteProcessRole>(
+                rollInRange(random, ParasiteProcessRole::MIN_MAX_HEALTH,
+                            ParasiteProcessRole::MAX_MAX_HEALTH));
         case RoleIdEnum::PROTOCOL_BEAST:
             // Boss 血量固定 252，不掷点：这样同一场 Boss 战可以复现。
             return std::make_unique<ProtocolBeastRole>();
         case RoleIdEnum::KIN_PRIEST:
             // Boss 血量固定，不掷点：这样同一场 Boss 战可以复现。
             return std::make_unique<KinPriestRole>(KinPriestRole::MAX_HEALTH);
-        case RoleIdEnum::KIN_FOLLOWER:
-            return std::make_unique<KinFollowerRole>(
-                rollInRange(random, KinFollowerRole::MIN_MAX_HEALTH,
-                            KinFollowerRole::MAX_MAX_HEALTH));
+        case RoleIdEnum::INK_PHANTOM:
+            // Boss 血量固定，不掷点：这样同一场 Boss 战可以复现。
+            return std::make_unique<InkPhantomRole>(
+                InkPhantomRole::MAX_HEALTH);
+        case RoleIdEnum::GATEKEEPER:
+            // 第一章 Boss，额度固定 150，不掷点。
+            return std::make_unique<GatekeeperRole>();
+        case RoleIdEnum::CURATOR:
+            // 第二章 Boss，额度固定 210。
+            return std::make_unique<CuratorRole>();
+        case RoleIdEnum::MEMORY_JUDGE:
+            // 第二章精英，额度固定 110。
+            return std::make_unique<MemoryJudgeRole>();
+        case RoleIdEnum::CONTEXT_DEVOURER:
+            return std::make_unique<ContextDevourerRole>();
+        case RoleIdEnum::HALLUCINATION_ECHO:
+            return std::make_unique<HallucinationEchoRole>();
+        case RoleIdEnum::SAFETY_REVIEWER:
+            return std::make_unique<SafetyReviewerRole>();
+        case RoleIdEnum::QUOTA_AUDITOR:
+            // 第三章 Boss，额度固定 210。
+            return std::make_unique<QuotaAuditorRole>();
+        case RoleIdEnum::COMPUTE_PLUNDERER:
+            // 第三章精英，额度固定 125。
+            return std::make_unique<ComputePlundererRole>();
+        case RoleIdEnum::ISOLATED_AGENT:
+            return std::make_unique<IsolatedAgentRole>();
+        case RoleIdEnum::CONCURRENT_SCHEDULER:
+            return std::make_unique<ConcurrentSchedulerRole>();
+        case RoleIdEnum::OVERLOAD_CORE:
+            return std::make_unique<OverloadCoreRole>();
+        case RoleIdEnum::THE_LIMIT:
+            // 终章 Boss，额度固定 285。
+            return std::make_unique<TheLimitRole>();
     }
     throw std::invalid_argument("unknown role ID");
 }

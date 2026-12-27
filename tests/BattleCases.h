@@ -2,7 +2,7 @@
 
 #include "core/battle/Battle.h"
 #include "CardCases.h"
-#include "core/roles/enemies/ChapterEnemy.h"
+#include "core/roles/enemies/root_kernel/TheLimitRole.h"
 #include <algorithm>
 #include <stdexcept>
 
@@ -168,7 +168,7 @@ inline void runBattleCases() {
                     "archive pollution reaches next hand");
         Battle root(RoleIdEnum::THE_LIMIT, std::vector<CardIdEnum>(10, CardIdEnum::TOKEN_THROW), 72, 6);
         root.getEnemyAt(0).loseHealth(230);
-        const auto& enemy = static_cast<const ChapterEnemy&>(root.getEnemyAt(0));
+        const auto& enemy = static_cast<const TheLimitRole&>(root.getEnemyAt(0));
         battleCheck(enemy.getPhase() == 3 && enemy.describeMechanic().find("5") != std::string::npos,
                     "crossing two thresholds enters final countdown phase");
         root.getPlayer().addBuff(BuffTypeEnum::BUFFER, 100);

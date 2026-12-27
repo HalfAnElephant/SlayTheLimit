@@ -455,7 +455,7 @@ class BattleView : public cocos2d::Node {
             EnemyWidget widget;
             widget.sprite=AnimatedRoleSprite::create(foe.getSpritePath(),foe.getAnimationFile());
             if (!widget.sprite)
-                widget.sprite=AnimatedRoleSprite::create("characters/enemies/noise_overgrowth/BitNibbler/portrait.png","");
+                widget.sprite=AnimatedRoleSprite::create("characters/enemies/prompt_gateway/BitNibbler/portrait.png","");
             if (!widget.sprite) continue;
             const auto tier=getTierOfCode(static_cast<int>(foe.getId()));
             const bool boss=tier==MonsterTierEnum::BOSS;
