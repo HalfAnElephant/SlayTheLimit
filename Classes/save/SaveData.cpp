@@ -17,8 +17,10 @@ bool isBattle(Kind kind) {
 }
 
 std::mt19937 roomRandom(const SaveData& data) {
+    // 单人地图新增起点后，原楼层的商店与奖励仍使用旧编号。双人远征不经过地图。
+    const int floor = data.pendingFloor - (!data.visited.empty() && data.visited.front() == Kind::START);
     std::seed_seq seq{data.seed, static_cast<unsigned>(data.chapter),
-        static_cast<unsigned>(data.pendingFloor), static_cast<unsigned>(data.pendingLane)};
+        static_cast<unsigned>(floor), static_cast<unsigned>(data.pendingLane)};
     return std::mt19937(seq);
 }
 }  // namespace
@@ -77,13 +79,32 @@ bool SaveData::enter(int id, const RouteMap& map) {
     return true;
 }
 
-void SaveData::complete() {
+bool SaveData::applyOpening(int index) {
+    if (position != Position::ROOM || visited.empty() || visited.back() != Kind::START ||
+        chapter < 0 || chapter >= static_cast<int>(OPENINGS.size())) return false;
+    const auto& choices = OPENINGS[chapter].choices;
+    if (index < 0 || index >= static_cast<int>(choices.size())) return false;
+    const auto& choice = choices[index];
+    if (health <= choice.cost) return false;
+    credits = std::min(100000, credits + choice.credits);
+    modules = std::min(100, modules + choice.modules);
+    hotfixes = std::min(100, hotfixes + choice.hotfixes);
+    health -= choice.cost;
+    return true;
+}
+
+bool SaveData::complete(int openingChoice) {
+    if (pendingFloor < 0 || visited.empty()) return false;
+    if (visited.back() == Kind::START) {
+        if (!applyOpening(openingChoice)) return false;
+    } else if (openingChoice != -1) return false;
     legacyOffers = false;
     route.push_back(RouteMap::node(pendingFloor, pendingLane));
     pendingFloor = pendingLane = eventIndex = -1;
     purchases = 0;
     position = Position::MAP;
     battleState.clear();
+    return true;
 }
 
 std::pair<EncounterIdEnum, std::uint32_t> SaveData::encounter() const {
@@ -237,8 +258,12 @@ bool SaveData::valid() const {
 }
 
 std::string SaveData::serialize() const {
+    return serializeVersion(5);
+}
+
+std::string SaveData::serializeVersion(int version) const {
     std::ostringstream out;
-    out << (relics.owned.any() ? "STL 4 " : legacyOffers ? "STL 2 " : "STL 3 ") << static_cast<int>(position) << ' ' << seed << ' '
+    out << "STL " << version << ' ' << static_cast<int>(position) << ' ' << seed << ' '
         << static_cast<int>(role) << ' ' << chapter << ' ' << maxHealth << ' '
         << health << ' ' << credits << ' ' << modules << ' ' << hotfixes << ' '
         << fragments << ' ' << stories << ' ' << purchases << ' ' << pendingFloor
@@ -247,7 +272,7 @@ std::string SaveData::serialize() const {
         out << values.size() << ' ';
         for (auto value : values) out << static_cast<int>(value) << ' ';
     };
-    if (relics.owned.any()) out << legacyOffers << ' ' << relics.owned << ' ';
+    if (version >= 4) out << legacyOffers << ' ' << relics.owned << ' ';
     write(deck);
     write(route);
     write(visited);
@@ -265,14 +290,14 @@ SaveStatusEnum SaveData::parse(const std::string& text, SaveData& out) {
     std::string magic;
     int version, position, role;
     if (!(in >> magic >> version) || magic != "STL") return Status::DAMAGED;
-    if (version != 2 && version != 3 && version != 4) return Status::INCOMPATIBLE;
+    if (version < 2 || version > 5) return Status::INCOMPATIBLE;
     SaveData data;
     data.legacyOffers = version == 2;
     if (!(in >> position >> data.seed >> role >> data.chapter >> data.maxHealth
           >> data.health >> data.credits >> data.modules >> data.hotfixes
           >> data.fragments >> data.stories >> data.purchases >> data.pendingFloor
           >> data.pendingLane >> data.eventIndex)) return Status::DAMAGED;
-    if (version == 4 && !(in >> data.legacyOffers >> data.relics.owned)) return Status::DAMAGED;
+    if (version >= 4 && !(in >> data.legacyOffers >> data.relics.owned)) return Status::DAMAGED;
     data.position = static_cast<Position>(position);
     data.role = static_cast<RoleIdEnum>(role);
     const auto read = [&in]<typename T>(std::vector<T>& values, unsigned limit) {
@@ -287,8 +312,20 @@ SaveStatusEnum SaveData::parse(const std::string& text, SaveData& out) {
     };
     if (!read(data.deck, 128) || !read(data.route, RouteMap::STANDARD_FLOORS) ||
         !read(data.visited, RouteMap::STANDARD_FLOORS) || !read(data.seenEvents, EVENTS.size()) ||
-        !(in >> std::quoted(data.battleState)) || text != data.serialize() || !data.valid())
+        !(in >> std::quoted(data.battleState)) || text != data.serializeVersion(version))
         return Status::DAMAGED;
+    if (version < 5 && !data.visited.empty()) {
+        // 已出发的旧档跳过起点，不补发奖励。
+        for (auto& id : data.route) {
+            if (id < 0 || id >= (RouteMap::STANDARD_FLOORS - 1) * RouteMap::LANES) return Status::DAMAGED;
+            id += RouteMap::LANES;
+        }
+        if (data.pendingFloor >= RouteMap::STANDARD_FLOORS - 1) return Status::DAMAGED;
+        if (data.pendingFloor >= 0) ++data.pendingFloor;
+        data.route.insert(data.route.begin(), RouteMap::BOSS_LANE);
+        data.visited.insert(data.visited.begin(), Kind::START);
+    }
+    if (!data.valid()) return Status::DAMAGED;
     out = std::move(data);
     return Status::OK;
 }

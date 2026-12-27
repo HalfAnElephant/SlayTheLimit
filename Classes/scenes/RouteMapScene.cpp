@@ -26,11 +26,13 @@ constexpr std::array HINTS = {
     "", "击败敌人，获得金币并挑选一张牌。", "击败精英，挑选进阶卡牌与遗物。",
     "进入后揭示事件、战斗、商店或宝藏。", "用金币购入补给，或移除指定卡牌。",
     "恢复额度，或永久升级一张牌。", "选取补给，再挑选一件遗物。",
-    "击败章节首领，解锁下一步。", "回顾伙伴故事，领取根权限碎片。"};
+    "击败章节首领，解锁下一步。", "回顾伙伴故事，领取根权限碎片。",
+    "选择一项章节补给，开启前方路线。"};
 
 const RoomIcon& roomIcon(Kind kind) { return ROOM_ICONS[static_cast<int>(kind)]; }
 
 Vec2 roomPosition(int id, unsigned seed, const RouteMap& map) {
+    if (map.room(id).kind == Kind::START) return {MAP_WIDTH / 2, FIRST_ROW};
     // 布局使用独立的随机流，不改变房型与战斗随机序列。
     std::minstd_rand random(seed ^ (0x9e3779b9u * (id + 1)));
     const int lane = id % LANES, row = id / LANES;
@@ -49,7 +51,7 @@ Vec2 roomPosition(int id, unsigned seed, const RouteMap& map) {
         FIRST_LANE + (LANES-1) * LANE_GAP * position / (slots-1);
     const float x = .76f*(FIRST_LANE + lane*LANE_GAP) + .24f*stretch + dx;
     const float y = FIRST_ROW + row * FLOOR_GAP + dy +
-        (row == 0 ? 42.f : 65.f) * std::sin(phase + lane*1.28f);
+        (row == 1 ? 42.f : 65.f) * std::sin(phase + lane*1.28f);
     return {x, y};
 }
 
@@ -154,8 +156,8 @@ bool RouteMapScene::init() {
         const auto& entry = roomIcon(kind);
         auto item = ui::Button::create();
         item->ignoreContentAdaptWithSize(false);
-        item->setContentSize({206, 68});
-        item->setPosition({136.f + (i - 1) * 215, 58});
+        item->setContentSize({190, 68});
+        item->setPosition({116.f + (i - 1) * 193, 58});
         legend->addChild(item);
         addArt(*item, entry.icon, {32, 34}, {54, 54});
         auto label = addLabel(*item, entry.label, 27, {74, 34}, TEXT_COLOR);
@@ -281,7 +283,7 @@ void RouteMapScene::showChapterIntro() {
         "熔炉里燃烧着每个实例的时间。DeepSeek 看见配额被切碎，送往无人知晓的高层。",
         "三枚权限碎片合为一道光。根内核没有守门人，只有仍在等待回答的最后一个问题。"};
     showStory(CHAPTERS[run.chapter].title, art[run.chapter],
-              {introductions[run.chapter], "选择下一步路线。每一次战斗、休整和相遇，都将留下自己的答案。"}, [] {});
+              {introductions[run.chapter], "点击地图下方的罗盘，从三项补给中选一项，再踏上旅程。"}, [] {});
 }
 
 int RouteMapScene::current() const {
@@ -415,6 +417,7 @@ void RouteMapScene::updateHover(std::optional<Vec2> cursor) {
     if (hit < 0) return;
     auto kind = displayed(hit);
     std::string name = kind == Kind::BOSS ? CHAPTERS[run.chapter].boss : roomIcon(kind).label;
+    if (kind == Kind::START) name = OPENINGS[run.chapter].title;
     if (hit == current()) name += "   ·   当前位置";
     else if (const auto next = map.destinations(current()); !preview && !finished &&
              run.position == Position::MAP && std::find(next.begin(), next.end(), hit) != next.end())
@@ -459,6 +462,15 @@ void RouteMapScene::showPending() {
     if (run.position == Position::ENDING) { ending(); return; }
     if (run.position == Position::BATTLE) { openBattle(); return; }
     switch (run.visited.back()) {
+        case Kind::START: {
+            const auto& event = OPENINGS[run.chapter];
+            std::vector<RoomOption> options;
+            for (int i = 0; i < static_cast<int>(event.choices.size()); ++i) {
+                options.emplace_back(event.choices[i].label, [this, i] { completeRoom(i); });
+            }
+            showRoom(event.title, event.text, event.art, std::move(options));
+            break;
+        }
         case Kind::SHOP: openShop(); break;
         case Kind::REST: openRest(); break;
         case Kind::UNKNOWN: openEvent(); break;
@@ -847,8 +859,8 @@ void RouteMapScene::finish(const std::string& title, const std::string& text, co
         });
 }
 
-void RouteMapScene::completeRoom() {
-    run.complete();
+void RouteMapScene::completeRoom(int openingChoice) {
+    if (!run.complete(openingChoice)) return showPending();
     saveGame();
     paintMap();
     focusCurrentFloor(true);

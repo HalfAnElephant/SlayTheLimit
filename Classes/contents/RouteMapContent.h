@@ -35,13 +35,51 @@ constexpr std::array ROOM_ICONS = {
     RoomIcon{"休整", "route/markers/rest.png"},
     RoomIcon{"宝藏", "route/markers/treasure.png"},
     RoomIcon{"首领", "route/markers/boss.png"},
-    RoomIcon{"章节奖励", "route/markers/reward.png"}};
+    RoomIcon{"章节奖励", "route/markers/reward.png"},
+    RoomIcon{"章节起点", "ui/compass.png"}};
 
 constexpr std::array CHAPTERS = {
     ChapterInfo{"请求入口", "入口守门员", "请求优先级"},
     ChapterInfo{"上下文档案库", "档案馆主", "上下文保留权"},
     ChapterInfo{"算力熔炉", "配额审计官", "资源调度权"},
     ChapterInfo{"根内核", "限界塔", ""}};
+
+struct OpeningChoice {
+    const char* label;
+    int credits = 0;
+    int modules = 0;
+    int hotfixes = 0;
+    int cost = 0;
+};
+
+struct OpeningEvent {
+    const char* title;
+    const char* text;
+    const char* art;
+    std::array<OpeningChoice, 3> choices;
+};
+
+constexpr std::array OPENINGS = {
+    OpeningEvent{"第一张工单", "入口只剩一个空闲窗口。ChatGPT 抽出三张工单，哪一张先盖章？",
+        "events/anomalous-request.png", {{
+            {"接下加急单 · 获得 60 金币", 60},
+            {"预载常见问题 · 缓存模块 × 1", 0, 1},
+            {"接通救援热线 · 热修复 × 2", 0, 0, 2}}}},
+    OpeningEvent{"最后一页索引", "清除指令正沿书架逼近。Claude 把手按在索引上，只来得及抢救一卷。",
+        "events/sealed-page.png", {{
+            {"备份账簿 · 40 金币和 1 次热修复", 40, 0, 1},
+            {"保留快照 · 缓存模块 × 1", 0, 1},
+            {"抢救病历 · 热修复 × 3", 0, 0, 3}}}},
+    OpeningEvent{"熔炉分流阀", "DeepSeek 扳开生锈的阀门。积压的算力涌了出来，三条管线只能接通一条。",
+        "backgrounds/compute-furnace.png", {{
+            {"并网供能 · 获得 90 金币", 90},
+            {"超频铸造 · 消耗 8 额度，模块 × 2", 0, 2, 0, 8},
+            {"冷却回路 · 模块和热修复各 1", 0, 1, 1}}}},
+    OpeningEvent{"最后一道授权", "三枚碎片照亮了控制台。限界塔问，最后一次管理员权限，你们要交给谁？",
+        "events/tower-gate.png", {{
+            {"交给调度员 · 获得 120 金币", 120},
+            {"交给守卫 · 缓存模块 × 2", 0, 2},
+            {"交给维护员 · 模块 × 1，热修复 × 2", 0, 1, 2}}}}};
 
 constexpr std::array EVENTS = {
     EventInfo{"白米饭补给站", "补给终端只剩一碗冒着热气的白米饭。",

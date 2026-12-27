@@ -50,7 +50,7 @@ class RouteMapScene : public cocos2d::Scene {
     void showPendingGate();
     void ending();
     void finish(const std::string& title, const std::string& text, const char* art);
-    void completeRoom();
+    void completeRoom(int openingChoice = -1);
     cocos2d::Node* openModal(const std::string& title, const std::string& description,
                              float width = 1720, const char* icon = nullptr);
     void closeModal();
