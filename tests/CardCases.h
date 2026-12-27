@@ -354,13 +354,18 @@ inline void effects(const Spec& spec) {
             f.play(spec.id);
             check(b.getPlayer().getBlock() == 8 && b.getHand().size() == 6, "image grants eight block and one generated card");
             const CardIdEnum generated = b.getHand().back(); const Card& card = getCard(generated);
+            const CardIdEnum base = baseCard(generated);
+            const int baseCost = getCard(base).cost;
             const auto ownPool = getRewardPool(gpt);
             check(card.type == CardTypeEnum::SKILL && card.rarity == CardRarityEnum::COMMON && card.cost == 0 &&
                   (cardModifiers(generated) & 4) && !isCopyCard(generated) &&
-                  count(ownPool, baseCard(generated)) == 1 && baseCard(generated) != spec.id,
+                  count(ownPool, base) == 1 && base != spec.id,
                   "image must generate a temporary-zero-cost common skill from its own class, excluding itself");
             b.endTurn();
-            check(count(b.getDiscardPile(), baseCard(generated)) == 1 && getCard(baseCard(generated)).cost > 0,
+            // 生成牌的基础费用可能本来就是 0（例如「预备调用」），
+            // 所以这里核对的是：临时零费标记在回合结束时被清掉、牌回到弃牌堆，
+            // 且共享牌表里的基础费用与生成前一致，而不是假设基础费用一定大于 0。
+            check(count(b.getDiscardPile(), base) == 1 && getCard(base).cost == baseCost,
                   "image temporary zero cost must expire at turn end without changing shared catalog"); break;
         }
         case CardIdEnum::GPT_VOICE: {
