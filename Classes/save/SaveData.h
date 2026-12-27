@@ -42,7 +42,7 @@ struct SaveData {
     static SaveData start(RoleIdEnum role, std::uint32_t seed);
     void beginChapter(int number);
     bool enter(int id, const RouteMap& map);
-    void complete();
+    bool complete(int openingChoice = -1);
     std::pair<EncounterIdEnum, std::uint32_t> encounter() const;
     std::vector<CardIdEnum> offers() const;
     std::vector<int> relicOffers() const;
@@ -59,4 +59,8 @@ struct SaveData {
     static bool deserialize(const std::string& text, SaveData& out) {
         return parse(text, out) == SaveStatusEnum::OK;
     }
+
+   private:
+    bool applyOpening(int index);
+    std::string serializeVersion(int version) const;
 };

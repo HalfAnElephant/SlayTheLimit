@@ -15,7 +15,8 @@ enum class RoomKindEnum {
     REST,      // 休整房间
     TREASURE,  // 宝藏房间
     BOSS,      // 首领房间
-    REWARD     // 章节奖励房间
+    REWARD,    // 章节奖励房间
+    START      // 章节起点
 };
 
 // 地图把楼层与通道映射到固定大小的数组。常量属于整种地图，static constexpr 使它们能参与数组长度计算，实例只保存自己的布局。
@@ -23,7 +24,7 @@ enum class RoomKindEnum {
 class RouteMap {
    public:
     static constexpr int LANES = 7;              // 房间的通道数量
-    static constexpr int STANDARD_FLOORS = 17;   // 标准楼层数量
+    static constexpr int STANDARD_FLOORS = 18;   // 标准楼层数量
     static constexpr int BOSS_LANE = LANES / 2;  // 首领房间所在的通道索引
 
     // 地图中的房间以种类和下一层连接位表示。一个字节可容纳七条通道的标记，允许一个房间有多个出口。
@@ -45,6 +46,7 @@ class RouteMap {
     const std::vector<Floor>& getFloors() const { return floors; }
 
    private:
+    void generateRoutes(std::uint32_t seed, int chapter);
     std::vector<Floor> floors;
 };
 

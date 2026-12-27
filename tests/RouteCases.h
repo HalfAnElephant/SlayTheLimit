@@ -25,7 +25,8 @@ inline void runRouteCases() {
         bad.at(bad.find("111111111111")) = 'x';
         require(!SaveData::deserialize(bad, run), "reject malformed relic mask");
         const RouteMap map(run.seed, 0);
-        require(run.enter(map.destinations(-1).front(), map), "enter relic battle");
+        require(run.enter(map.destinations(-1).front(), map) && run.complete(1), "take module");
+        require(run.enter(map.destinations(run.route.back()).front(), map), "enter relic battle");
         auto [id, seed] = run.encounter();
         Battle battle(id, run.deck, run.health, seed, run.role, run.relics);
         const auto& hero = battle.getPlayer();
@@ -93,7 +94,7 @@ inline void runRouteCases() {
         for (int id = count - 1; id >= 0; --id) {
             auto kind = map.room(id).kind;
             if (kind == Kind::INACTIVE) continue;
-            const int row = id / RouteMap::LANES;
+            const int row = id / RouteMap::LANES - 1;
             if (row < 5) require(kind != Kind::ELITE && kind != Kind::REST, "early route constraints");
             if (row == 8) require(kind == Kind::TREASURE, "guaranteed treasure");
             if (row == 14) require(kind == Kind::REST, "rest before boss");
@@ -105,7 +106,7 @@ inline void runRouteCases() {
             maximum[id] = 1;
             for (int target : next) {
                 require(target > id && map.room(target).kind != Kind::INACTIVE, "edge leads to visible room");
-                const int nextRow = target / RouteMap::LANES;
+                const int nextRow = target / RouteMap::LANES - 1;
                 for (int fixed : {8, 14, 15}) require(row >= fixed || nextRow <= fixed, "mandatory room not skipped");
                 minimum[id] = std::min(minimum[id], minimum[target]+1);
                 maximum[id] = std::max(maximum[id], maximum[target]+1);
@@ -132,6 +133,23 @@ inline void runRouteCases() {
                 require(data.canRewrite(), "stories and fragments unlock final choice");
                 data.position = Position::MAP;
             }
+            const auto starts = map.destinations(-1);
+            require(starts.size() == 1 && starts.front() == RouteMap::BOSS_LANE &&
+                    map.room(starts.front()).kind == Kind::START, "single central start");
+            const auto branches = map.destinations(starts.front());
+            require((chapter == 3 ? branches.size() == 1 : branches.size() >= 2) &&
+                    !data.enter(branches.front(), map), "must visit start first");
+            require(data.enter(starts.front(), map), "enter opening");
+            data = roundTrip(data);
+            require(!data.complete(-1) && !data.complete(3), "reject invalid choices");
+            const auto before = data;
+            const int choice = seed % 3;
+            const auto& reward = OPENINGS[chapter].choices[choice];
+            require(data.complete(choice) && !data.complete(choice), "one opening reward");
+            data = roundTrip(data);
+            require(data.credits == before.credits + reward.credits && data.health == before.health - reward.cost &&
+                    data.modules == before.modules + reward.modules && data.hotfixes == before.hotfixes + reward.hotfixes &&
+                    data.seenEvents == before.seenEvents && !data.enter(starts.front(), map), "opening effects persist");
             for (;;) {
                 const auto next = map.destinations(data.route.empty() ? -1 : data.route.back());
                 require(!next.empty() && !data.enter(-1, map), "cannot enter invalid node");
@@ -164,11 +182,18 @@ inline void runRouteCases() {
                     }
                     data.credits += 17;
                     data.position = Position::REWARD;
-                    if (chapter == 0 && data.route.empty()) {
-                        auto old = data.serialize();
-                        old[4] = '2';
+                    if (chapter == 0 && data.route.size() == 1) {
+                        const auto old = "STL 2 3 " + std::to_string(seed) + " " +
+                            std::to_string(static_cast<int>(data.role)) + " 0 " + std::to_string(data.maxHealth) +
+                            " " + std::to_string(data.health) + " 116 0 0 0 0 0 0 " + std::to_string(data.pendingLane) +
+                            " -1 1 " + std::to_string(static_cast<int>(data.deck.front())) + " 0 1 1 0 \"\"";
                         SaveData legacy;
                         require(SaveData::deserialize(old, legacy) && legacy.legacyOffers, "load version 2");
+                        require(legacy.route == data.route && legacy.pendingFloor == 1, "migrate first battle");
+                        auto previous = legacy;
+                        previous.pendingFloor = 0;
+                        previous.visited = {Kind::COMBAT};
+                        require(legacy.offers() == previous.offers(), "migration preserves reward seed");
                         for (auto id : roundTrip(legacy).offers()) {
                             require(id != CardIdEnum::FOCUSED_STRIKE && id != CardIdEnum::SAFE_STEP &&
                                     !(id > CardIdEnum::USER_ANGRY && id < CardIdEnum::DEEPSEEK_END) &&
@@ -184,6 +209,7 @@ inline void runRouteCases() {
                             "pending reward neither rerolls nor reissues coins");
                     data.deck.push_back(offers.front());
                 } else if (kind == Kind::SHOP && !checkedShop) {
+                    const int modules = data.modules, hotfixes = data.hotfixes;
                     data.credits = 0;
                     require(!data.buy(0) && data.purchases == 0, "unaffordable purchase rejected");
                     data.credits = 300;
@@ -192,7 +218,7 @@ inline void runRouteCases() {
                             data.buy(3) && !data.buy(4) && data.buy(4, 0), "multiple shop transactions");
                     data = roundTrip(data);
                     require(!data.buy(0) && !data.buy(4, 1) && data.credits == 80 &&
-                            data.hotfixes == 1 && data.modules == 1, "stock survives reload");
+                            data.hotfixes == hotfixes + 1 && data.modules == modules + 1, "stock survives reload");
                     auto legacy = data;
                     legacy.legacyOffers = true;
                     require(legacy.buy(5) && roundTrip(legacy).legacyOffers, "legacy shop keeps original card stock");

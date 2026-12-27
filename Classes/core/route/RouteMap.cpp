@@ -99,6 +99,17 @@ RoomKind rollRoom(const std::vector<RouteMap::Floor>& floors,
  * @param chapter 章节号，用于确定路线图的结构。
  */
 RouteMap::RouteMap(std::uint32_t seed, int chapter) {
+    generateRoutes(seed, chapter);
+    Floor start{};
+    auto& entrance = start[BOSS_LANE];
+    entrance.kind = RoomKind::START;
+    for (int lane = 0; lane < LANES; ++lane)
+        if (floors.front()[lane].kind != RoomKind::INACTIVE) entrance.next |= 1 << lane;
+    floors.insert(floors.begin(), start);
+}
+
+// 先按原楼层编号生成路线，保持旧存档的种子布局。
+void RouteMap::generateRoutes(std::uint32_t seed, int chapter) {
     if (chapter == 3) {
         floors.resize(4);
         constexpr std::array rooms = {RoomKind::REST, RoomKind::SHOP,
@@ -111,7 +122,7 @@ RouteMap::RouteMap(std::uint32_t seed, int chapter) {
         return;
     }
 
-    floors.resize(STANDARD_FLOORS);
+    floors.resize(STANDARD_FLOORS - 1);
     std::mt19937 random(
         seed ^ (0x9e3779b9u * (static_cast<std::uint32_t>(chapter) + 1)));
     std::array<int, LANES> starts{};
@@ -153,7 +164,7 @@ RouteMap::RouteMap(std::uint32_t seed, int chapter) {
     // 只在整张地图缺少该房型时替换一个普通节点，保留原有连线。
     const auto ensureRoom = [&](RoomKind kind, int first, int last) {
         std::vector<Room*> candidates;
-        for (int row = 0; row < STANDARD_FLOORS; ++row) {
+        for (int row = 0; row < STANDARD_FLOORS - 1; ++row) {
             for (auto& room : floors[row]) {
                 if (room.kind == kind) return;
                 if (row >= first && row <= last &&
