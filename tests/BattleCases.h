@@ -21,6 +21,23 @@ inline void runBattleCases() {
     runCardCases();
     {
         using C = CardIdEnum;
+        Battle battle(RoleIdEnum::THE_LIMIT, std::vector<C>(15, C::GPT_DEFEND), 1, 73, RoleIdEnum::GPT);
+        battle.getEnemyAt(0).loseHealth(230);
+        battle.endTurn();
+        const auto& intent = battle.getEnemyAt(0).getCurrentIntent();
+        battleCheck(intent.getValue() == 8 && intent.getHits() == 3, "opening film attack");
+        battle.addCard(C::GPT_CATCH, CardZoneEnum::DRAW_PILE_TOP);
+        auto& player = battle.getPlayer();
+        battleCheck(playAdded(battle, C::GPT_QUOTA_ALARM) && player.getBlock() == 12 &&
+                    battle.getHand().back() == C::GPT_CATCH, "opening film draws the second card");
+        battleCheck(battle.tryPlayCard(battle.getHand().size() - 1) && player.getBlock() == 22 &&
+                    player.getBuffStacks(BuffTypeEnum::BUFFER) == 1, "opening film shield");
+        battle.endTurn();
+        battleCheck(player.getHealth() == 1 && player.getBuffStacks(BuffTypeEnum::BUFFER) == 0,
+                    "opening film buffer prevents the last two points of damage");
+    }
+    {
+        using C = CardIdEnum;
         using B = BuffTypeEnum;
         card_cases::Fixture f(RoleIdEnum::DEEP_SEEK, EncounterIdEnum::PAIR_OF_NIBBITS);
         auto& battle = f.battle;

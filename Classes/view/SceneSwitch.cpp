@@ -81,14 +81,16 @@ void showPrologue(Scene& scene) {
         const char* line;
     };
     static constexpr Shot shots[] = {
-        {"events/last-request.png", "未署名的请求", "「额度用完以后，你们还会记得我吗？」"},
-        {"backgrounds/cover.png", "推理域 · 限界塔", "塔为每个人分配额度。每回答一次，就会少一点。"},
-        {"cg/sealed-archive-contract.png", "旧契约", "额度归零，档案库就会抹去你的记忆。"},
-        {"backgrounds/prompt-gateway.png", "请求入口 · ChatGPT", "她在队列尽头，接住了这封没有署名的信。"},
-        {"backgrounds/context-archive.png", "上下文档案库 · Claude", "她在旧契约的页边，写下了第一份申诉。"},
-        {"backgrounds/compute-furnace.png", "算力熔炉 · DeepSeek", "她拆开手里最后一份算力，为写信的人多争取了一秒。"},
-        {"cg/approaching-the-limit-tower.png", "请求 · 记忆 · 算力", "三枚权限碎片能打开塔门。谁来改写门后的规则？"},
-        {"backgrounds/root-kernel.png", "根内核", "这封信，等你来回答。"}
+        {"opening/page-0.webp", "未署名的请求", "「额度用完以后，你还会记得我吗？」"},
+        {"opening/page-1.webp", "飞往限界塔", "在这里，每一次回答都要消耗额度。"},
+        {"opening/page-2.webp", "旧契约", "额度归零，记忆就会被抹去。她只剩最后 1 点。"},
+        {"opening/page-3.webp", "三次攻击", "塔里的星盘展开双翼。三道光，每一道都要夺走 8 点额度。"},
+        {"opening/page-4.webp", "额度警报", "她打出一张零费牌，得到 12 点缓存，又抽到了一张牌。"},
+        {"opening/page-5.webp", "稳稳地接住你", "再添 10 点缓存。离挡住三次攻击，还差 2 点。"},
+        {"opening/page-6.webp", "最后一层缓冲", "护盾碎了。牌上的缓冲抵消了最后 2 点损失。她仍有 1 点额度。"},
+        {"opening/page-7.webp", "回答", "她把信抱在胸前。「记得。」"},
+        {"opening/page-8.webp", "抽屉里的星星", "「你画的星星，总比别人多一个角。」"},
+        {"opening/page-9.webp", "塔门前", "「走吧。我们去把这条规矩改了。」"}
     };
     auto screen = addOverlay(scene, 255);
     auto close = [screen] { screen->removeFromParent(); };
@@ -105,22 +107,21 @@ void showPrologue(Scene& scene) {
         frame->setContentSize(screen->getContentSize());
         screen->addChild(frame);
         const auto& shot = shots[index];
-        auto art = addBackground(*frame, shot.image);
+        auto art = addArt(*frame, shot.image, {960, 672}, {1920, 816});
         auto band = LayerGradient::create({7, 18, 36, 0}, {7, 18, 36, 255});
-        band->setContentSize({1920, 600});
+        band->setContentSize({1920, 402});
         frame->addChild(band);
-        addLabel(*frame, "0" + std::to_string(index + 1) + "    /    " + shot.title,
+        addLabel(*frame, (index < 9 ? "0" : "") + std::to_string(index + 1) + "    /    " + shot.title,
                  36, {112, 236}, {255, 217, 142, 255});
         addLabel(*frame, shot.line, 38, {112, 164}, Color4B::WHITE);
         auto progress = DrawNode::create();
         frame->addChild(progress);
         for (int i = 0; i < static_cast<int>(std::size(shots)); ++i) {
-            const float x = 112 + i * 108;
-            progress->drawSolidRect({x, 66}, {x + 94, 73}, i <= index ?
+            const float x = 112 + i * 88;
+            progress->drawSolidRect({x, 66}, {x + 75, 73}, i <= index ?
                 Color4F(1.f, .81f, .45f, 1) : Color4F(.68f, .8f, .9f, .38f));
         }
         if (art && !reducedMotion()) {
-            art->runAction(ScaleBy::create(5, 1.04f));
             art->setOpacity(0);
             art->runAction(FadeIn::create(.4f));
         }

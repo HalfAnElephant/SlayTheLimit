@@ -168,6 +168,7 @@ void pauseOpening(bool pause) {
 
 float openingTime() {
     if (paused) AudioEngine::pause(current);
+    if (AudioEngine::getState(current) == AudioEngine::AudioState::INITIALIZING) return -1.f;
     return AudioEngine::getCurrentTime(current);
 }
 
