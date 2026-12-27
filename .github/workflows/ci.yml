@@ -25,6 +25,8 @@ jobs:
     outputs:
       windows: ${{ steps.scope.outputs.windows }}
       macos: ${{ steps.scope.outputs.macos }}
+      ios: ${{ steps.scope.outputs.ios }}
+      android: ${{ steps.scope.outputs.android }}
       core: ${{ steps.scope.outputs.core }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -96,9 +98,54 @@ jobs:
           test -s "$app/Resources/audio/opening.mp3"
           test -s "$app/Resources/audio/hit.mp3"
 
+  ios:
+    name: iOS arm64 Debug (unsigned)
+    needs: repository
+    if: needs.repository.outputs.ios == 'true'
+    runs-on: macos-15
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Build for iPhone and iPad
+        run: |
+          cmake -S . -B ios-build -G Xcode -DCMAKE_SYSTEM_NAME=iOS -DCMAKE_OSX_ARCHITECTURES=arm64 -DCMAKE_POLICY_VERSION_MINIMUM=3.5
+          cmake --build ios-build --config Debug --target SlayTheLimit --parallel 3 -- CODE_SIGNING_ALLOWED=NO
+      - name: Verify iOS bundle
+        run: |
+          app=$(find ios-build -name SlayTheLimit.app -type d -print -quit)
+          test -n "$app"
+          test -x "$app/SlayTheLimit"
+          /usr/libexec/PlistBuddy -c 'Print :NSBonjourServices' "$app/Info.plist" | grep -F '_slaylimit._tcp'
+          find "$app" -path '*/opening/letter.png' | grep -q .
+          find "$app" -path '*/audio/opening.mp3' | grep -q .
+
+  android:
+    name: Android ARM Debug
+    needs: repository
+    if: needs.repository.outputs.android == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Assemble Debug APK
+        working-directory: proj.android
+        run: |
+          export JAVA_HOME="$JAVA_HOME_17_X64"
+          ./gradlew --no-daemon --max-workers 3 :SlayTheLimit:assembleDebug
+      - name: Verify ARM libraries and game assets
+        run: |
+          unzip -Z1 proj.android/app/build/outputs/apk/debug/*.apk > "$RUNNER_TEMP/assets.txt"
+          for file in lib/arm64-v8a/libMyGame.so lib/armeabi-v7a/libMyGame.so assets/opening/letter.png assets/audio/opening.mp3; do
+            grep -Fx "$file" "$RUNNER_TEMP/assets.txt"
+          done
+
   gate:
     name: CI Gate
-    needs: [repository, windows, core, macos]
+    needs: [repository, windows, core, macos, ios, android]
     if: always()
     runs-on: ubuntu-24.04
     timeout-minutes: 5
@@ -107,9 +154,13 @@ jobs:
       WINDOWS: ${{ needs.windows.result }}
       CORE: ${{ needs.core.result }}
       MACOS: ${{ needs.macos.result }}
+      IOS: ${{ needs.ios.result }}
+      ANDROID: ${{ needs.android.result }}
       EXPECT_WINDOWS: ${{ needs.repository.outputs.windows }}
       EXPECT_CORE: ${{ needs.repository.outputs.core }}
       EXPECT_MACOS: ${{ needs.repository.outputs.macos }}
+      EXPECT_IOS: ${{ needs.repository.outputs.ios }}
+      EXPECT_ANDROID: ${{ needs.repository.outputs.android }}
     steps:
       - name: Report and enforce expected results
         run: |
@@ -117,7 +168,8 @@ jobs:
           import os
 
           checks = {"REPOSITORY": "true", "WINDOWS": os.environ["EXPECT_WINDOWS"],
-                    "CORE": os.environ["EXPECT_CORE"], "MACOS": os.environ["EXPECT_MACOS"]}
+                    "CORE": os.environ["EXPECT_CORE"], "MACOS": os.environ["EXPECT_MACOS"],
+                    "IOS": os.environ["EXPECT_IOS"], "ANDROID": os.environ["EXPECT_ANDROID"]}
           passed = True
           with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as summary:
               print("| Check | Expected | Result |\n|---|---|---|", file=summary)

@@ -68,11 +68,16 @@ shared = workflow or any(
 all_builds = event in {"schedule", "workflow_dispatch", "merge_group"}
 windows = shared or all_builds or event == "push" or any(path.startswith("proj.win32/") for path in changed)
 core = all_builds or event == "push" or workflow or any(
-    path == "CMakeLists.txt" or path.startswith(("Classes/core/", "tests/")) for path in changed
+    path == "CMakeLists.txt" or path.startswith(("Classes/core/", "Classes/network/", "tests/")) for path in changed
 )
+apple_shared = any(path.startswith("proj.ios_mac/") and not path.startswith(
+    ("proj.ios_mac/mac/", "proj.ios_mac/ios/")) for path in changed)
 macos = all_builds or (event == "pull_request" and (
-    shared or any(path.startswith("proj.ios_mac/mac/") for path in changed)
+    shared or apple_shared or any(path.startswith("proj.ios_mac/mac/") for path in changed)
 ))
+ios = all_builds or shared or apple_shared or any(path.startswith("proj.ios_mac/ios/") for path in changed)
+android = all_builds or shared or any(path.startswith("proj.android/") for path in changed)
 with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as output:
-    for name, needed in {"workflow": workflow, "windows": windows, "core": core, "macos": macos}.items():
+    for name, needed in {"workflow": workflow, "windows": windows, "core": core, "macos": macos,
+                         "ios": ios, "android": android}.items():
         print(f"{name}={str(needed).lower()}", file=output)
