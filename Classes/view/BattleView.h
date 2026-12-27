@@ -104,6 +104,7 @@ class BattleView : public cocos2d::Node {
     int hotfixCount = 0;
     bool training = false;
     bool resultAvailable = false;
+    bool endingTurn = false;
     bool playerDied = false;
     std::function<void(bool,int)> onFinished;
     std::function<void(const std::string&)> onChanged;
@@ -305,6 +306,7 @@ class BattleView : public cocos2d::Node {
             [this,&battle]{
                 if (!idle() || pendingCard>=0 || battle.isOver() || hotfixCount<=0) return;
                 if (!battle.useHotfix()) return;
+                sound::play(sound::EffectEnum::HEAL);
                 --hotfixCount;
                 if (onHotfixUsed) onHotfixUsed();
                 persist(battle);
@@ -611,6 +613,7 @@ class BattleView : public cocos2d::Node {
 
     void cancelSelection(Battle& battle) {
         if (!animations.empty() || overlay) return;
+        sound::play(sound::EffectEnum::BACK);
         pendingCard=-1;
         dismissHint();
         refresh(battle);
@@ -686,6 +689,7 @@ class BattleView : public cocos2d::Node {
             previous.push_back({&foe,foe.getHealth(),foe.getBlock()});
         }
         if (!battle.tryPlayCard(index,selectedTarget,choice)) {
+            sound::play(sound::EffectEnum::DENY);
             pendingCard=-1;refresh(battle);return;
         }
         pendingCard=-1;
@@ -724,6 +728,8 @@ class BattleView : public cocos2d::Node {
             return;
         }
         endTurnButton->setTitleText("敌方回合");
+        endingTurn = true;
+        sound::play(sound::EffectEnum::TURN);
         battle.endTurn();
         persist(battle);
         for (const auto& receipt: battle.getLastEnemyActions()) {
@@ -773,9 +779,12 @@ class BattleView : public cocos2d::Node {
         unfinishedActions=1+static_cast<int>(current.reactions.size());
         auto actor=current.actor;
         const auto action=current.action;
+        if (action=="attack") sound::play(sound::EffectEnum::CAST);
+        if (action=="skill") sound::play(sound::EffectEnum::SPELL);
         if (actor!=roleSprite && action=="skill") showEffect("noise-burst",actor->getPosition());
         const auto& loss=current.selfLoss;
         if (loss.healthLost>0 || loss.blockLost>0) {
+            sound::play(loss.healthLost>0 ? sound::EffectEnum::HIT : sound::EffectEnum::SHIELD);
             showPlayerHealth(battle,loss.healthAfter,loss.blockAfter);
             if (loss.healthLost>0)
                 floatingText(actor->getPosition()+cocos2d::Vec2(0,125),
@@ -811,8 +820,13 @@ class BattleView : public cocos2d::Node {
         if (animations.empty() || animations.front().impactStarted) return;
         auto& current=animations.front();
         current.impactStarted=true;
+        // 一次群攻只在首个投射物抵达时发声。任一目标扣血便用命中声。
+        const bool damaged = std::any_of(current.reactions.begin(), current.reactions.end(),
+                                         [](const Reaction& reaction) { return reaction.healthLost > 0; });
         for (const auto& reaction:current.reactions) {
-            auto hit=[this,&battle,reaction]{
+            const bool first = &reaction == &current.reactions.front();
+            auto hit=[this,&battle,reaction,damaged,first]{
+                if (first) sound::play(damaged ? sound::EffectEnum::HIT : sound::EffectEnum::SHIELD);
                 showEffect(reaction.blockLost>0 && reaction.healthLost==0?"cache-shield":"token-hit",
                            reaction.target->getPosition());
                 if (reaction.healthLost>0)
@@ -887,6 +901,10 @@ class BattleView : public cocos2d::Node {
             }
         }
         if (!animations.empty()) {playNext(battle);return;}
+        if (battle.isOver())
+            sound::play(battle.getPlayer().isAlive() ? sound::EffectEnum::WIN : sound::EffectEnum::LOSS);
+        else if (endingTurn) sound::play(sound::EffectEnum::PAPER);
+        endingTurn = false;
         refresh(battle);
         if (!battle.isOver() && battle.getPlayer().hasBuff(BuffTypeEnum::DAZE) &&
             battle.getCardsPlayedThisTurn()>=Battle::DAZE_CARD_LIMIT) finishTurn(battle);
@@ -962,15 +980,16 @@ class BattleView : public cocos2d::Node {
         if (!idle() || pendingCard>=0) return;
         dismissHint();
         overlay = TOOLKITS::addOverlay(*this);
-        TOOLKITS::addPanel(*overlay,{960,530},{650,474});
-        TOOLKITS::addHeading(*overlay,"暂停",{960,755},490,90);
-        TOOLKITS::addButton(*overlay,"继续战斗",{960,597},{452,74},[this,&battle]{closeOverlay(battle);},
+        TOOLKITS::addPanel(*overlay,{960,538},{1140,694});
+        TOOLKITS::addHeading(*overlay,"暂停",{960,874},490,90);
+        sound::addControls(*overlay, 683);
+        TOOLKITS::addButton(*overlay,"继续战斗",{960,498},{452,82},[this,&battle]{closeOverlay(battle);},
                              32,TOOLKITS::ButtonStyleEnum::PRIMARY);
-        TOOLKITS::addButton(*overlay,"战斗记录",{960,495},{452,74},[this,&battle]{
+        TOOLKITS::addButton(*overlay,"战斗记录",{960,396},{452,82},[this,&battle]{
             closeOverlay(battle);
             showLog(battle);
         });
-        TOOLKITS::addButton(*overlay,training ? "退出训练（不保存）" : "保存并返回标题",{960,393},{452,74},[this,&battle]{
+        TOOLKITS::addButton(*overlay,training ? "退出训练（不保存）" : "保存并返回标题",{960,294},{452,82},[this,&battle]{
             if (!returnToTitle) return;
             persist(battle);
             returnToTitle();

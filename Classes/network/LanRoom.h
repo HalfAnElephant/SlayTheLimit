@@ -28,6 +28,11 @@ struct TouchInput {
     int y;
 };
 
+struct FrameSound {
+    unsigned music = 0;
+    unsigned effects = 0;
+};
+
 // 所有套接字均为非阻塞。每帧轮询一次，不在网络回调中操作场景。
 class LanRoom {
 public:
@@ -46,10 +51,10 @@ public:
     void suspend();
 
     bool canSendFrame() const;
-    void sendFrame(unsigned revision, std::string_view jpeg);
+    void sendFrame(unsigned revision, std::string_view jpeg, FrameSound sound = {});
     void sendTouch(TouchInput input);
     bool takeTouch(TouchInput& input);
-    bool takeFrame(unsigned& revision, std::string& jpeg);
+    bool takeFrame(unsigned& revision, std::string& jpeg, FrameSound& sound);
 
     bool isHost() const { return listener != INVALID; }
     PhaseEnum getPhase() const { return phase; }
@@ -72,6 +77,7 @@ private:
     std::string token, peer, message, incoming, outgoing, frame;
     std::size_t sent = 0;
     unsigned frameRevision = 0;
+    FrameSound frameSound;
     TouchInput touch{};
     bool hasFrame = false;
     bool awaitingFrameAck = false;

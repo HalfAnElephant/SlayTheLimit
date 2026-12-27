@@ -34,6 +34,7 @@ public:
     bool init() override {
         if (!Scene::init()) return false;
         setName("mirrorChallenge");
+        setOnEnterCallback([] { sound::playMusic(sound::MusicEnum::MIRROR); });
         assert(expected({0, 4, 2}, 0, 1) == 4);
         assert(expected({0, 4, 2}, 1, 0) == 2);
         assert(expected({0, 4, 2}, 2, 0) == 2);
@@ -158,6 +159,7 @@ private:
     void highlight(int index) {
         if (index == lit) return;
         lit = index;
+        if (index >= 0 && phase == PhaseEnum::WATCH) playNote(index);
         const bool reduced = reducedMotion();
         for (int i = 0; i < 6; ++i) {
             tiles[i]->setTitleText(i == index ? std::string("◆  ") + SYMBOLS[i] + "  ◆" : SYMBOLS[i]);
@@ -166,6 +168,11 @@ private:
             tiles[i]->setOpacity(i == index || phase == PhaseEnum::INPUT ? 255 : 175);
             tiles[i]->setScale(!reduced && i == index ? 1.06f : 1.f);
         }
+    }
+
+    void playNote(int index) {
+        auto first = static_cast<unsigned>(sound::EffectEnum::NOTE_1);
+        sound::play(static_cast<sound::EffectEnum>(first + index));
     }
 
     void updateStatus() {
@@ -177,6 +184,7 @@ private:
     void failAttempt(const char* reason) {
         --quota;
         if (quota == 0) { result(false); return; }
+        sound::play(sound::EffectEnum::DENY);
         step = 0;
         phase = PhaseEnum::WATCH;
         elapsed = -1.f;
@@ -190,6 +198,7 @@ private:
     void press(int index) {
         if (phase != PhaseEnum::INPUT) return;
         if (index != expected(sequence, role, step)) { failAttempt("镜像不匹配"); return; }
+        playNote(index);
         highlight(index);
         feedbackLeft = .25f;
         ++step;
@@ -239,6 +248,7 @@ private:
     }
 
     void result(bool won) {
+        sound::play(won ? sound::EffectEnum::WIN : sound::EffectEnum::LOSS);
         phase = PhaseEnum::RESULT;
         base(won ? "镜像回廊 · 同步完成" : "镜像回廊 · 实例失步");
         auto panel = addPanel(*this, {960, 535}, {1250, 650});

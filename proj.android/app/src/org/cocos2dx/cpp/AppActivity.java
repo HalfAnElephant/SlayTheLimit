@@ -39,6 +39,7 @@ public class AppActivity extends Cocos2dxActivity {
         super.setEnableVirtualButton(false);
         super.onCreate(savedInstanceState);
         if (!isTaskRoot()) return;
+        setEnableAudioFocusGain(true);
         getGLSurfaceView().setMultipleTouchEnabled(false);
         getGLSurfaceView().setKeepScreenOn(true);
         mFrameLayout.setBackgroundColor(0xff101e31);

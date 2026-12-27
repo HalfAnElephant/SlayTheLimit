@@ -100,6 +100,7 @@ void LanRoom::disconnect() {
     outgoing.clear();
     sent = 0;
     frame.clear();
+    frameSound = {};
     hasFrame = awaitingFrameAck = false;
     touch = {};
     peer.clear();
@@ -257,17 +258,20 @@ bool LanRoom::canSendFrame() const {
     return isHost() && phase == PhaseEnum::PLAYING && outgoing.empty() && !awaitingFrameAck;
 }
 
-void LanRoom::sendFrame(unsigned revision, std::string_view jpeg) {
+void LanRoom::sendFrame(unsigned revision, std::string_view jpeg, FrameSound sound) {
     if (!canSendFrame() || jpeg.size() > MAX_FRAME || (revision == 0) != jpeg.empty()) return;
+    if (revision) send('S', sound.music, sound.effects);
+    if (connection == INVALID) return;
     awaitingFrameAck = true;
     frameDeadline = Clock::now() + 7s;
     send('F', revision, static_cast<unsigned>(jpeg.size()), jpeg);
 }
 
-bool LanRoom::takeFrame(unsigned& revision, std::string& jpeg) {
+bool LanRoom::takeFrame(unsigned& revision, std::string& jpeg, FrameSound& sound) {
     if (!hasFrame) return false;
     revision = frameRevision;
     jpeg = std::move(frame);
+    sound = std::exchange(frameSound, FrameSound{});
     hasFrame = false;
     send('A');
     return phase == PhaseEnum::PLAYING;
@@ -336,6 +340,8 @@ bool LanRoom::readMessage(Clock::time_point now) {
         reserved = false;
         phase = PhaseEnum::PLAYING;
         message.clear();
+    } else if (type == 'S' && !isHost() && phase == PhaseEnum::PLAYING) {
+        frameSound = {revision, value};
     } else if (type == 'F' && !hasFrame) {
         frame.assign(incoming, HEADER, size);
         frameRevision = revision;

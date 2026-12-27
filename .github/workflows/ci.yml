@@ -92,6 +92,9 @@ jobs:
           test -x "$app/MacOS/SlayTheLimit"
           test -f "$app/Resources/hud/heart.png"
           test -f "$app/Resources/characters/DeepSeek/sheets/animations.plist"
+          test -s "$app/Resources/opening/letter.png"
+          test -s "$app/Resources/audio/opening.mp3"
+          test -s "$app/Resources/audio/hit.mp3"
 
   gate:
     name: CI Gate

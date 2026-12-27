@@ -121,6 +121,8 @@ list(APPEND GAME_SOURCE
      Classes/view/Coop.cpp
      Classes/view/LanLobby.cpp
      Classes/view/SharedGame.cpp
+     Classes/view/Sound.cpp
+     Classes/view/Opening.cpp
      Classes/view/MirrorChallenge.cpp
      Classes/view/SceneSwitch.cpp
      Classes/save/SaveData.cpp
@@ -181,6 +183,8 @@ list(APPEND GAME_HEADER
      Classes/network/LanRoom.h
      Classes/view/Coop.h
      Classes/view/SharedGame.h
+     Classes/view/Sound.h
+     Classes/view/Opening.h
      Classes/view/MirrorChallenge.h
      Classes/view/SceneSwitch.h
      Classes/components/BaseTopbar.h

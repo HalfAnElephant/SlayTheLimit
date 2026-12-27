@@ -31,10 +31,15 @@ class CardButton : public cocos2d::ui::Button {
         // Disabled cards still swallow touches so the card underneath cannot fire.
         auto owner = button.get();
         TOOLKITS::tapOrInspect(*owner, [owner, onCardClicked, handIndex, type = card.type] {
-            if (owner->playable && onCardClicked) onCardClicked(handIndex, type);
+            if (!owner->playable) { sound::play(sound::EffectEnum::DENY); return; }
+            if (onCardClicked) {
+                sound::play(sound::EffectEnum::PAPER);
+                onCardClicked(handIndex, type);
+            }
         }, [owner, &card, currentCost, description] {
             auto scene = owner->getScene();
             if (!scene || scene->getChildByName("cardPreview")) return;
+            sound::play(sound::EffectEnum::PAPER);
             auto layer = TOOLKITS::addOverlay(*scene, 195);
             layer->setName("cardPreview");
             layer->setLocalZOrder(500);

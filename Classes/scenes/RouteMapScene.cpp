@@ -172,6 +172,7 @@ bool RouteMapScene::init() {
             }
         });
         item->addClickEventListener([this, kind, toggleLegend](Ref*) {
+            sound::play(sound::EffectEnum::TAP);
             int first = -1;
             for (int id = 0; id < static_cast<int>(roomButtons.size()); ++id) {
                 if (!roomButtons[id] || displayed(id) != kind) continue;
@@ -257,6 +258,7 @@ bool RouteMapScene::init() {
 
 void RouteMapScene::onEnter() {
     Scene::onEnter();
+    if (!preview && !(resume && run.position == Position::BATTLE)) sound::playMusic(sound::MusicEnum::JOURNEY);
     fadeIn(this);
     if (resume) {
         resume = false;
@@ -312,6 +314,7 @@ void RouteMapScene::buildMap() {
         button->setPosition(roomPosition(id, run.seed ^ (0x85ebca6bu * run.chapter), map));
         button->setPropagateTouchEvents(true);
         auto inspect = [this, button] {
+            sound::play(sound::EffectEnum::TAP);
             updateHover(button->getTouchBeganPosition());
             unschedule("roomHint");
             scheduleOnce([this](float) { updateHover(mouse.getCursor()); }, 3.f, "roomHint");
@@ -434,6 +437,7 @@ void RouteMapScene::focusCurrentFloor(bool animated) { focusNode(current(), anim
 
 void RouteMapScene::enterRoom(int id) {
     if (modal || preview || finished || !run.enter(id, map)) return;
+    sound::play(sound::EffectEnum::TURN);
     unschedule("roomHint");
     if (map.room(id).kind == Kind::UNKNOWN) {
         const auto icon = roomIcon(displayed(id)).icon;
@@ -598,6 +602,7 @@ void RouteMapScene::openShop() {
             return;
         }
         if (!run.buy(slot)) return;
+        sound::play(sound::EffectEnum::COIN);
         saveGame();
         closeModal();
         paintMap();
@@ -636,6 +641,7 @@ void RouteMapScene::openRest() {
     if (amount > 0)
         options.emplace_back("休息  ·  恢复 " + std::to_string(amount) + " 额度", [this, amount] {
             run.health += amount;
+            sound::play(sound::EffectEnum::HEAL);
             completeRoom();
         });
     if (std::any_of(run.deck.begin(), run.deck.end(), [](auto id) { return upgradeCard(id) != id; }))
@@ -676,11 +682,15 @@ void RouteMapScene::openDeck(DeckActionEnum action, int page) {
                 [this, remove, index, improved] {
                     closeModal();
                     if (remove) {
-                        if (run.buy(4, index)) saveGame();
+                        if (run.buy(4, index)) {
+                            sound::play(sound::EffectEnum::COIN);
+                            saveGame();
+                        }
                         paintMap();
                         openShop();
                     } else {
                         run.deck[index] = improved;
+                        sound::play(sound::EffectEnum::REWARD);
                         completeRoom();
                     }
                 });
@@ -714,6 +724,7 @@ void RouteMapScene::showBattleReward() {
         auto take = [this, id = cards[i]] {
             if (run.position != Position::REWARD) return;
             run.deck.push_back(id);
+            sound::play(sound::EffectEnum::REWARD);
             closeModal();
             completeRoom();
         };
@@ -735,6 +746,7 @@ void RouteMapScene::chapterReward() {
     auto advance = [this, rewardChapter](bool listen) {
         if (finished || run.chapter != rewardChapter) return;
         run.fragments |= 1 << run.chapter;
+        sound::play(sound::EffectEnum::REWARD);
         if (listen) run.stories |= 1 << run.chapter;
         if (run.chapter == 2) {
             run.beginChapter(3);

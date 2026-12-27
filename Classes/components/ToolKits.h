@@ -2,6 +2,7 @@
 
 #include "cocos2d.h"
 #include "HoverListener.h"
+#include "view/Sound.h"
 #include <memory>
 #include <string_view>
 #include <algorithm>
@@ -105,6 +106,7 @@ inline void onEscape(Node& node, std::function<void()> close) {
     keyboard->onKeyPressed = [close](EventKeyboard::KeyCode key, Event* event) {
         if (key != EventKeyboard::KeyCode::KEY_ESCAPE) return;
         event->stopPropagation();
+        sound::play(sound::EffectEnum::BACK);
         close();
     };
     node.getEventDispatcher()->addEventListenerWithSceneGraphPriority(keyboard, &node);
@@ -121,6 +123,7 @@ inline void onAdvance(Node& node, std::function<void()> advance) {
         using Key = EventKeyboard::KeyCode;
         if (key != Key::KEY_SPACE && key != Key::KEY_ENTER && key != Key::KEY_RIGHT_ARROW) return;
         event->stopPropagation();
+        sound::play(sound::EffectEnum::TAP);
         advance();
     };
     node.getEventDispatcher()->addEventListenerWithSceneGraphPriority(keyboard, &node);
@@ -229,6 +232,11 @@ inline ui::Button* addButton(Node& parent,
     title->setAlignment(TextHAlignment::CENTER, TextVAlignment::CENTER);
     title->setOverflow(Label::Overflow::SHRINK);
 
+    // 若调用方替换点击回调，仍在有效松手时反馈。滑出按钮取消时不响。
+    button->addTouchEventListener([style](Ref*, ui::Widget::TouchEventType event) {
+        if (event == ui::Widget::TouchEventType::ENDED)
+            sound::play(style == ButtonStyleEnum::BACK ? sound::EffectEnum::BACK : sound::EffectEnum::TAP);
+    });
     button->addClickEventListener([action](Ref*) { action(); });
     parent.addChild(button);
     hover(*button, [button, primary] {
@@ -301,7 +309,10 @@ inline ui::Button* iconButton(Node& parent, const char* file, Vec2 center, float
     button->setPosition(center);
     button->setCascadeOpacityEnabled(true);
     TOOLKITS::addArt(*button, file, {hitSize/2,hitSize/2}, {size,size});
-    button->addClickEventListener([click](Ref*) { if (click) click(); });
+    if (click) button->addClickEventListener([click](Ref*) {
+        sound::play(sound::EffectEnum::TAP);
+        click();
+    });
     parent.addChild(button,25);
     return button;
 }

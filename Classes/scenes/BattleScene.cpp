@@ -192,7 +192,8 @@ bool BattleScene::init() {
 
 void BattleScene::onEnter() {
     Scene::onEnter();
-
+    sound::playMusic(chapter == BattleChapterEnum::ROOT_KERNEL ?
+                     sound::MusicEnum::TOWER : sound::MusicEnum::BATTLE);
 }
 
 void BattleScene::menuCloseCallback(Ref* sender) {

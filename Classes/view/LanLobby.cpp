@@ -171,6 +171,8 @@ void hostPanel(Scene& scene, Node& layer) {
 
 void render(Scene& scene) {
     syncDiscovery();
+    if (shown == Phase::PLAYING && !room.isHost() && room.getPhase() != Phase::PLAYING)
+        sound::playMusic(sound::MusicEnum::TITLE);
     shown = room.getPhase();
     directory = getDirectory();
     if (auto old = scene.getChildByName("lanLobby")) old->removeFromParent();
@@ -214,6 +216,13 @@ void update(float) {
     lastScene = scene;
     room.poll();
     auto phase = room.getPhase();
+    static Phase lastPhase = Phase::IDLE;
+    if (phase != lastPhase) {
+        if (phase == Phase::PENDING && room.isHost()) sound::play(sound::EffectEnum::REQUEST);
+        if (phase == Phase::PLAYING) sound::play(sound::EffectEnum::REWARD);
+        if (phase == Phase::RECONNECTING && lastPhase == Phase::PLAYING) sound::play(sound::EffectEnum::DENY);
+        lastPhase = phase;
+    }
     if (streaming != (phase == Phase::PLAYING)) {
         resetStream();
         streaming = !streaming;

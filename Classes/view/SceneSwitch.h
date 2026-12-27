@@ -7,7 +7,7 @@
 class SceneSwitch {
 public:
 
-    static cocos2d::Scene* createScene();
+    static cocos2d::Scene* createScene(bool firstLaunch = false);
 
 };
 

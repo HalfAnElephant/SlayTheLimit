@@ -71,16 +71,22 @@ void checkRoom() {
 
     unsigned revision = 1;
     std::string data;
+    FrameSound sound;
     host.sendFrame(0, {});
-    until(host, guest, [&] { return guest.takeFrame(revision, data); });
+    until(host, guest, [&] { return guest.takeFrame(revision, data, sound); });
     assert(revision == 0 && data.empty());
     until(host, guest, playing);
     std::string frame(800000, '\0');
     frame.back() = 'x';
-    host.sendFrame(7, frame);
+    host.sendFrame(7, frame, {3, 0x10002});
     assert(!host.canSendFrame());
-    until(host, guest, [&] { return guest.takeFrame(revision, data); });
+    until(host, guest, [&] { return guest.takeFrame(revision, data, sound); });
     assert(revision == 7 && data == frame);
+    assert(sound.music == 3 && sound.effects == 0x10002);
+    until(host, guest, playing);
+    host.sendFrame(8, "fresh");
+    until(host, guest, [&] { return guest.takeFrame(revision, data, sound); });
+    assert(revision == 8 && data == "fresh" && sound.music == 0 && sound.effects == 0);
     guest.sendTouch({'D', 7, 1920, 0});
     guest.sendTouch({'K', 7, 0, 0});
     for (char action : {'D', 'M', 'U'}) {

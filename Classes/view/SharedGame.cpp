@@ -27,6 +27,7 @@ Scene* previous = nullptr;
 
 struct Capture {
     unsigned revision;
+    FrameSound sound;
     int width = 0, height = 0;
     Pixels pixels;
     std::atomic_bool ready = false;
@@ -60,6 +61,7 @@ void capture() {
     static CaptureScreenCallbackCommand command;
     pending = std::make_shared<Capture>();
     pending->revision = revision;
+    pending->sound = sound::takeFrameSound();
     command.init(std::numeric_limits<float>::max());
     // Metal 在 GPU 完成回调中交付像素，不能在该线程触碰场景或网络会话。
     command.func = [target = std::weak_ptr<Capture>(pending)](const unsigned char* data, int width, int height) {
@@ -81,12 +83,12 @@ void encode(LanRoom& room) {
     coding = true;
     auto jpeg = std::make_shared<std::string>();
     AsyncTaskPool::getInstance()->enqueue(AsyncTaskPool::TaskType::TASK_NETWORK,
-        [&room, jpeg, id = revision, session = stream](void*) {
+        [&room, jpeg, id = revision, cues = source->sound, session = stream](void*) {
             if (session != stream) return;
             coding = false;
             if (id != revision || jpeg->empty() || !room.canSendFrame() ||
                 !previous || previous != Director::getInstance()->getRunningScene() || previous->getChildByName("lanLobby")) return;
-            room.sendFrame(id, *jpeg);
+            room.sendFrame(id, *jpeg, cues);
             published = id;
             lastFrame = Clock::now();
         }, nullptr, [source, jpeg] {
@@ -138,6 +140,7 @@ void watchLocalInput() {
 
 void resetStream() {
     ++stream;
+    sound::takeFrameSound();
     cancelPress();
     pending.reset();
     coding = false;
@@ -166,6 +169,7 @@ void updateHost(LanRoom& room, Scene& scene, bool playable) {
         }
     }
     if (!playable) {
+        sound::takeFrameSound();
         if (published || coding) resetStream();
         pending.reset();
         if (room.canSendFrame() && now - lastFrame > 500ms) {
@@ -209,8 +213,17 @@ void showGuestScreen(LanRoom& room, Node& layer) {
     });
     TOOLKITS::addLabel(layer, "房间 " + std::to_string(room.getRoom().id) + "    /    队友", 33,
                        {110, 1032}, {255, 231, 171, 255});
-    auto status = TOOLKITS::addLabel(layer, "", 30, {960, 1032}, Color4B::WHITE, true);
+    auto status = TOOLKITS::addLabel(layer, "", 29, {878, 1032}, Color4B::WHITE, true);
     status->setName("link");
+    TOOLKITS::addButton(layer, "音量", {1362, 1030}, {184, 84}, [&layer] {
+        auto overlay = TOOLKITS::addOverlay(layer);
+        TOOLKITS::addPanel(*overlay, {960, 538}, {1130, 530});
+        TOOLKITS::addHeading(*overlay, "本机音量", {960, 798});
+        sound::addControls(*overlay, 577);
+        auto close = [overlay] { overlay->removeFromParent(); };
+        TOOLKITS::addButton(*overlay, "返回", {960, 371}, {340, 80}, close);
+        TOOLKITS::onEscape(*overlay, close);
+    }, 30, TOOLKITS::ButtonStyleEnum::BACK);
 }
 
 void updateGuest(LanRoom& room, Node& layer) {
@@ -221,8 +234,10 @@ void updateGuest(LanRoom& room, Node& layer) {
         "画面更新中，操作已暂停" : "已连接    ·    轻触操作，长按看牌，拖动浏览");
     std::string jpeg;
     unsigned id;
-    if (coding || !room.takeFrame(id, jpeg)) return;
+    FrameSound cues;
+    if (coding || !room.takeFrame(id, jpeg, cues)) return;
     if (id == 0) {
+        sound::playMusic(sound::MusicEnum::TITLE);
         displayed = 0;
         if (auto image = screen->getChildByName("picture")) image->setVisible(false);
         auto hint = static_cast<Label*>(screen->getChildByName("waiting"));
@@ -233,7 +248,7 @@ void updateGuest(LanRoom& room, Node& layer) {
     coding = true;
     auto pixels = std::make_shared<Pixels>();
     AsyncTaskPool::getInstance()->enqueue(AsyncTaskPool::TaskType::TASK_NETWORK,
-        [session = stream, pixels, id](void*) {
+        [session = stream, pixels, id, cues](void*) {
             if (session != stream) return;
             coding = false;
             auto scene = Director::getInstance()->getRunningScene();
@@ -249,6 +264,7 @@ void updateGuest(LanRoom& room, Node& layer) {
                 return;
             }
             drawFrame(*screen, *pixels, id);
+            sound::playFrameSound(cues);
         }, nullptr, [pixels, jpeg = std::move(jpeg)] {
             *pixels = expandFrame(jpeg);
         });

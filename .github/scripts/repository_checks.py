@@ -41,7 +41,7 @@ for path in sorted((registered - project_sources) | unregistered):
 for path in sorted(project_sources):
     source = Path(path).read_text(encoding="utf-8-sig")
     code = CPP_LITERAL_OR_COMMENT.sub(lambda match: match["literal"] or " ", source)
-    for resource in re.findall(r'"((?:backgrounds|cards|cg|characters|effects|fonts|hud)/[^"\n]+\.[a-zA-Z0-9]+)"', code):
+    for resource in re.findall(r'"(audio/[^"\n]+\.mp3|(?:backgrounds|cards|cg|characters|effects|fonts|hud|opening)/[^"\n]+\.[a-zA-Z0-9]+)"', code):
         if f"Resources/{resource}" not in tracked:
             errors.append(f"{path}: missing resource or case mismatch: {resource}")
 

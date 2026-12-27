@@ -1,6 +1,7 @@
 ﻿#include "view/SceneSwitch.h"
 #include "view/Coop.h"
 #include "view/MirrorChallenge.h"
+#include "view/Opening.h"
 
 #include "components/AnimatedRoleSprite.h"
 #include "components/ConfirmDialog.h"
@@ -225,8 +226,8 @@ void showBrowserRoom(Scene& scene) {
 
 void settings(Scene& scene) {
     auto overlay = addOverlay(scene);
-    addPanel(*overlay, {960, 533}, {1160, 664});
-    addHeading(*overlay, "设置与操作", {960, 865});
+    addPanel(*overlay, {960, 527}, {1210, 830});
+    addHeading(*overlay, "设置与操作", {960, 929});
     constexpr std::array icons = {"hud/battle/map.png", "hud/battle/attack.png", "hud/battle/draw.png"};
 #ifdef CC_PLATFORM_MOBILE
     constexpr std::array tips = {
@@ -240,17 +241,18 @@ void settings(Scene& scene) {
         "查看    M 路线，C 牌组，A 抽牌，D 弃牌，X 消耗，L 记录。"};
 #endif
     for (int i = 0; i < 3; ++i) {
-        const float y = 737 - 93 * i;
-        addArt(*overlay, icons[i], {504, y}, {63, 63});
-        addLabel(*overlay, tips[i], 30, {566, y}, TEXT_COLOR);
+        const float y = 817 - 79 * i;
+        addArt(*overlay, icons[i], {480, y}, {59, 59});
+        addLabel(*overlay, tips[i], 30, {551, y}, TEXT_COLOR);
     }
+    sound::addControls(*overlay, 500);
     auto defaults = UserDefault::getInstance();
     if (defaults) {
         const auto caption = [defaults] {
             return defaults->getBoolForKey("reduceMotion", false)
-                ? "面板动效    关" : "面板动效    开";
+                ? "减弱动态效果    开" : "减弱动态效果    关";
         };
-        auto toggle = addButton(*overlay, caption(), {960, 417}, {530, 82}, [] {});
+        auto toggle = addButton(*overlay, caption(), {960, 336}, {530, 82}, [] {});
         toggle->addClickEventListener([defaults, caption, toggle](Ref*) {
             defaults->setBoolForKey("reduceMotion", !defaults->getBoolForKey("reduceMotion", false));
             defaults->flush();
@@ -258,12 +260,12 @@ void settings(Scene& scene) {
         });
     }
     const auto close = [overlay] { overlay->removeFromParent(); };
-    addButton(*overlay, "返回", {960, 282}, {355, 77}, close, 32, ButtonStyleEnum::BACK);
+    addButton(*overlay, "返回", {960, 215}, {355, 81}, close, 32, ButtonStyleEnum::BACK);
     onEscape(*overlay, close);
 }
 }  // namespace
 
-Scene* SceneSwitch::createScene() {
+Scene* SceneSwitch::createScene(bool firstLaunch) {
     auto scene = Scene::create();
     addBackground(*scene, "backgrounds/cover.png");
     auto shade = LayerGradient::create({7, 20, 48, 0}, {7, 20, 48, 180});
@@ -298,7 +300,8 @@ Scene* SceneSwitch::createScene() {
         if (auto challenge = createMirrorChallenge())
             Director::getInstance()->replaceScene(challenge);
     });
-    shortcut("ui/book.png", "剧情序章", 1340, [scene] { showPrologue(*scene); });
+    auto opening = [scene] { showOpening(*scene, [scene] { showPrologue(*scene); }); };
+    shortcut("ui/book.png", "开场影片", 1340, opening);
     shortcut("ui/compass.png", "新手训练", 1690, [scene] { showTutorial(*scene); });
     SaveData data;
     const auto status = SaveStore::status(data);
@@ -357,6 +360,17 @@ Scene* SceneSwitch::createScene() {
     decorate(addButton(*scene, "退出游戏", {x, 139}, size, [] { Director::getInstance()->end(); },
                        32, ButtonStyleEnum::BACK), "ui/exit.png");
 #endif
-    fadeIn(scene);
+    auto prefs = UserDefault::getInstance();
+    bool firstVisit = firstLaunch && !hosting && prefs && !prefs->getBoolForKey("openingSeen", false);
+    if (firstVisit && status == SaveStatusEnum::MISSING) {
+        opening();
+    } else {
+        if (firstVisit && status != SaveStatusEnum::UNAVAILABLE) {
+            prefs->setBoolForKey("openingSeen", true);
+            prefs->flush();
+        }
+        sound::playMusic(sound::MusicEnum::TITLE);
+        fadeIn(scene);
+    }
     return scene;
 }
