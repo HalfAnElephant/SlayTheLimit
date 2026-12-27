@@ -2,11 +2,13 @@
 
 #include "cocos2d.h"
 #include "HoverListener.h"
+#include "view/Sound.h"
 #include <memory>
 #include <string_view>
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <cstdint>
 #include "ui/CocosGUI.h"
 USING_NS_CC;
 
@@ -58,7 +60,7 @@ inline Node* addPanel(Node& parent, Vec2 center, Size size) {
     return panel;
 }
 
-inline ui::Layout* addOverlay(Node& parent, GLubyte opacity = 141) {
+inline ui::Layout* addOverlay(Node& parent, std::uint8_t opacity = 141) {
     auto layer = ui::Layout::create();
     layer->setContentSize(parent.getContentSize());
     layer->setTouchEnabled(true);
@@ -80,11 +82,40 @@ inline void hover(Node& node, std::function<void()> enter,
     node.setOnExitCallback([listener, previous] { if (previous) previous(); });
 }
 
+// 没有鼠标的设备也可查看详情。长按、拖动和系统取消都不触发短按。
+inline void tapOrInspect(ui::Widget& widget, std::function<void()> tap,
+                         std::function<void()> inspect) {
+    widget.addTouchEventListener([&widget, tap, inspect](Ref*, ui::Widget::TouchEventType event) {
+        using Type = ui::Widget::TouchEventType;
+        if (event == Type::BEGAN) {
+            widget.scheduleOnce([&widget, inspect](float) {
+                if (widget.isHighlighted()) inspect();
+            }, .36f, "inspect");
+        } else if (event == Type::MOVED) {
+            if (widget.getTouchBeganPosition().distance(widget.getTouchMovePosition()) > 24)
+                widget.unschedule("inspect");
+        } else {
+            bool clicked = event == Type::ENDED && widget.isScheduled("inspect");
+            widget.unschedule("inspect");
+            if (clicked) tap();
+        }
+    });
+}
+
+inline void blockGameShortcuts(Node& layer) {
+    auto keys = EventListenerKeyboard::create();
+    keys->onKeyPressed = [](EventKeyboard::KeyCode key, Event* event) {
+        if (key != EventKeyboard::KeyCode::KEY_ESCAPE) event->stopPropagation();
+    };
+    layer.getEventDispatcher()->addEventListenerWithSceneGraphPriority(keys, &layer);
+}
+
 inline void onEscape(Node& node, std::function<void()> close) {
     auto keyboard = EventListenerKeyboard::create();
     keyboard->onKeyPressed = [close](EventKeyboard::KeyCode key, Event* event) {
         if (key != EventKeyboard::KeyCode::KEY_ESCAPE) return;
         event->stopPropagation();
+        sound::play(sound::EffectEnum::BACK);
         close();
     };
     node.getEventDispatcher()->addEventListenerWithSceneGraphPriority(keyboard, &node);
@@ -101,6 +132,7 @@ inline void onAdvance(Node& node, std::function<void()> advance) {
         using Key = EventKeyboard::KeyCode;
         if (key != Key::KEY_SPACE && key != Key::KEY_ENTER && key != Key::KEY_RIGHT_ARROW) return;
         event->stopPropagation();
+        sound::play(sound::EffectEnum::TAP);
         advance();
     };
     node.getEventDispatcher()->addEventListenerWithSceneGraphPriority(keyboard, &node);
@@ -209,6 +241,11 @@ inline ui::Button* addButton(Node& parent,
     title->setAlignment(TextHAlignment::CENTER, TextVAlignment::CENTER);
     title->setOverflow(Label::Overflow::SHRINK);
 
+    // 若调用方替换点击回调，仍在有效松手时反馈。滑出按钮取消时不响。
+    button->addTouchEventListener([style](Ref*, ui::Widget::TouchEventType event) {
+        if (event == ui::Widget::TouchEventType::ENDED)
+            sound::play(style == ButtonStyleEnum::BACK ? sound::EffectEnum::BACK : sound::EffectEnum::TAP);
+    });
     button->addClickEventListener([action](Ref*) { action(); });
     parent.addChild(button);
     hover(*button, [button, primary] {
@@ -272,12 +309,19 @@ inline ui::Button* iconButton(Node& parent, const char* file, Vec2 center, float
                               const std::function<void()>& click) {
     auto button = ui::Button::create();
     button->ignoreContentAdaptWithSize(false);
-    button->setContentSize({size,size});
+    float hitSize = size;
+#ifdef CC_PLATFORM_MOBILE
+    hitSize = std::max(96.f, size);
+#endif
+    button->setContentSize({hitSize,hitSize});
     button->setAnchorPoint({.5f,.5f});
     button->setPosition(center);
     button->setCascadeOpacityEnabled(true);
-    TOOLKITS::addArt(*button, file, {size/2,size/2}, {size,size});
-    button->addClickEventListener([click](Ref*) { if (click) click(); });
+    TOOLKITS::addArt(*button, file, {hitSize/2,hitSize/2}, {size,size});
+    if (click) button->addClickEventListener([click](Ref*) {
+        sound::play(sound::EffectEnum::TAP);
+        click();
+    });
     parent.addChild(button,25);
     return button;
 }

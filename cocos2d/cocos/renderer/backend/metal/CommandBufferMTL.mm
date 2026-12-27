@@ -348,10 +348,12 @@ void CommandBufferMTL::endRenderPass()
 
 void CommandBufferMTL::captureScreen(std::function<void(const unsigned char*, int, int)> callback)
 {
+    // Keep this frame's drawable alive even if a later frame finishes encoding first.
+    id<MTLTexture> texture = DeviceMTL::getCurrentDrawable().texture;
     [_mtlCommandBuffer addCompletedHandler:^(id<MTLCommandBuffer> commandBufferMTL) {
-        Utils::getTextureBytes(0, 0, _drawableTexture.width, _drawableTexture.height, _drawableTexture, callback);
-        Device::getInstance()->setFrameBufferOnly(true);
+        Utils::getTextureBytes(0, 0, texture.width, texture.height, texture, callback);
     }];
+    Device::getInstance()->setFrameBufferOnly(true);
 }
 
 void CommandBufferMTL::endFrame()
@@ -361,7 +363,6 @@ void CommandBufferMTL::endFrame()
     _mtlRenderEncoder = nil;
     
     [_mtlCommandBuffer presentDrawable:DeviceMTL::getCurrentDrawable()];
-    _drawableTexture = DeviceMTL::getCurrentDrawable().texture;
     // The last frame can finish after the window has destroyed this command buffer.
     // Keep only the semaphore alive until the GPU returns its in-flight slot.
     dispatch_semaphore_t frameSemaphore = _frameBoundarySemaphore;

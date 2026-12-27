@@ -1,4 +1,4 @@
-/****************************************************************************
+﻿/****************************************************************************
  Copyright (c) 2017-2018 Xiamen Yaji Software Co., Ltd.
 
  http://www.cocos2d-x.org
@@ -38,6 +38,9 @@ class AppDelegate : private cocos2d::Application {
     virtual ~AppDelegate();
 
     void initGLContextAttrs() override;
+#ifdef CC_PLATFORM_MOBILE
+    void applicationScreenSizeChanged(int width, int height) override;
+#endif
 
     /**
     @brief 在这里初始化 Director 并创建首个场景。

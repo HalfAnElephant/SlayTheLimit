@@ -29,12 +29,31 @@ class CardButton : public cocos2d::ui::Button {
         button->setPressedActionEnabled(false);
         button->drawFace(card, currentCost == -999 ? card.cost : currentCost, description);
         // Disabled cards still swallow touches so the card underneath cannot fire.
-        button->addClickEventListener(
-            [owner = button.get(), onCardClicked, handIndex,
-             type = card.type](cocos2d::Ref*) {
-                if (owner->playable && onCardClicked)
-                    onCardClicked(handIndex, type);
-            });
+        auto owner = button.get();
+        TOOLKITS::tapOrInspect(*owner, [owner, onCardClicked, handIndex, type = card.type] {
+            if (!owner->playable) { sound::play(sound::EffectEnum::DENY); return; }
+            if (onCardClicked) {
+                sound::play(sound::EffectEnum::PAPER);
+                onCardClicked(handIndex, type);
+            }
+        }, [owner, &card, currentCost, description] {
+            auto scene = owner->getScene();
+            if (!scene || scene->getChildByName("cardPreview")) return;
+            sound::play(sound::EffectEnum::PAPER);
+            auto layer = TOOLKITS::addOverlay(*scene, 195);
+            layer->setName("cardPreview");
+            layer->setLocalZOrder(500);
+            auto preview = CardButton::create(card, true, 0, {}, currentCost, description);
+            preview->setTouchEnabled(false);
+            preview->setPosition({960, 587});
+            preview->setScale(2.95f);
+            layer->addChild(preview);
+            TOOLKITS::addLabel(*layer, "轻触任意位置收起", 36, {960, 97}, cocos2d::Color4B::WHITE, true);
+            auto close = [layer] { layer->removeFromParent(); };
+            layer->addClickEventListener([close](cocos2d::Ref*) { close(); });
+            TOOLKITS::blockGameShortcuts(*layer);
+            TOOLKITS::onEscape(*layer, close);
+        });
         button->autorelease();
         return button.release();
     }

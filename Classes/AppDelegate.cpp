@@ -26,16 +26,13 @@
 #include "scenes/RouteMapScene.h"
 #include "view/SceneSwitch.h"
 #include "view/Coop.h"
+#include "view/Sound.h"
 #include "scenes/BattleScene.h"
 #include <cstdlib>
 
 #include <numeric>
 
-// #define USE_AUDIO_ENGINE 1
-
-#if USE_AUDIO_ENGINE
 #include "audio/include/AudioEngine.h"
-#endif
 
 USING_NS_CC;
 
@@ -50,9 +47,7 @@ static const cocos2d::Size LARGE_RESOLUTION_SIZE = cocos2d::Size(2048, 1536);
 AppDelegate::AppDelegate() {}
 
 AppDelegate::~AppDelegate() {
-#if USE_AUDIO_ENGINE
     AudioEngine::end();
-#endif
 }
 
 // 可以修改 glContextAttrs 来调整图形上下文的配置。
@@ -138,9 +133,10 @@ bool AppDelegate::applicationDidFinishLaunching() {
     }
 
     registerAllPackages();
+    sound::initialize();
 
     // 创建首个场景。引擎通过自动释放池管理这个对象。
-    auto scene = std::getenv("SLAY_COOP_TRAINING") ? BattleScene::createTraining() : SceneSwitch::createScene();
+    auto scene = std::getenv("SLAY_COOP_TRAINING") ? BattleScene::createTraining() : SceneSwitch::createScene(true);
     if (!scene) {
         cocos2d::log("Could not initialize the route map");
         return false;
@@ -153,20 +149,27 @@ bool AppDelegate::applicationDidFinishLaunching() {
     return true;
 }
 
+#ifdef CC_PLATFORM_MOBILE
+void AppDelegate::applicationScreenSizeChanged(int width, int height) {
+    auto view = Director::getInstance()->getOpenGLView();
+    if (!view || width <= 0 || height <= 0 || view->getFrameSize().equals(Size(width, height))) return;
+    view->setFrameSize(width, height);
+    view->setDesignResolutionSize(DESIGN_RESOLUTION_SIZE.width, DESIGN_RESOLUTION_SIZE.height,
+                                  ResolutionPolicy::SHOW_ALL);
+}
+#endif
+
 // 应用进入后台时调用，例如来电使应用切到后台时。
 void AppDelegate::applicationDidEnterBackground() {
+    suspendLanLobby();
     Director::getInstance()->stopAnimation();
 
-#if USE_AUDIO_ENGINE
-    AudioEngine::pauseAll();
-#endif
+    sound::suspend();
 }
 
 // 应用回到前台时调用。
 void AppDelegate::applicationWillEnterForeground() {
     Director::getInstance()->startAnimation();
 
-#if USE_AUDIO_ENGINE
-    AudioEngine::resumeAll();
-#endif
+    sound::resume();
 }

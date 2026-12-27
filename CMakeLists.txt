@@ -35,13 +35,11 @@ if(CMAKE_HOST_APPLE AND (NOT CMAKE_SYSTEM_NAME OR CMAKE_SYSTEM_NAME STREQUAL "Da
     set(CMAKE_OSX_DEPLOYMENT_TARGET "12.0")
 endif()
 
-project(${APP_NAME})
-
-if(XCODE)
-    if(NOT DEFINED CMAKE_XCODE_ATTRIBUTE_IPHONEOS_DEPLOYMENT_TARGET)
-        SET (CMAKE_XCODE_ATTRIBUTE_IPHONEOS_DEPLOYMENT_TARGET 8.0)
-    endif()
+if(CMAKE_SYSTEM_NAME STREQUAL "iOS" AND NOT CMAKE_OSX_DEPLOYMENT_TARGET)
+    set(CMAKE_OSX_DEPLOYMENT_TARGET "15.0")
 endif()
+
+project(${APP_NAME})
 
 if(NOT DEFINED BUILD_ENGINE_DONE)  # 引擎只构建一次，已构建过就跳过
     set(COCOS2DX_ROOT_PATH ${CMAKE_CURRENT_SOURCE_DIR}/cocos2d)
@@ -117,7 +115,14 @@ list(APPEND GAME_SOURCE
      Classes/core/roles/playerroles/GPTRole.cpp
      Classes/core/roles/playerroles/ClaudeRole.cpp
      Classes/components/AnimatedRoleSprite.cpp
+     Classes/network/Discovery.cpp
+     Classes/network/FrameCodec.cpp
+     Classes/network/LanRoom.cpp
      Classes/view/Coop.cpp
+     Classes/view/LanLobby.cpp
+     Classes/view/SharedGame.cpp
+     Classes/view/Sound.cpp
+     Classes/view/Opening.cpp
      Classes/view/MirrorChallenge.cpp
      Classes/view/SceneSwitch.cpp
      Classes/save/SaveData.cpp
@@ -173,7 +178,13 @@ list(APPEND GAME_HEADER
      Classes/core/roles/playerroles/ClaudeRole.h
      Classes/components/AnimatedRoleSprite.h
      Classes/view/BattleView.h
+     Classes/network/Discovery.h
+     Classes/network/FrameCodec.h
+     Classes/network/LanRoom.h
      Classes/view/Coop.h
+     Classes/view/SharedGame.h
+     Classes/view/Sound.h
+     Classes/view/Opening.h
      Classes/view/MirrorChallenge.h
      Classes/view/SceneSwitch.h
      Classes/components/BaseTopbar.h
@@ -197,6 +208,7 @@ if(ANDROID)
     set(APP_NAME MyGame)
     list(APPEND GAME_SOURCE
          proj.android/app/jni/hellocpp/main.cpp
+         proj.android/app/jni/hellocpp/RoomDiscovery.cpp
          )
 elseif(LINUX)
     list(APPEND GAME_SOURCE
@@ -209,10 +221,13 @@ elseif(WINDOWS)
          )
     list(APPEND GAME_SOURCE
          proj.win32/main.cpp
+         proj.win32/RoomDiscovery.cpp
          proj.win32/game.rc
          ${COMMON_RESOURCE_FILES}
          )
 elseif(APPLE)
+    list(APPEND GAME_SOURCE proj.ios_mac/RoomDiscovery.mm)
+    set_source_files_properties(proj.ios_mac/RoomDiscovery.mm PROPERTIES COMPILE_FLAGS "-fobjc-arc")
     if(IOS)
         list(APPEND GAME_HEADER
              proj.ios_mac/ios/AppController.h
@@ -220,7 +235,6 @@ elseif(APPLE)
              )
         set(APP_UI_RES
             proj.ios_mac/ios/LaunchScreen.storyboard
-            proj.ios_mac/ios/LaunchScreenBackground.png
             proj.ios_mac/ios/Images.xcassets
             )
         list(APPEND GAME_SOURCE
@@ -262,6 +276,9 @@ set_target_properties(${APP_NAME} PROPERTIES
     CXX_STANDARD_REQUIRED ON
 )
 target_link_libraries(${APP_NAME} cocos2d)
+if(WINDOWS)
+    target_link_libraries(${APP_NAME} ws2_32 dnsapi)
+endif()
 target_include_directories(${APP_NAME}
         PRIVATE Classes
         PRIVATE ${COCOS2DX_ROOT_PATH}/cocos/audio/include/
@@ -283,6 +300,9 @@ if(APPLE)
     elseif(IOS)
         set_xcode_property(${APP_NAME} INFOPLIST_FILE "${CMAKE_CURRENT_SOURCE_DIR}/proj.ios_mac/ios/Info.plist")
         set_xcode_property(${APP_NAME} ASSETCATALOG_COMPILER_APPICON_NAME "AppIcon")
+        set_xcode_property(${APP_NAME} PRODUCT_BUNDLE_IDENTIFIER "org.cocos2dx.SlayTheLimit")
+        set_xcode_property(${APP_NAME} TARGETED_DEVICE_FAMILY "1,2")
+        set_xcode_property(${APP_NAME} CLANG_ENABLE_OBJC_ARC "YES")
     endif()
 
     # 需要真机签名时填写 DEVELOPMENT_TEAM

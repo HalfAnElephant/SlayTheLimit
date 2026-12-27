@@ -1,6 +1,7 @@
 ﻿#include "view/Coop.h"
 #include "scenes/BattleScene.h"
 #include "scenes/RouteMapScene.h"
+#include "view/SharedGame.h"
 
 #include <chrono>
 #include <cstdlib>
@@ -17,6 +18,7 @@ using Key = EventKeyboard::KeyCode;
 unsigned long long revision = 1;
 Clock::time_point lastFrame;
 bool capturing = false;
+bool browserInput = false;
 
 // 和本地输入共用事件分发，客机不能调用调试键或直接修改存档。
 void dispatchInput(std::istream& input) {
@@ -68,7 +70,9 @@ void updateRoom(const fs::path& room) {
         if (playable && input >> expected && expected == revision &&
             Clock::now() - lastFrame < std::chrono::seconds(2)) {
             ++revision;
+            browserInput = true;
             dispatchInput(input);
+            browserInput = false;
         }
         input.close();
         fs::remove(command, error);
@@ -90,13 +94,15 @@ void updateRoom(const fs::path& room) {
 }
 }  // namespace
 
+bool isCoopInput() { return browserInput || lan::isPartnerInput(); }
+
 void startCoop() {
 #ifdef _WIN32
     const auto directory = _wgetenv(L"SLAY_COOP_DIR");
 #else
     const auto directory = std::getenv("SLAY_COOP_DIR");
 #endif
-    if (!directory) return;
+    if (!directory) return startLanLobby();
     auto director = Director::getInstance();
     auto events = director->getEventDispatcher();
     // 房主操作后，旧画面上的指令失效。

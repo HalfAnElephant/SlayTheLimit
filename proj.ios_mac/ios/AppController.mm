@@ -29,126 +29,52 @@
 #import "AppDelegate.h"
 #import "RootViewController.h"
 
-@implementation AppController
-
-@synthesize window;
-@synthesize viewController;
-
-#pragma mark -
-#pragma mark Application lifecycle
-
-// Cocos2d-x 应用实例。
 static AppDelegate sharedApplication;
 
-- (BOOL)application:(UIApplication *)application didFinishLaunchingWithOptions:(NSDictionary *)launchOptions {
-    
-    cocos2d::Application *app = cocos2d::Application::getInstance();
-    
-    // 初始化 GLView 的属性。
-    app->initGLContextAttrs();
+@implementation AppController
+
+- (BOOL)application:(UIApplication *)application didFinishLaunchingWithOptions:(NSDictionary *)options {
+    cocos2d::Application::getInstance()->initGLContextAttrs();
     cocos2d::GLViewImpl::convertAttrs();
-    
-    // 可以在应用启动后执行自定义设置。
-
-    // 把视图控制器的视图加入窗口并显示。
-    window = [[UIWindow alloc] initWithFrame: [[UIScreen mainScreen] bounds]];
-
-    // 由 RootViewController 管理 CCEAGLView。
-    viewController = [[RootViewController alloc]init];
-    viewController.wantsFullScreenLayout = YES;
-    
-
-    // 设置窗口的根视图控制器。
-    if ( [[UIDevice currentDevice].systemVersion floatValue] < 6.0)
-    {
-        // 注意，addSubview 在 iOS 6 上不适用。
-        [window addSubview: viewController.view];
-    }
-    else
-    {
-        // iOS 6 使用这个方法。
-        [window setRootViewController:viewController];
-    }
-
-    [window makeKeyAndVisible];
-
-    [[UIApplication sharedApplication] setStatusBarHidden:true];
-    
-    // 以 -NSAllowsDefaultLineBreakStrategy NO 参数启动应用可恢复旧版换行行为。
-    if ( [[UIDevice currentDevice].systemVersion floatValue] >= 13.0f)
-    {
-        [[NSUserDefaults standardUserDefaults] setBool:NO forKey:@"NSAllowsDefaultLineBreakStrategy"];
-    }
-    
-    // 请先创建 RootViewController，再设置 GLView。
-    cocos2d::GLView *glView = cocos2d::GLViewImpl::createWithEAGLView((__bridge void *)viewController.view);
-    cocos2d::Director::getInstance()->setOpenGLView(glView);
-    
-    // 运行 Cocos2d-x 游戏场景。
-    app->run();
-
+    [[NSUserDefaults standardUserDefaults] setBool:NO forKey:@"NSAllowsDefaultLineBreakStrategy"];
     return YES;
 }
 
+@end
 
-- (void)applicationWillResignActive:(UIApplication *)application {
-    /*
-     应用即将从活跃状态转为非活跃状态时调用，例如来电、收到短信或即将切到后台。
-     可以在这里暂停任务、停用计时器、降低 OpenGL ES 帧率，游戏也可以在这里暂停。
-     */
-    // 项目已有自定义的暂停与恢复逻辑，直接调用下方方法会干扰它。
-    /* cocos2d::Director::getInstance()->pause(); */
+@implementation GameSceneDelegate
+
+- (void)scene:(UIScene *)scene willConnectToSession:(UISceneSession *)session
+      options:(UISceneConnectionOptions *)options {
+    AppController *app = (AppController *)UIApplication.sharedApplication.delegate;
+    if (!app.viewController) app.viewController = [[RootViewController alloc] init];
+    // CCEAGLView 在首次布局中会绘制一帧，必须先初始化渲染器。
+    [app.viewController loadViewIfNeeded];
+    auto director = cocos2d::Director::getInstance();
+    const bool firstLaunch = !director->getOpenGLView();
+    if (firstLaunch) {
+        auto view = cocos2d::GLViewImpl::createWithEAGLView((__bridge void *)app.viewController.gameView);
+        director->setOpenGLView(view);
+    }
+    self.window = [[UIWindow alloc] initWithWindowScene:(UIWindowScene *)scene];
+    self.window.rootViewController = app.viewController;
+    [self.window makeKeyAndVisible];
+    [app.viewController.view layoutIfNeeded];
+
+    if (firstLaunch) cocos2d::Application::getInstance()->run();
 }
 
-- (void)applicationDidBecomeActive:(UIApplication *)application {
-    /*
-     恢复应用处于非活跃状态时暂停或尚未启动的任务。如果应用刚从后台返回，也可以在这里刷新界面。
-     */
-    // 项目已有自定义的暂停与恢复逻辑，直接调用下方方法会干扰它。
-    /* cocos2d::Director::getInstance()->resume(); */
-}
-
-- (void)applicationDidEnterBackground:(UIApplication *)application {
-    /*
-     可以在这里释放共享资源、保存数据、停用计时器，并记录恢复应用所需的状态。
-     支持后台运行的应用在离开前台时会收到这个回调，可以在这里保存稍后恢复所需的状态。
-     */
+- (void)sceneDidEnterBackground:(UIScene *)scene {
     cocos2d::Application::getInstance()->applicationDidEnterBackground();
 }
 
-- (void)applicationWillEnterForeground:(UIApplication *)application {
-    /*
-     应用从后台转为非活跃状态时调用，可在这里恢复进入后台时调整的设置。
-     */
+- (void)sceneWillEnterForeground:(UIScene *)scene {
     cocos2d::Application::getInstance()->applicationWillEnterForeground();
 }
 
-- (void)applicationWillTerminate:(UIApplication *)application {
-    /*
-     应用即将终止时调用。
-     另见 applicationDidEnterBackground:。
-     */
+- (void)sceneDidDisconnect:(UIScene *)scene {
+    self.window.rootViewController = nil;
+    self.window = nil;
 }
-
-
-#pragma mark -
-#pragma mark Memory management
-
-- (void)applicationDidReceiveMemoryWarning:(UIApplication *)application {
-    /*
-     清除可以重新创建或从磁盘载入的缓存对象，以释放内存。
-     */
-}
-
-
-#if __has_feature(objc_arc)
-#else
-- (void)dealloc {
-    [window release];
-    [viewController release];
-    [super dealloc];
-}
-#endif
-
 
 @end

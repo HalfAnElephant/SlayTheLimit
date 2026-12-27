@@ -2,7 +2,13 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
-	<key>CFBundleDevelopmentRegion</key>
+	<key>NSLocalNetworkUsageDescription</key>
+    <string>双人合作需要在同一局域网查找、创建和连接游戏房间。</string>
+    <key>NSBonjourServices</key>
+    <array>
+        <string>_slaylimit._tcp</string>
+    </array>
+    <key>CFBundleDevelopmentRegion</key>
 	<string>en</string>
 	<key>CFBundleExecutable</key>
 	<string>$(EXECUTABLE_NAME)</string>

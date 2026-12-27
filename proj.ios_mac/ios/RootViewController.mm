@@ -31,92 +31,41 @@
 
 @implementation RootViewController
 
-/*
- // 指定初始化方法。用代码创建控制器时，可以在这里完成不适合放在 viewDidLoad 中的设置。
-- (id)initWithNibName:(NSString *)nibNameOrNil bundle:(NSBundle *)nibBundleOrNil {
-    if ((self = [super initWithNibName:nibNameOrNil bundle:nibBundleOrNil])) {
-        // 执行自定义初始化。
-    }
-    return self;
-}
-*/
-
-// 在 loadView 中用代码构建视图层级，无需加载 nib 文件。
 - (void)loadView {
-    // 初始化 CCEAGLView。
-    CCEAGLView *eaglView = [CCEAGLView viewWithFrame: [UIScreen mainScreen].bounds
-                                         pixelFormat: (__bridge NSString *)cocos2d::GLViewImpl::_pixelFormat
-                                         depthFormat: cocos2d::GLViewImpl::_depthFormat
-                                  preserveBackbuffer: NO
-                                          sharegroup: nil
-                                       multiSampling: cocos2d::GLViewImpl::_multisamplingCount > 0 ? YES : NO
-                                     numberOfSamples: cocos2d::GLViewImpl::_multisamplingCount ];
-    
-    // 设置是否允许多点触控。
-    [eaglView setMultipleTouchEnabled:NO];
-    
-    // 将 EAGLView 设置为 RootViewController 的视图。
-    self.view = eaglView;
+    self.view = [[UIView alloc] initWithFrame:UIScreen.mainScreen.bounds];
+    self.view.backgroundColor = [UIColor colorWithRed:0.06 green:0.12 blue:0.19 alpha:1];
+    _gameView = [CCEAGLView viewWithFrame:self.view.bounds
+                             pixelFormat:(__bridge NSString *)cocos2d::GLViewImpl::_pixelFormat
+                             depthFormat:cocos2d::GLViewImpl::_depthFormat
+                      preserveBackbuffer:NO
+                              sharegroup:nil
+                           multiSampling:cocos2d::GLViewImpl::_multisamplingCount > 0
+                         numberOfSamples:cocos2d::GLViewImpl::_multisamplingCount];
+    _gameView.multipleTouchEnabled = NO;
+    [self.view addSubview:_gameView];
 }
 
-// 视图加载完成后，可在 viewDidLoad 中继续设置。
-- (void)viewDidLoad {
-    [super viewDidLoad];
+- (void)viewDidLayoutSubviews {
+    [super viewDidLayoutSubviews];
+    CGRect safe = self.view.safeAreaLayoutGuide.layoutFrame;
+    CGFloat unit = floor(MIN(safe.size.width / 16, safe.size.height / 9));
+    if (unit < 1) return;
+    _gameView.frame = CGRectMake(floor(CGRectGetMidX(safe) - 8 * unit),
+                                 floor(CGRectGetMidY(safe) - 4.5 * unit), 16 * unit, 9 * unit);
+    CCEAGLView *view = (CCEAGLView *)_gameView;
+    cocos2d::Application::getInstance()->applicationScreenSizeChanged([view getWidth], [view getHeight]);
 }
 
-- (void)viewWillAppear:(BOOL)animated {
-    [super viewWillAppear:animated];
+- (UIInterfaceOrientationMask)supportedInterfaceOrientations {
+    return UIInterfaceOrientationMaskLandscape;
 }
 
-- (void)viewDidDisappear:(BOOL)animated {
-    [super viewDidDisappear:animated];
-}
-
-
-// 在 iOS 6 上使用 supportedInterfaceOrientations 和 shouldAutorotate 控制屏幕旋转。
-#ifdef __IPHONE_6_0
-- (NSUInteger) supportedInterfaceOrientations{
-    return UIInterfaceOrientationMaskAllButUpsideDown;
-}
-#endif
-
-- (BOOL) shouldAutorotate {
-    return YES;
-}
-
-- (void)didRotateFromInterfaceOrientation:(UIInterfaceOrientation)fromInterfaceOrientation {
-    [super didRotateFromInterfaceOrientation:fromInterfaceOrientation];
-
-    auto glView = cocos2d::Director::getInstance()->getOpenGLView();
-
-    if (glView)
-    {
-        CCEAGLView *eaglView = (__bridge CCEAGLView *)glView->getEAGLView();
-
-        if (eaglView)
-        {
-            CGSize s = CGSizeMake([eaglView getWidth], [eaglView getHeight]);
-            cocos2d::Application::getInstance()->applicationScreenSizeChanged((int) s.width, (int) s.height);
-        }
-    }
-}
-
-// 修复 iOS 7 上状态栏未隐藏的问题。
-- (BOOL)prefersStatusBarHidden {
-    return YES;
-}
-
-// 控制显示此视图控制器时是否自动隐藏主屏幕指示条。
-- (BOOL)prefersHomeIndicatorAutoHidden {
-    return YES;
-}
+- (BOOL)prefersStatusBarHidden { return YES; }
+- (BOOL)prefersHomeIndicatorAutoHidden { return YES; }
 
 - (void)didReceiveMemoryWarning {
-    // 视图没有父视图时，系统可释放它。
     [super didReceiveMemoryWarning];
-
-    // 释放暂时用不到的缓存、图片等资源。
+    cocos2d::Director::getInstance()->purgeCachedData();
 }
-
 
 @end
