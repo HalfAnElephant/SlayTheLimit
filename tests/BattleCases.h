@@ -1,4 +1,5 @@
 ﻿#pragma once
+// 战斗用例要同时观察角色、牌区和回合边界。同样的生命变化可能来自不同结算路径，只检查最终伤害会遗漏状态或费用错误。
 
 #include "core/battle/Battle.h"
 #include "CardCases.h"

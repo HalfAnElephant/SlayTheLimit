@@ -6,6 +6,9 @@
 
 #include "core/roles/enemies/Enemy.h"
 
+// 不同拍的攻击分别施加易伤、虚弱或进行多段打击。
+// 公有继承 Enemy，战场通过 Enemy& 调用 rollIntent 就能选择本类策略。final 限制继续派生，仍保留虚函数分派。
+// 资源查询末尾的 const 允许只读角色提供图像路径。rollIntent 要更新当前意图，若也加 const 就无法覆盖基类的非只读版本。
 /** @brief 1002 同族神官（Kin Priest）。
  *
  *  「同源集群」遭遇的主位。它是这场 Boss 战的唯一胜利条件：
@@ -33,8 +36,10 @@ class KinPriestRole final : public Enemy {
     static constexpr int SOUL_BEAM_HITS = 3;      // 灵魂光束段数（共 9）
     static constexpr int RITUAL_STRENGTH = 2;     // 黑暗仪式给的力量
 
+    // explicit 防止生命值整数被隐式当成一只怪物。直接构造仍可使用工厂掷出的生命值。
     explicit KinPriestRole(int maxHealth = MAX_HEALTH);
 
+    // override 检查参数和限定符。即使某招用不到站位，也要保留 int 参数，才能经基类接口调用。
     void rollIntent(BattleField& field, int slot) override;
 
     std::string getSpritePath() const override;

@@ -1,4 +1,5 @@
 ﻿#include "core/cards/Card.h"
+// 工具路由同时产生资源和抽牌，说明一张牌可以组合多个效果。constexpr 固定共享定义，实际工具调用数则跟随当前战斗变化。
 #include <array>
 
 namespace {

@@ -1,4 +1,5 @@
 ﻿#include <algorithm>
+// 独立进程直接调用规则层。集中报告断言失败信息，使 CTest 能根据进程状态发现错误，同时留下定位具体规则的线索。
 #include <array>
 #include <cstddef>
 #include <cstdint>

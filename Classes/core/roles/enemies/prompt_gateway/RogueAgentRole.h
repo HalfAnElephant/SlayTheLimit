@@ -6,6 +6,9 @@
 
 #include "core/roles/enemies/Enemy.h"
 
+// 选招判断是否需要召唤，执行时还要按存活随从数决定强化，因此同时覆盖选招和行动。
+// 公有继承 Enemy，战场通过 Enemy& 调用 rollIntent 就能选择本类策略。final 限制继续派生，仍保留虚函数分派。
+// getAIState() const 只导出决策所需的历史。restoreAIState 接收只读数据，校验后写回本体，因此恢复函数不能加尾部 const。
 /** @brief 1014 代理叛乱者（Rogue Agent）：请求入口的精英。
  *
  *  额度 95。场上只有它自己时先召唤一只小型代理，之后每轮攻击 8。
@@ -19,8 +22,10 @@ class RogueAgentRole final : public Enemy {
     static constexpr int BLOCK = 4;
     static constexpr int MAX_ASSISTANTS = 2;
 
+    // explicit 防止生命值整数被隐式当成一只怪物。直接构造仍可使用工厂掷出的生命值。
     explicit RogueAgentRole(int maxHealth = MAX_HEALTH);
 
+    // override 检查参数和限定符。即使某招用不到站位，也要保留 int 参数，才能经基类接口调用。
     void rollIntent(BattleField& field, int slot) override;
 
     /** @brief 攻击后的补位与强化。
@@ -37,6 +42,7 @@ class RogueAgentRole final : public Enemy {
 
     std::string describeMechanic() const override;
 
+   // phaseTurn 随个体变化。放在 private 中，外部不能绕过选招和读档逻辑直接改写历史。
    private:
     int phaseTurn = 0;
 };

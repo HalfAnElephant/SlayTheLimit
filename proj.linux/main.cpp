@@ -21,6 +21,7 @@
  OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
  THE SOFTWARE.
  ****************************************************************************/
+// Linux 入口把桌面进程接到引擎循环，应用委托的寿命要覆盖整个运行阶段，场景切换无需重建它。
 
 #include "../Classes/AppDelegate.h"
 

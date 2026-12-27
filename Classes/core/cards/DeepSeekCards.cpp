@@ -1,4 +1,5 @@
 ﻿#include "core/cards/Card.h"
+// 深度思考以 resource 描述增加推演，逐步拆解还需判断当前层数。静态表提供参数，依赖出牌时机的判断留给战斗执行。
 #include <array>
 
 namespace {

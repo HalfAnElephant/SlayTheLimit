@@ -4,6 +4,7 @@
 CacheSlimeSmallRole::CacheSlimeSmallRole(int maxHealth)
     : Enemy(RoleIdEnum::CACHE_SLIME_S, "缓存黏体·小", maxHealth) {}
 
+// 负值区分尚未抽签与招式 0。只有确定值为 0 或 1 后，1 减当前值才等价于切换招式。
 void CacheSlimeSmallRole::rollIntent(BattleField& field, int) {
     // 首回合在「冲撞 / 黏液」之间等概率，之后两招永久交替。
     if (nextMove < 0) {

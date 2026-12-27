@@ -4,6 +4,7 @@
 OverloadCoreRole::OverloadCoreRole(int maxHealth)
     : Enemy(RoleIdEnum::OVERLOAD_CORE, "过载核心", maxHealth) {}
 
+// 选招只提供攻击基础值，力量由伤害流程统一处理。这里再把层数加进 ATTACK 会有重复计算的风险。
 void OverloadCoreRole::rollIntent(BattleField& field, int slot) {
     ++phaseTurn;
     const int beat = (phaseTurn - 1) % 3;

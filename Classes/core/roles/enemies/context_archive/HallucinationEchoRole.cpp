@@ -4,6 +4,7 @@
 HallucinationEchoRole::HallucinationEchoRole(int maxHealth)
     : Enemy(RoleIdEnum::HALLUCINATION_ECHO, "幻觉回声", maxHealth) {}
 
+// 把操作 3 交给统一执行入口，可以在真正出手时读取战场信息，避免把预告时的战场状态当作最终结果。
 void HallucinationEchoRole::rollIntent(BattleField& field, int slot) {
     ++phaseTurn;
     const int beat = (phaseTurn - 1) % 3;

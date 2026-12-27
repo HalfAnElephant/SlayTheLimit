@@ -21,6 +21,7 @@
  OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
  THE SOFTWARE.
  ****************************************************************************/
+// 引擎调用生命周期函数时，按进程和场景的先后顺序准备资源。切到后台与销毁游戏是两种事件，恢复时要考虑原场景仍在。
 
 #include "AppDelegate.h"
 #include "scenes/RouteMapScene.h"

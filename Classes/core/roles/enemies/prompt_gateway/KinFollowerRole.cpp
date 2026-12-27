@@ -6,6 +6,7 @@ KinFollowerRole::KinFollowerRole(int maxHealth)
     // 没有常驻被动：它和神官一样，强度全在循环里。
 }
 
+// 取模只重置招式位置，角色身上的力量仍由状态系统保存。循环回到首招不等于重新构造角色。
 void KinFollowerRole::rollIntent(BattleField& field, int) {
     // 站位对它没影响，第二个参数直接丢掉。
     // 三回合循环，turn 从 1 开始，所以先减 1 再取模。

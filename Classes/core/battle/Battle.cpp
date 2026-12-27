@@ -1,4 +1,6 @@
 ﻿#include "core/battle/Battle.h"
+// 追踪一次出牌可以从 tryPlayCard 开始，先看哪些条件会提前返回，再看费用、手牌与效果如何变化。
+// 验证失败路径时应比较前后的费用和牌区，单看返回值无法证明没有发生部分结算。
 
 #include <algorithm>
 
@@ -282,6 +284,7 @@ bool Battle::tryPlayCard(std::size_t handIndex, int target, int choice) {
     if (!primary || !playerRole.spendEnergy(getCardCost(handIndex))) return false;
 
     const CardIdEnum id = hand[handIndex];
+    // 上面按值取出编号。erase 会使删除位置及之后的引用失效，若把 id 写成 const 引用，后面可能结算到另一张牌。
     hand.erase(hand.begin() + handIndex);
     resolvePlayedCard(id, *primary, choice);
     field.resolveDeaths();
@@ -626,6 +629,7 @@ void Battle::startTurn() {
     for (std::size_t i = 0; i < field.getActingCount(); ++i) {
         Enemy& foe = field.getEnemyAt(static_cast<int>(i));
         if (!foe.isAlive()) continue;
+        // 这里是动态绑定的调用点。foe 的静态类型为 Enemy&，运行时根据实际对象选择覆盖版本，引用还保留了每只怪物自己的历史。
         foe.rollIntent(field, static_cast<int>(i));
     }
     // 原来是无条件抽 5 张，手里有「保留」牌时会超过上限。

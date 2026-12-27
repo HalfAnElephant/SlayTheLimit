@@ -6,6 +6,9 @@
 
 #include "core/roles/enemies/Enemy.h"
 
+// 沉睡、苏醒和持续攻击分属不同阶段，开场两个动作只出现一次。
+// 公有继承 Enemy，战场通过 Enemy& 调用 rollIntent 就能选择本类策略。final 限制继续派生，仍保留虚函数分派。
+// 资源查询末尾的 const 允许只读角色提供图像路径。rollIntent 要更新当前意图，若也加 const 就无法覆盖基类的非只读版本。
 /** @brief 1011 遗留巨像（Legacy Colossus）。
  *
  *  一段没人回收的旧进程，体量巨大、启动缓慢。
@@ -38,8 +41,10 @@ class LegacyColossusRole final : public Enemy {
     // 所以这个常量同时是「每张牌加多少层」和「每层值多少百分比」。
     static constexpr int SLOW_PERCENT_PER_CARD = 10;
 
+    // explicit 防止生命值整数被隐式当成一只怪物。直接构造仍可使用工厂掷出的生命值。
     explicit LegacyColossusRole(int maxHealth = MAX_HEALTH);
 
+    // override 检查参数和限定符。即使某招用不到站位，也要保留 int 参数，才能经基类接口调用。
     void rollIntent(BattleField& field, int slot) override;
 
     /** @brief 守方修正：先走基类的易伤，再乘缓慢。

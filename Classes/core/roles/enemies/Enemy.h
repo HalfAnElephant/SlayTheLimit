@@ -21,11 +21,15 @@
  */
 int nextRandom(BattleField& field, int bound);
 
+// 把出招和执行分开。预告时保存攻击数值、段数和目标等信息，执行时再拿到真实战场。重复查看 describe 不需要重新抽招。
+// attackMulti 等静态工厂能在没有现成对象时创建意图。带参数的构造器放在 private，减少调用者把段数填到站位等错误。
+// execute 末尾的 const 约束意图自身。参数 Enemy& 和 BattleField& 仍可修改，因此执行攻击可以扣血，const 并不保证函数没有副作用。
 /** @brief 敌人这一回合要做的事。所有意图都收在这一个类里。 */
 class Intent {
     friend class Battle;
    public:
     /** @brief 意图种类。加新意图时在这里加一项。 */
+    // 意图种类决定其余参数如何解释。读取数值前先看种类，避免把防御量当作伤害。
     enum class IntentTypeEnum {
         NONE,                // 还没决定
         ATTACK,              // 攻击：对全体玩家，不选目标
@@ -211,6 +215,10 @@ class Intent {
     const char* label = nullptr;
 };
 
+// 敌人可以作为 BaseRole 被攻击，又必须公布下一步行动。公有继承让战场能统一持有角色，按 Enemy 接口调度不同怪物。
+// rollIntent 是纯虚函数，具体怪物必须决定出招。takeTurn 已有通用执行方式，只有需要额外结算时才重写。
+// getCurrentIntent 返回 const 引用，界面能读取预告但不能改招。它引用同一个成员，若要比较换招前后就要先复制一份。
+// Battle 和 BattleField 分别负责战斗恢复和战场管理。友元只授权指定类型，普通界面仍受访问控制约束。
 /** @brief 敌方单位：在 BaseRole 之上增加“意图”和每回合的行动。
  *
  *  站位不在对象里存，统一由 BattleField 的下标表达，避免两份真相。
@@ -314,6 +322,8 @@ class Enemy : public BaseRole {
     virtual void takeTurn(BattleField& field);
 
    protected:
+    // protected 让具体怪物构造自己的基类部分，并经 setIntent 公布下一招。若接口公开，界面也能任意换招。
+    // intent 本身为 private，派生类通过统一入口写入。访问控制限制调用范围，具体参数仍需由选招逻辑保证正确。
     Enemy(RoleIdEnum id, std::string name, int maxHealth);
 
     // 派生类在 rollIntent() 里用它公布意图。

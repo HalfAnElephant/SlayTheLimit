@@ -1,3 +1,4 @@
+# 静态检查要区分字符串字面量和注释。若直接按双斜杠切行，带网址的字符串会被截断，后续路径检查也会失真。
 import os
 from pathlib import Path
 import re

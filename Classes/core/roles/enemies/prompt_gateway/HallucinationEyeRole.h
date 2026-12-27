@@ -6,6 +6,9 @@
 
 #include "core/roles/enemies/Enemy.h"
 
+// 本体的作用是塞入干扰牌，敌方行动也可以完全没有直接伤害。
+// 公有继承 Enemy，战场通过 Enemy& 调用 rollIntent 就能选择本类策略。final 限制继续派生，仍保留虚函数分派。
+// 资源查询末尾的 const 允许只读角色提供图像路径。rollIntent 要更新当前意图，若也加 const 就无法覆盖基类的非只读版本。
 /** @brief 1172 幻觉之眼（Hallucination Eye）。
  *
  *  幻觉菌主召唤出来的爪牙，本身不单独构成遭遇。
@@ -27,6 +30,7 @@ class HallucinationEyeRole final : public Enemy {
     // 每次「牵制」洗入的晕眩张数。
     static constexpr int DIZZY_CARDS = 3;
 
+    // explicit 防止生命值整数被隐式当成一只怪物。直接构造仍可使用工厂掷出的生命值。
     explicit HallucinationEyeRole(int maxHealth = MAX_HEALTH);
 
     // 爪牙：不构成胜利条件。
@@ -35,6 +39,7 @@ class HallucinationEyeRole final : public Enemy {
     // 幻象：死亡后下一个回合满血复活。
     bool revivesOnDeath() const override { return true; }
 
+    // override 检查参数和限定符。即使某招用不到站位，也要保留 int 参数，才能经基类接口调用。
     void rollIntent(BattleField& field, int slot) override;
 
     std::string getSpritePath() const override;

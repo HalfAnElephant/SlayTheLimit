@@ -1,4 +1,5 @@
 ﻿#include "save/SaveData.h"
+// 解析外部文本时要分别检查格式、版本与字段范围。能读成整数只说明语法有效，还要确认它是本版本支持的编号或进度。
 
 #include "contents/RouteMapContent.h"
 #include "core/battle/Battle.h"

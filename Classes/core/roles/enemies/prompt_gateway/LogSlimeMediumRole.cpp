@@ -4,6 +4,7 @@
 LogSlimeMediumRole::LogSlimeMediumRole(int maxHealth)
     : Enemy(RoleIdEnum::LOG_SLIME_M, "日志黏体·中", maxHealth) {}
 
+// consecutivePounces 记录相邻扑击次数，累计攻击总数无法表达中间是否被塞牌招式打断。
 void LogSlimeMediumRole::rollIntent(BattleField& field, int) {
     // 第 1 回合固定黏糊射击。
     if (field.turn == 1) {

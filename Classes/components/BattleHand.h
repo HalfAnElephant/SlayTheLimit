@@ -13,6 +13,8 @@
 #include <vector>
 
 // 显示战斗手牌，并将卡牌点击交给战斗界面处理。
+// 一手牌共用局部坐标和显示层级，继承 Node 便于整体移动。手牌区域组合多个按钮，具体某张牌的点击仍由对应控件处理。
+// 手牌顺序会随出牌和抽牌变化。回调里的下标只对对应的一次布局有效，不能当成永久卡牌编号。
 class BattleHand : public cocos2d::Node {
    private:
     // 横向间距随手牌数收窄，弧高单独限制，保证两端的牌不被窗口裁切。
@@ -110,6 +112,7 @@ class BattleHand : public cocos2d::Node {
     }
 
    private:
+    // 把同一个手牌位置的显示状态集中起来。相同卡牌编号可能出现多次，每个位置仍需独立响应悬停和选择。
     class HandCard {
        public:
         CardButton* button;

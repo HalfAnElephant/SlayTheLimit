@@ -9,6 +9,8 @@
 
 namespace lan {
 namespace {
+// libjpeg 回调只拿到错误管理器指针，首成员放 manager 才能按这里的布局找回外层结构。调整顺序时必须同步检查 fail。
+// 跳转目标按编解码调用分别保存，出错后回到对应的清理分支。longjmp 不提供常规的 C++ 异常展开语义。
 struct ErrorHandler {
     jpeg_error_mgr manager;
     std::jmp_buf target;

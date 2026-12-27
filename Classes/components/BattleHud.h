@@ -1,4 +1,5 @@
 ﻿#pragma once
+// HUD 从战斗读取数值，向可写的父节点添加文字与图形。头文件里的 inline 函数允许多个翻译单元包含同一定义，编译器并不保证展开调用。
 
 #include "components/ToolKits.h"
 #include "core/battle/Battle.h"

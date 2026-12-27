@@ -6,6 +6,9 @@
 
 #include "core/roles/enemies/Enemy.h"
 
+// 阶段变化后攻击附加的限制也会改变，转阶段需要响应实际掉血。
+// 公有继承 Enemy，战场通过 Enemy& 调用 rollIntent 就能选择本类策略。final 限制继续派生，仍保留虚函数分派。
+// getAIState() const 只导出决策所需的历史。restoreAIState 接收只读数据，校验后写回本体，因此恢复函数不能加尾部 const。
 /** @brief 1004 入口守门员（The Gatekeeper）：请求入口的章节 Boss。
  *
  *  额度 150，两个阶段，切换点由自己的额度决定：
@@ -31,8 +34,10 @@ class GatekeeperRole final : public Enemy {
     static constexpr int MULTI_DAMAGE = 6;
     static constexpr int MULTI_HITS = 2;
 
+    // explicit 防止生命值整数被隐式当成一只怪物。直接构造仍可使用工厂掷出的生命值。
     explicit GatekeeperRole(int maxHealth = MAX_HEALTH);
 
+    // override 检查参数和限定符。即使某招用不到站位，也要保留 int 参数，才能经基类接口调用。
     void rollIntent(BattleField& field, int slot) override;
 
     /** @brief 掉血当场判定阶段切换。
@@ -52,6 +57,7 @@ class GatekeeperRole final : public Enemy {
 
     std::string describeMechanic() const override;
 
+   // phase、phaseTurn 随个体变化。放在 private 中，外部不能绕过选招和读档逻辑直接改写历史。
    private:
     int phase = 1;
     int phaseTurn = 0;

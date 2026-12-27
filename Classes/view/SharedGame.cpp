@@ -25,6 +25,8 @@ bool coding = false;
 Clock::time_point lastFrame, pressedAt;
 Scene* previous = nullptr;
 
+// 一帧的版本、声音、尺寸和像素需要一一对应。独立保存这组数据能避免截图完成时误用下一帧的版本号。
+// ready 用于通知消费者何时可以读取，像素容器仍需在交接期间保持有效。
 struct Capture {
     unsigned revision;
     FrameSound sound;

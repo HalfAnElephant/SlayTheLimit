@@ -17,6 +17,9 @@
 
 class Enemy;
 
+// storage 用 unique_ptr 管理怪物寿命，byPosition 用指针表示站位。重排索引无需复制派生对象，也避免按基类值存储导致的对象切片。
+// 玩家、随机引擎和弃牌堆由外部提供，借用期间必须有效。禁止复制避免两套索引混用同一批外部状态。
+// getEnemyAt 的两个重载按战场的 const 属性选择返回类型。getEnemies 的 const vector 只保护容器，里面的 Enemy* 仍能修改敌人。
 /**
  * @brief 战场：敌人容器的唯一持有者。
  *
@@ -96,6 +99,7 @@ class BattleField {
     Enemy& getEnemyAt(int index);
     const Enemy& getEnemyAt(int index) const;
 
+    // 不能经返回值增删元素，但仍可经元素指针调用非 const 方法。只读单个敌人时优先使用 const 版 getEnemyAt。
     const std::vector<Enemy*>& getEnemies() const { return byPosition; }
 
     BasePlayerRole& getPlayer() { return *player; }
@@ -182,6 +186,8 @@ class BattleField {
     //   「这一回合已经打了几张」是场上事实，敌人的招式要读它
     //   （缓慢按出牌数叠增伤、昏眩限制本回合出牌数），
     //   而 rollIntent / Intent::execute 只拿得到 BattleField。
+    // 按玩家分别保存本回合与整场计数。回合切换只清前者，累计触发条件仍能查询后者。
+    // 嵌套在 private 区域，外部通过角色查询，无需了解 cardCounts 与 players 的下标对应关系。
     struct PlayerCardCount {
         int thisTurn = 0;  // 本回合已打出的张数，startTurn 时清零
         int total = 0;     // 整场累计，本场战斗内不清零

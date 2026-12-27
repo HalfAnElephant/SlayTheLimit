@@ -28,6 +28,8 @@ int expected(const std::vector<int>& sequence, int role, int step) {
     return role == 2 ? value / 3 * 3 + 2 - value % 3 : value;
 }
 
+// 挑战有独立的展示、输入和结果阶段，继承 Scene 后可整体切换。final 表示这里已经给出完整玩法，override 检查初始化签名。
+// 阶段用一个枚举表达，同一时刻只处于一种状态，能清楚区分观看演示和接受作答的时间。
 class MirrorChallenge final : public Scene {
 public:
     CREATE_FUNC(MirrorChallenge);
@@ -53,6 +55,7 @@ public:
     }
 
 private:
+    // 用互斥阶段表达当前允许的操作，避免多个开关组合出矛盾状态。
     enum class PhaseEnum { CHOOSE, WATCH, INPUT, RESULT };
     PhaseEnum phase = PhaseEnum::CHOOSE;
     int role = 0, round = 0, quota = 3, step = 0, lit = -1;

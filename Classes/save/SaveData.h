@@ -5,10 +5,14 @@
 #include "core/route/EncounterDirector.h"
 #include "core/route/RouteMap.h"
 
+// 描述恢复后应回到哪个交互阶段，尤其要区分刚打完战斗与已经领取奖励。
 enum class SavePositionEnum { MAP, ROOM, BATTLE, REWARD, GATE, ENDING };
+// 保存失败原因可以让界面分别处理无档、坏档和存储不可用，单个 bool 无法区分这些情况。
 enum class SaveStatusEnum { OK, MISSING, INCOMPATIBLE, DAMAGED, UNAVAILABLE };
 
 // 主线存档。地图由种子重建，只记下已走的通道和实际揭示的房型。
+// 存档跨越场景和进程，保存的是可重新解释的数据。把进度与引擎节点分开，读取时不需要原场景仍然存在。
+// 公开字段便于解析和组装，也意味着类型本身不能保证所有字段组合都合法，使用外部存档前仍要验证范围和阶段。
 struct SaveData {
     SavePositionEnum position = SavePositionEnum::MAP;
     std::uint32_t seed = 0;

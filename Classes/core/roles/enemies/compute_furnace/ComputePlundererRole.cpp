@@ -4,6 +4,7 @@
 ComputePlundererRole::ComputePlundererRole(int maxHealth)
     : Enemy(RoleIdEnum::COMPUTE_PLUNDERER, "算力掠夺者", maxHealth) {}
 
+// 操作码 0 和 7 交给 Intent 统一解释，选招时不提前扣算力，否则预告与执行会各扣一次。
 void ComputePlundererRole::rollIntent(BattleField& field, int slot) {
     ++phaseTurn;
     const int beat = (phaseTurn - 1) % 3;

@@ -19,6 +19,7 @@ constexpr int FPS = 24;
 constexpr int FRAME_COUNT = 54 * FPS;
 constexpr int REEL_SIZE = 3 * FPS;
 
+// start 标识本幕起点，still 指定静态展示的画面。把两个时间位置分开，减弱动态效果时仍可选择能看清动作结果的帧。
 struct Shot {
     int start;
     int still;
@@ -40,6 +41,8 @@ static_assert([] {
     return end == 0 && FRAME_COUNT % REEL_SIZE == 0;
 }());
 
+// 压缩数据、读档对象和像素缓存需要一起存活。成员按声明逆序销毁，reel 会先于 bytes 释放，避免读档对象比底层数据活得更久。
+// ready 用于跨线程通知，原子标志本身不能使 pixels 的任意并发写入变安全，读取仍须遵守发布顺序。
 struct FilmBuffer {
     Data bytes;
     std::unique_ptr<ZipFile> reel;
@@ -69,6 +72,8 @@ struct FilmBuffer {
     }
 };
 
+// 片头需要承载画面、字幕和交互，继承 ui::Layout 后可以作为一层叠加在场景内。final 固定这一层的实现，init 仍覆盖引擎虚函数。
+// 先检查父类初始化。失败时不能继续挂子节点，创建宏可沿用引擎的失败处理流程。
 class Opening final : public ui::Layout {
 public:
     CREATE_FUNC(Opening);

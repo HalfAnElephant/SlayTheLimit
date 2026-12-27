@@ -22,6 +22,7 @@
  OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
  THE SOFTWARE.
  ****************************************************************************/
+// 桌面入口构造应用委托后进入引擎事件循环，局部委托在 run 返回前持续有效。
 
 #include "AppDelegate.h"
 #include "cocos2d.h"

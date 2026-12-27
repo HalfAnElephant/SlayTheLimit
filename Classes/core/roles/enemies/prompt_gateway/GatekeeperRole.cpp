@@ -4,6 +4,7 @@
 GatekeeperRole::GatekeeperRole(int maxHealth)
     : Enemy(RoleIdEnum::GATEKEEPER, "入口守门员", maxHealth) {}
 
+// 先判断存活与阶段是否前进。一次伤害结算后仍在同一阶段时，重复触发切换会打断正常节拍。
 void GatekeeperRole::rollIntent(BattleField& field, int slot) {
     // 三拍循环。转阶段会把 phaseTurn 清零，所以每个阶段都从第 0 拍重新起手。
     ++phaseTurn;

@@ -1,4 +1,5 @@
 ﻿#include "view/Coop.h"
+// 浏览器操作经输入分发进入本地界面。区分协作输入与本机输入，能让上层识别操作来源，无需复制一套出牌逻辑。
 #include "scenes/BattleScene.h"
 #include "scenes/RouteMapScene.h"
 #include "view/SharedGame.h"

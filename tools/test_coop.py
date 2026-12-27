@@ -8,6 +8,7 @@ from PIL import Image
 from coop import GameServer
 
 
+# 继承 unittest.TestCase 让测试运行器发现用例并提供断言。每个场景独立检查请求结果，避免把人工打开浏览器作为唯一验证方式。
 class CoopTest(unittest.TestCase):
     def setUp(self):
         folder = tempfile.TemporaryDirectory()

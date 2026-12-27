@@ -4,11 +4,13 @@
 
 #include <array>
 
+// 将标签与图标路径配对，绘制与文字提示读取同一条配置。const char* 借用字面量，无需为每个地图节点单独分配字符串。
 struct RoomIcon {
     const char* label;
     const char* icon;
 };
 
+// 标题、首领和章节碎片按章存放。共享配置用 constexpr 初始化，每局当前章节则属于运行时进度。
 struct ChapterInfo {
     const char* title;
     const char* boss;
@@ -16,6 +18,7 @@ struct ChapterInfo {
 
 };
 
+// 章节字段用于筛选事件，标题、正文和插画负责展示。配置可重复读取，已发生过哪些事件应随本局保存。
 struct EventInfo {
     const char* title;
     const char* text;

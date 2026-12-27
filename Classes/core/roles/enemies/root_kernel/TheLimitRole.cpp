@@ -4,6 +4,7 @@
 TheLimitRole::TheLimitRole(int maxHealth)
     : Enemy(RoleIdEnum::THE_LIMIT, "限界塔", maxHealth) {}
 
+// 在执行前记录这轮是否应计时。眩晕跳过行动时不能照常推进倒计时，否则会少给玩家一个应对回合。
 void TheLimitRole::rollIntent(BattleField& field, int slot) {
     ++phaseTurn;
     const int beat = (phaseTurn - 1) % 3;

@@ -4,6 +4,7 @@
 HallucinationFogcapRole::HallucinationFogcapRole(int maxHealth)
     : Enemy(RoleIdEnum::HALLUCINATION_FOGCAP, "幻觉菌主", maxHealth) {}
 
+// hasSummoned 防止重复走首次分支，heavyStreak 限制连续重击。只记上一招无法区分连续一次和多次。
 void HallucinationFogcapRole::rollIntent(BattleField& field, int) {
     // 站位不影响出招，这里不看 slot。
     if (!hasSummoned) {

@@ -27,6 +27,7 @@
 #import <UIKit/UIKit.h>
 
 
+// 继承 UIViewController 使游戏视图参与 UIKit 的显示与方向管理。系统通过控制器回调询问显示策略，战斗类无需依赖 UIKit。
 @interface RootViewController : UIViewController
 @property(nonatomic, readonly) UIView *gameView;
 @end

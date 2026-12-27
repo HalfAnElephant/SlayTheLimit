@@ -6,8 +6,10 @@
 #include <string>
 
 //@brief 确定 / 取消的确认弹窗。
+// 弹窗同时创建遮罩与操作按钮，调用者需要分别配置事件。把创建过程集中后，场景能复用同一结构并各自决定确认的含义。
 class ConfirmDialog {
     public:
+    // 一次返回三个相关节点，避免调用者依赖子节点顺序。指针默认空，使用前检查创建结果，移除遮罩后也要留意子节点寿命。
     struct Result{
         cocos2d::Node* overlay = nullptr;// 遮罩
         cocos2d::ui::Button* confirm = nullptr;

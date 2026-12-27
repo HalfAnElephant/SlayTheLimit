@@ -1,4 +1,5 @@
 ﻿#include "BattleScene.h"
+// 场景工厂把不同入口的参数转换成一场战斗。检查续局时要同时关注遭遇种子和已发生的操作，单靠种子只能复现相同的起点。
 #include "view/BattleView.h"
 #include "components/ToolKits.h"
 #include "view/SceneSwitch.h"  

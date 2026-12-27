@@ -1,4 +1,5 @@
 ﻿// Classes/core/roles/BaseRole.cpp
+// 工厂把角色编号映射为具体对象，调用者持有统一的基类指针。构造时选择类型，之后通过虚函数决定行为，两步分别解决创建与使用的问题。
 #include "core/roles/BaseRole.h"
 
 #include <algorithm>

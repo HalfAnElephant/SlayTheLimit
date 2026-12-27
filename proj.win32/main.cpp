@@ -21,6 +21,7 @@
  OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
  THE SOFTWARE.
  ****************************************************************************/
+// Windows 从窗口程序入口进入引擎循环。平台参数在这里接收，游戏启动逻辑由共享的 AppDelegate 接管。
 
 #include "main.h"
 #include "AppDelegate.h"

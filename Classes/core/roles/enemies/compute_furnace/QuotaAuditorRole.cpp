@@ -4,6 +4,7 @@
 QuotaAuditorRole::QuotaAuditorRole(int maxHealth)
     : Enemy(RoleIdEnum::QUOTA_AUDITOR, "配额审计官", maxHealth) {}
 
+// 倒计时到零优先选择终止意图。若只按普通节奏推算下一招，就会错过这个边界。
 void QuotaAuditorRole::rollIntent(BattleField& field, int slot) {
     ++phaseTurn;
     const int beat = (phaseTurn - 1) % 3;

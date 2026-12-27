@@ -4,6 +4,7 @@
 ThrottleVineRole::ThrottleVineRole(int maxHealth)
     : Enemy(RoleIdEnum::THROTTLE_VINE, "限流藤蔓", maxHealth) {}
 
+// 不同招式用不同工厂表达。多段攻击的第二个参数表示次数，附带减益则需要状态类型，分开构造更便于检查。
 void ThrottleVineRole::rollIntent(BattleField& field, int) {
     // 站位对它没影响，第二个参数直接丢掉。
     //

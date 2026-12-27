@@ -23,6 +23,7 @@
  OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
  THE SOFTWARE.
  ****************************************************************************/
+// 应用启动和窗口连接分别由系统委托接收。组织游戏视图时要保证窗口、控制器和引擎视图的生命周期彼此匹配。
 
 #import "AppController.h"
 #import "cocos2d.h"

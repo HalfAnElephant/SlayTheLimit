@@ -4,6 +4,7 @@
 TokenLeechRole::TokenLeechRole(int maxHealth)
     : Enemy(RoleIdEnum::TOKEN_LEECH, "Token 吸血虫", maxHealth) {}
 
+// 把随机调用放到固定分支之后，避免固定回合也消耗随机数。即使当轮动作相同，多抽一次也会影响后续复现。
 void TokenLeechRole::rollIntent(BattleField& field, int) {
     // 站位对这只怪没有影响，第二个参数直接丢掉。
     //

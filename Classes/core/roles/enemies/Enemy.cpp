@@ -1,4 +1,5 @@
 ﻿// Classes/core/roles/enemies/Enemy.cpp
+// 从意图工厂到 describe 和 execute 可以追踪一招的完整过程。描述与执行读取同一份参数，刷新提示时无需重新消耗随机数。
 #include "core/roles/enemies/Enemy.h"
 
 #include <string>

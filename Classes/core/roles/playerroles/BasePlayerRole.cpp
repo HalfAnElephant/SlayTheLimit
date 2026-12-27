@@ -1,4 +1,5 @@
 ﻿// Classes/core/roles/playerroles/BasePlayerRole.cpp
+// 初始化列表先构造角色基类，再按声明顺序初始化费用成员。扣费先排除负数和余额不足，避免负费用变成加费，也使失败时余额不变。
 #include "core/roles/playerroles/BasePlayerRole.h"
 
 #include <utility>

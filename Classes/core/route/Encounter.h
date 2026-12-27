@@ -18,6 +18,7 @@
  *    - 2001-2099：弱怪池（前 3 场）
  *    - 2101-2199：强怪池（之后的普通战斗）
  */
+// 遭遇编号指向整组编队。即使编队只有一只怪，也不能直接拿怪物编号代替遭遇编号。
 enum class EncounterIdEnum : int {
     // 主线章节遭遇
     GATEKEEPER = 3100,  // 入口守门员
@@ -66,6 +67,7 @@ enum class EncounterIdEnum : int {
     HALLUCINATION_FOGCAP = 2112,   // 幻觉菌主：单挑，第 1 回合召唤幻觉之眼
 };
 
+// 一个位置和一个怪物编号共同描述编队中的一员。允许相同编号占据不同位置，生成时再分别创建有状态的敌人。
 /** @brief 一个站位：哪只怪、站哪。
  *
  *  position 是给「按站位分支」的怪用的（比如蠕虫进程按站位奇偶决定起手）。
@@ -84,6 +86,8 @@ struct EnemySlot {
  */
 using EncounterResolver = std::vector<EnemySlot> (*)(std::mt19937& random);
 
+// 固定遭遇借用 span<const EnemySlot>，既传长度又限制修改。底层数组必须覆盖读取期，span 自己不会延长数组寿命。
+// 随机遭遇通过 resolve 函数选择编队，只有生成方式不同，共用编号与难度等字段，无需再建一套继承体系。
 struct EncounterInfo {
     EncounterIdEnum id;
     int code;                      // 遭遇编号，日志和 UI 用

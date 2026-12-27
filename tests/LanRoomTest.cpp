@@ -1,4 +1,5 @@
 ﻿#include "network/Discovery.h"
+// 通过模拟发现回调和本机连接检查房间状态。可验证旧轮次过滤与消息处理，跨设备组网仍取决于真实平台的发现服务和网络权限。
 #include "network/FrameCodec.h"
 #include "network/LanRoom.h"
 

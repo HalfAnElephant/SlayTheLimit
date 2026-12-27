@@ -6,6 +6,9 @@
 
 #include "core/roles/enemies/Enemy.h"
 
+// 每次攻击都伴随自身强化，招式虽然固定，后续伤害仍受累积力量影响。
+// 公有继承 Enemy，战场通过 Enemy& 调用 rollIntent 就能选择本类策略。final 限制继续派生，仍保留虚函数分派。
+// 资源查询末尾的 const 允许只读角色提供图像路径。rollIntent 要更新当前意图，若也加 const 就无法覆盖基类的非只读版本。
 /** @brief 1191 算力果实（Compute Jaxfruit）：只有一招，但每回合都在变强。
  *
  *  每回合都是「能量球」：3 点伤害 + 自己 2 点力量。
@@ -26,8 +29,10 @@ class ComputeJaxfruitRole final : public Enemy {
     static constexpr int ORB_DAMAGE = 3;      // 能量球伤害
     static constexpr int ORB_STRENGTH = 2;    // 能量球给自己的力量
 
+    // explicit 防止生命值整数被隐式当成一只怪物。直接构造仍可使用工厂掷出的生命值。
     explicit ComputeJaxfruitRole(int maxHealth = MIN_MAX_HEALTH);
 
+    // override 检查参数和限定符。即使某招用不到站位，也要保留 int 参数，才能经基类接口调用。
     void rollIntent(BattleField& field, int slot) override;
 
     std::string getSpritePath() const override;

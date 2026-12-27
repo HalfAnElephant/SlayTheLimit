@@ -26,6 +26,7 @@ constexpr std::array EFFECTS = {
 static_assert(MUSIC.size() == static_cast<unsigned>(MusicEnum::OPENING) + 1);
 static_assert(EFFECTS.size() == static_cast<unsigned>(EffectEnum::NOTE_6) + 1 && EFFECTS.size() <= 32);
 
+// 音量与静音状态分开保存，解除静音时可找回先前档位。键名用指向只读字符的指针，运行中的 level 与 remembered 可以变化。
 struct Channel {
     const char* key;
     const char* mutedKey;
@@ -34,6 +35,7 @@ struct Channel {
 };
 Channel music{"musicVolume", "musicMuted", 60, 60};
 Channel effects{"effectsVolume", "effectsMuted", 80, 80};
+// 保存播放实例编号和上次触发时间。相同音效短时间重复触发时，可以分别判断是否已有实例和是否到了允许重播的时间。
 struct Voice {
     int id = -1;
     Clock::time_point last;

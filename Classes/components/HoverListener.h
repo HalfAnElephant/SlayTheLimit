@@ -16,6 +16,8 @@
 #include <optional>
 #include <utility>
 
+// 悬停是可附加给不同节点的行为，用组合让已有按钮和普通节点都能使用。记录上一次命中才能区分进入、移动和离开。
+// getCursor 末尾的 const 保证查询不改监听器，按值返回 optional 可表示暂无位置。捕获 this 的事件回调不能晚于监听器寿命。
 /**
  * @brief HoverListener 类用于监听鼠标悬浮事件。
  * @details HoverListener 提供了 attachHover
@@ -25,6 +27,7 @@
  */
 class HoverListener {
    public:
+    // 把进入、离开、移动分别绑定。std::function 能容纳捕获场景状态的闭包，按值复制闭包不会延长其内部裸指针指向对象的寿命。
     class Callbacks {
        public:
         std::function<void(cocos2d::Vec2)> onEnter;

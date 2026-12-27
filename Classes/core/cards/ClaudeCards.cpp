@@ -1,4 +1,5 @@
 ﻿// Classes/core/cards/ClaudeCards.cpp
+// 卡表顺序决定编号对应的定义。长度校验能发现漏项，无法识别交换了两行的情况，因此还需要按编号核对名称和费用。
 #include "core/cards/Card.h"
 
 #include <array>

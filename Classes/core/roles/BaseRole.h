@@ -13,6 +13,7 @@
 #include "core/roles/enemies/MonsterId.h"
 
 // 玩家角色 0~99，敌人用四位编号（1001 起），和 MonsterIdEnum 对齐。
+// 统一标识玩家和敌人种类。枚举适合工厂创建时选择类型，创建后的行为差异可交给虚函数。
 enum class RoleIdEnum {
     DEEP_SEEK = 0,  // DeepSeek 娘（玩家）
     GPT = 1,        // ChatGPT 娘（玩家）
@@ -92,12 +93,17 @@ enum class RoleIdEnum {
  */
 RoleIdEnum toRoleId(MonsterIdEnum monsterId);
 
+// 动作名称与具体资源路径分离，同一受击动作能按角色选择不同帧。
 enum class AnimationTypeEnum { IDLE, ATTACK, SKILL, HURT, DIE };
 
 // 玩家和敌方角色的基类。
 class BasePlayerRole;
 class Enemy;
 
+// 玩家和敌人都能成为伤害、治疗和状态的目标。dealDamage 接收 BaseRole&，保留真实对象的动态类型，也允许改变目标生命。
+// 工厂返回 unique_ptr<BaseRole>，通过基类指针销毁时需要虚析构，才能先析构具体角色，再释放公共成员。
+// getSpritePath 是纯虚函数，迫使具体角色给出资源策略。getAnimationFile 有空串默认值，允许只提供静态图。
+// Battle 是友元，能还原快照中的内部值。友元权限不会传给 Battle 的调用者，也不会自动扩展到派生类的私有成员。
 /** @brief 战斗单位（玩家角色与敌人）的抽象基类。 */
 class BaseRole {
     friend class Battle;
@@ -105,6 +111,7 @@ class BaseRole {
     virtual ~BaseRole() = default;
 
     RoleIdEnum getId() const { return id; }
+    // 左侧 const 保护返回的字符串，右侧 const 保护本次调用中的角色。引用依赖原角色寿命，销毁角色前要复制需长期保存的名称。
     const std::string& getName() const { return name; }
 
     // 上限是模板数据，getHealth 是这一局的状态。
@@ -204,6 +211,8 @@ class BaseRole {
 
    protected:
     // 只有派生类能调用。
+    // protected 构造让派生类初始化身份和生命。即使构造器公开，纯虚函数仍会使基类无法单独实例化。
+    // modifyIncomingDamage 只计算修正值，所以是 const。onHealthLost 可能改变阶段，必须允许写入派生类状态。
     BaseRole(RoleIdEnum id, std::string name, int maxHealth);
 
     /** @brief 守方修正：易伤 ×3/2。
@@ -238,6 +247,7 @@ class BaseRole {
     // 查找一条 buff。施加者已经倒下的「绑定型」buff 一律当作不存在，
     // 所以 hasBuff 和 getBuffStacks 都自动跟着正确。
     // 层数已经归零的 buff 同样跳过：它只是还没被回收，效果上已经没了。
+    // 两个重载依靠成员函数末尾的 const 区分，仅靠返回类型不能重载。只读调用链也只能取得 const Buff*。
     Buff* findBuff(BuffTypeEnum type);
     const Buff* findBuff(BuffTypeEnum type) const;
 
@@ -259,11 +269,15 @@ class BaseRole {
     RoleIdEnum id;
     std::string name;
     int maxHealth;
+    // 生命值留在 private，即使派生类也不能直接赋值绕过受伤流程。需要特殊反应时覆盖钩子即可。
     int health;
     int block;
     std::vector<Buff> buffs;  // 身上的状态效果，同类只有一份
 };
 
+// 费用是玩家才有的规则。公有继承允许玩家继续作为 BaseRole 接受伤害，同时让出牌代码明确要求能支付费用的玩家。
+// asPlayer 返回 this，调用者借用原对象，改动会反映在战斗里。基类默认返回空，使用前要知道角色类别或检查结果。
+// canAfford 只回答当前能否支付，故末尾加 const。spendEnergy 必须重新检查再扣费，因为预览之后余额仍可能变化。
 /** @brief 我方角色：在 BaseRole 之上增加“费用”这一战斗资源。
  *
  *  和 BaseRole 放在同一个头文件里，是为了让外部只 #include "core/roles/BaseRole.h"
@@ -301,6 +315,7 @@ class BasePlayerRole : public BaseRole {
 
    protected:
     // maxEnergy 默认 3，只有特殊角色才需要传别的值。
+    // 具体玩家在初始化列表中传入初始费用。protected 只开放构造途径，private 余额仍要经过扣费接口修改。
     BasePlayerRole(RoleIdEnum id, std::string name, int maxHealth, int maxEnergy = 3);
 
    private:

@@ -1,4 +1,5 @@
 ﻿#pragma once
+// 路线测试关注生成结果的约束。固定种子便于复现，检查连通性比依赖屏幕上的线条位置更直接。
 
 #include "contents/RouteMapContent.h"
 #include "save/SaveData.h"

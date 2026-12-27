@@ -6,6 +6,9 @@
 
 #include "core/roles/enemies/Enemy.h"
 
+// 小挥击兼顾格挡，大挥击只输出伤害。
+// 公有继承 Enemy，战场通过 Enemy& 调用 rollIntent 就能选择本类策略。final 限制继续派生，仍保留虚函数分派。
+// 资源查询末尾的 const 允许只读角色提供图像路径。rollIntent 要更新当前意图，若也加 const 就无法覆盖基类的非只读版本。
 /** @brief 1231 抓取斧手（Scraper Axe）：劫掠者团伙里最中庸的一只。
  *
  *  两招交替，攻守各占一半：
@@ -25,8 +28,10 @@ class ScraperAxeRole final : public Enemy {
     static constexpr int SWING_BLOCK = 5;       // 挥击附带的格挡
     static constexpr int BIG_SWING_DAMAGE = 12;  // 大力挥舞
 
+    // explicit 防止生命值整数被隐式当成一只怪物。直接构造仍可使用工厂掷出的生命值。
     explicit ScraperAxeRole(int maxHealth = MIN_MAX_HEALTH);
 
+    // override 检查参数和限定符。即使某招用不到站位，也要保留 int 参数，才能经基类接口调用。
     void rollIntent(BattleField& field, int slot) override;
 
     std::string getSpritePath() const override;

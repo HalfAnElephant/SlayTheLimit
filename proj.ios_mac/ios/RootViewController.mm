@@ -23,6 +23,7 @@
  OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
  THE SOFTWARE.
  ****************************************************************************/
+// UIKit 通过控制器回调查询屏幕显示策略。把平台策略放在这里，游戏场景可以继续使用引擎的坐标与尺寸接口。
 
 #import "RootViewController.h"
 #import "cocos2d.h"

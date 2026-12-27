@@ -4,6 +4,7 @@
 SafetyReviewerRole::SafetyReviewerRole(int maxHealth)
     : Enemy(RoleIdEnum::SAFETY_REVIEWER, "安全审查员", maxHealth) {}
 
+// attackAndBlock 把进攻和防守打包成同一意图，连续调用两次 setIntent 只会留下最后一招。
 void SafetyReviewerRole::rollIntent(BattleField& field, int slot) {
     ++phaseTurn;
     const int beat = (phaseTurn - 1) % 3;

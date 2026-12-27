@@ -20,6 +20,7 @@ inline int count(const std::vector<CardIdEnum>& pile, CardIdEnum wanted) {
     return static_cast<int>(std::count(pile.begin(), pile.end(), wanted));
 }
 
+// 每条用例持有自己的 Battle，固定种子与基础牌组让断言可以复现。公开 battle 便于测试直接观察真实结算结果，避免夹具重写战斗规则。
 class Fixture {
 public:
     Battle battle;
@@ -58,6 +59,7 @@ public:
     }
 };
 
+// 一行预期数据把职业、编号、名称和费用相关联。通过统一断言逐条检查，能发现卡表顺序变化造成的编号错配。
 class Spec {
 public:
     CardIdEnum id;
@@ -567,6 +569,7 @@ inline void effects(const Spec& spec) {
 }
 
 
+// 同一选项下标在不同随机结果中可能代表不同牌。保留种子和下标才能重现当时的选择。
 class WishOption {
 public:
     std::uint32_t seed;

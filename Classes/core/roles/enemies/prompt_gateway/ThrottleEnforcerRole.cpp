@@ -4,6 +4,7 @@
 ThrottleEnforcerRole::ThrottleEnforcerRole(int maxHealth)
     : Enemy(RoleIdEnum::THROTTLE_ENFORCER, "限流执行器", maxHealth) {}
 
+// 先递增 phaseTurn 再减一取模，使首次出招落在第 0 拍。读档时要延续已有计数，不能每次恢复都从限制出牌开始。
 void ThrottleEnforcerRole::rollIntent(BattleField& field, int slot) {
     ++phaseTurn;
     const int beat = (phaseTurn - 1) % 3;

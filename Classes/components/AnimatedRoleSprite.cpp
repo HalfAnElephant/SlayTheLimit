@@ -1,4 +1,5 @@
 ﻿#include "AnimatedRoleSprite.h"
+// 从资源描述取得动画帧，再通过精灵动作播放。区分循环与单次动作，才能在攻击后交还待机动画的控制权。
 #include "HpBar.h"
 
 #include "2d/CCActionInstant.h"

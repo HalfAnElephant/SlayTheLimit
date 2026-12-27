@@ -4,6 +4,7 @@
 ComputeJaxfruitRole::ComputeJaxfruitRole(int maxHealth)
     : Enemy(RoleIdEnum::COMPUTE_JAXFRUIT, "算力果实", maxHealth) {}
 
+// 同一个 attackAndBuff 意图携带伤害和强化参数，实际增益在执行时发生。反复查看预告不会叠加力量。
 void ComputeJaxfruitRole::rollIntent(BattleField& field, int) {
     // 只有一招，回合数和站位都不看。
     // 参数照样写全，否则 -Wunused-parameter 会报警告。

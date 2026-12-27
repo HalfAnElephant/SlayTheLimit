@@ -61,6 +61,7 @@ constexpr Id FURNACE[] = {Id::ISOLATED_AGENT, Id::CONCURRENT_SCHEDULER, Id::OVER
 constexpr Id FURNACE_STRONG[] = {Id::ISOLATED_AGENT, Id::CONCURRENT_SCHEDULER,
     Id::OVERLOAD_CORE, Id::CUBEX_CONSTRUCT, Id::OVERGROWTH_FLORA, Id::SWARM_OF_SLIMES};
 constexpr Id FURNACE_ELITES[] = {Id::COMPUTE_PLUNDERER};
+// 把同一章使用的候选集合放在一起，选章时整体切换。该类型只服务于实现，调用方只需提供章节和种子。
 struct ChapterPool {
     std::span<const Id> weak;
     std::span<const Id> strong;

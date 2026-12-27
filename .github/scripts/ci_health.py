@@ -1,3 +1,4 @@
+# 从工作流记录判断近期运行情况。使用带时区的 UTC 时间比较窗口，避免执行机器的本地时区影响告警。
 from datetime import datetime, timedelta, timezone
 import json
 import os

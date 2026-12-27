@@ -4,6 +4,7 @@
 ContextCrawlerRole::ContextCrawlerRole(int maxHealth)
     : Enemy(RoleIdEnum::CONTEXT_CRAWLER, "上下文蠕虫", maxHealth) {}
 
+// 第二回合是循环的第 0 拍。若直接使用 turn 取模，吸气与攻击会错位，玩家看到的强化时机会变化。
 void ContextCrawlerRole::rollIntent(BattleField& field, int) {
     // 第 1 回合只有一发酸液黏球，不吸气。
     if (field.turn == 1) {
