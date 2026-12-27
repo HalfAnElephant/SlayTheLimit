@@ -8,6 +8,7 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <cstdint>
 #include "ui/CocosGUI.h"
 USING_NS_CC;
 
@@ -59,7 +60,7 @@ inline Node* addPanel(Node& parent, Vec2 center, Size size) {
     return panel;
 }
 
-inline ui::Layout* addOverlay(Node& parent, GLubyte opacity = 141) {
+inline ui::Layout* addOverlay(Node& parent, std::uint8_t opacity = 141) {
     auto layer = ui::Layout::create();
     layer->setContentSize(parent.getContentSize());
     layer->setTouchEnabled(true);

@@ -6,6 +6,7 @@
 
 #include <array>
 #include <cmath>
+#include <cstdint>
 
 namespace {
 using namespace cocos2d;
@@ -202,7 +203,7 @@ private:
         const float cut = index >= 3 && index <= 6 ? .16f : .48f;
         const float light = reduced ? 1.f : smooth(t / cut) * smooth(left / cut);
         progress->setScaleX(elapsed / DURATION);
-        stage->setOpacity(static_cast<GLubyte>(light * 255));
+        stage->setOpacity(static_cast<std::uint8_t>(light * 255));
         if (picture) {
             picture->setScale(fit * (shot.from + (shot.to - shot.from) * p));
             picture->setPosition(960 + p * shot.pan, index == 1 ? 491 : 540);
@@ -248,12 +249,12 @@ private:
             float x = i * 491 % 1920 + 36 * std::sin(i + elapsed * .55f);
             float y = std::fmod(i * 281 + elapsed * (35 + depth * 89), 1080.f);
             dust[i]->setPosition(x, y);
-            dust[i]->setOpacity(static_cast<GLubyte>((111 + 98 * std::sin(i * 4 + elapsed * 2)) * depth));
+            dust[i]->setOpacity(static_cast<std::uint8_t>((111 + 98 * std::sin(i * 4 + elapsed * 2)) * depth));
         }
         if (caption) {
             const float reveal = reduced ? 1 : smooth((t - (index == 8 ? 1.1f : .28f)) / .58f);
             const bool side = portrait() || index == 1;
-            caption->setOpacity(static_cast<GLubyte>(255 * reveal));
+            caption->setOpacity(static_cast<std::uint8_t>(255 * reveal));
             caption->setPosition(side ? 608 - 52 * (1 - reveal) : 960,
                                  side ? 539 : (index == 8 ? 233 : 242) - 26 * (1 - reveal));
         }
