@@ -99,6 +99,8 @@ class Battle {
     // 牌面、图标和提示共用同一份修正后的意图。原始意图仍供结算使用。
     Intent previewIntent(int index) const;
     std::string describeIntent(int index) const;
+    std::string intentHint(int index) const;
+    static std::string buffEffect(const BuffInfo& info, int stacks);
     bool canPlayCard(std::size_t index) const;
     const std::vector<CardIdEnum>& getPowers() const { return powers; }
     const std::vector<CardIdEnum>& getSealedPile() const { return sealedPile; }

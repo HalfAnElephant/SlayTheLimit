@@ -673,22 +673,20 @@ void Battle::startTurn() {
     const auto trigger = [this](Id id) {
         if (!relics.has(id)) return false;
         const auto& info = RELICS[static_cast<int>(id)];
+        if (!info.triggersOn(field.turn)) return false;
         logEvent(std::string(info.name) + " · " + info.effect);
         return true;
     };
-    if (field.turn == 1) {
-        if (trigger(Id::CELL)) playerRole.gainEnergy(1);
-        if (trigger(Id::INDEX)) drawCards(2);
-        if (trigger(Id::SHELL)) playerRole.addBlock(7);
-        if (trigger(Id::AMPLIFIER)) playerRole.addBuff(BuffTypeEnum::STRENGTH, 1);
-        if (trigger(Id::LENS)) playerRole.addBuff(BuffTypeEnum::DEXTERITY, 1);
-        if (trigger(Id::FILTER)) playerRole.addBuff(BuffTypeEnum::ARTIFACT, 1);
-        if (trigger(Id::SPIKE)) playerRole.addBuff(BuffTypeEnum::THORNS, 2);
-    } else {
-        if (field.turn % 3 == 0 && trigger(Id::CLOCK)) playerRole.gainEnergy(1);
-        if (trigger(Id::BUFFER)) playerRole.addBlock(2);
-        if (field.turn % 2 == 0 && trigger(Id::PREFETCH)) drawCards(1);
-    }
+    if (trigger(Id::CELL)) playerRole.gainEnergy(1);
+    if (trigger(Id::INDEX)) drawCards(2);
+    if (trigger(Id::SHELL)) playerRole.addBlock(7);
+    if (trigger(Id::AMPLIFIER)) playerRole.addBuff(BuffTypeEnum::STRENGTH, 1);
+    if (trigger(Id::LENS)) playerRole.addBuff(BuffTypeEnum::DEXTERITY, 1);
+    if (trigger(Id::FILTER)) playerRole.addBuff(BuffTypeEnum::ARTIFACT, 1);
+    if (trigger(Id::SPIKE)) playerRole.addBuff(BuffTypeEnum::THORNS, 2);
+    if (trigger(Id::CLOCK)) playerRole.gainEnergy(1);
+    if (trigger(Id::BUFFER)) playerRole.addBlock(2);
+    if (trigger(Id::PREFETCH)) drawCards(1);
 }
 
 void Battle::rollEnemies() {

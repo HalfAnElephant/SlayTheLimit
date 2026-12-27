@@ -114,6 +114,33 @@ std::string Battle::describeIntent(int index) const {
     return intent.describe();
 }
 
+std::string Battle::buffEffect(const BuffInfo& info, int stacks) {
+    std::string effect = info.description;
+    const auto variable = effect.find_first_of("NX");
+    if (variable != std::string::npos) effect.replace(variable, 1, std::to_string(stacks));
+    return effect;
+}
+
+std::string Battle::intentHint(int index) const {
+    using Kind = Intent::IntentTypeEnum;
+    const auto intent = previewIntent(index);
+    const auto kind = intent.getKind();
+    auto text = describeIntent(index);
+    if (intent.getHits() > 1)
+        text += "（共 " + std::to_string(intent.getHits() * intent.getValue()) + " 点，逐段结算）";
+    if (kind == Kind::BUFF || kind == Kind::ATTACK_AND_BUFF ||
+        kind == Kind::ATTACK_AND_DEBUFF || kind == Kind::ADD_CARD_AND_BUFF) {
+        const auto& info = getBuffInfo(intent.getBuffType());
+        const int stacks = kind == Kind::BUFF ? intent.getValue() : intent.getStatusStacks();
+        text += "\n" + std::string(info.name) + " · " + buffEffect(info, stacks);
+        if (info.debuff && playerRole.hasBuff(BuffTypeEnum::ARTIFACT))
+            text += "\n人工制品可抵消一次负面状态";
+    }
+    if (kind == Kind::ADD_CARD || kind == Kind::ATTACK_AND_ADD_CARD || kind == Kind::ADD_CARD_AND_BUFF)
+        text += "\n放入弃牌堆 · " + describeCard(getCard(intent.getCardId()));
+    return text;
+}
+
 bool Battle::canPlayCard(std::size_t index) const {
     if (ready || isOver() || index >= hand.size() || !canPlayMoreCards()) return false;
     const auto& card = getCard(hand[index]);

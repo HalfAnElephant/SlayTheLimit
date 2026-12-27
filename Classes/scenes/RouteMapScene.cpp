@@ -139,6 +139,10 @@ bool RouteMapScene::init() {
     topbar->setPosition(0, getContentSize().height);
     addChild(topbar, 14);
 
+    relicBar = Node::create();
+    relicBar->setPosition(56, 955);
+    addChild(relicBar, 11);
+    wiki::fillRelicBar(*relicBar, run.relics);
     legend = addPanel(*this, {960, 937}, {1780, 116});
     legend->setLocalZOrder(12);
     legend->setVisible(false);
@@ -340,6 +344,7 @@ void RouteMapScene::buildMap() {
 
 void RouteMapScene::paintMap() {
     if (!lines) return;
+    relicBar->setVisible(!modal && !legend->isVisible());
     topbar->setChapter(run.chapter + 1, CHAPTERS[run.chapter].title);
     topbar->setHealth(run.health, run.maxHealth);
     topbar->setCredits(run.credits);
@@ -398,7 +403,9 @@ void RouteMapScene::paintMap() {
 
 void RouteMapScene::updateHover(std::optional<Vec2> cursor) {
     int hit = -1;
-    if (!modal && filter == Kind::INACTIVE && cursor && scroll->getBoundingBox().containsPoint(*cursor) &&
+    const bool overRelics = cursor && relicBar->isVisible() && run.relics.owned.any() &&
+        cursor->y > 910 && cursor->x < 8 + 96 * run.relics.owned.count();
+    if (!overRelics && !modal && filter == Kind::INACTIVE && cursor && scroll->getBoundingBox().containsPoint(*cursor) &&
         !(legend->isVisible() && legend->getBoundingBox().containsPoint(*cursor))) {
         const auto local = scroll->getInnerContainer()->convertToNodeSpace(*cursor);
         for (int id = 0; id < static_cast<int>(roomButtons.size()); ++id) {
@@ -501,7 +508,7 @@ void RouteMapScene::openBattle() {
             run.rewardVictory();
             saveGame();
             if (run.position == Position::ENDING) ending();
-            else showBattleReward();
+            else showBattleReward(run.health - health);
         }, [this](int currentHealth) {
             auto copy = run;
             copy.health = currentHealth;
@@ -601,7 +608,8 @@ void RouteMapScene::openEvent() {
 void RouteMapScene::openShop() {
     auto panel = openModal("中转商店", "余额 " + std::to_string(run.credits) + " 金币    ·    本次停留可购买多件物品", 1720, "ui/merchant.png");
     const auto cards = run.offers();
-    const auto purchase = [this](int slot) {
+    const auto pool = run.relicOffers();
+    const auto purchase = [this, pool](int slot) {
         if (slot == 4) {
             closeModal();
             openDeck(DeckActionEnum::REMOVE);
@@ -612,7 +620,8 @@ void RouteMapScene::openShop() {
         saveGame();
         closeModal();
         paintMap();
-        openShop();
+        if (slot == 5) showAcquiredRelic(pool.front(), true);
+        else openShop();
     };
     for (int i = 0; i < 5; ++i) {
         const float x = 334 + i * 313;
@@ -637,13 +646,17 @@ void RouteMapScene::openShop() {
         if (!sold) addArt(*button, "hud/money.png", {48, 37}, {44, 44});
         if (!enabled) disableButton(button);
     }
-    const auto pool = run.relicOffers();
     const bool sold = run.purchases & 32;
     if (!pool.empty() || sold) {
-        const auto caption = sold ? std::string("遗物已售出") :
-            std::to_string(SHOP_PRICES[5]) + " 金币  ·  " + RELICS[pool.front()].name +
-            "  /  " + RELICS[pool.front()].effect;
-        auto button = addButton(*panel, caption, {730, 175}, {1110, 76}, [purchase] { purchase(5); }, 28);
+        if (!sold) {
+            const int id = pool.front();
+            addArt(*panel, wiki::relicIcon(id), {224, 177}, {104, 104});
+            fittedLabel(*panel, std::string(RELICS[id].name) + "  ·  " + RELICS[id].effect,
+                        28, {647, 201}, {735, 48}, ACCENT);
+            fittedLabel(*panel, RELICS[id].detail, 24, {647, 154}, {735, 55});
+        }
+        auto button = addButton(*panel, sold ? "遗物已售出" : std::to_string(SHOP_PRICES[5]) + " 金币",
+                                {1155, 175}, {260, 76}, [purchase] { purchase(5); }, 28);
         if (sold || run.credits < SHOP_PRICES[5]) disableButton(button);
     }
     addButton(*panel, "离开商店", {1510, 175}, {415, 76},
@@ -728,6 +741,28 @@ void RouteMapScene::openDeck(DeckActionEnum action, int page) {
     onEscape(*panel, back);
 }
 
+void RouteMapScene::showAcquiredRelic(int id, bool shop) {
+    wiki::fillRelicBar(*relicBar, run.relics);
+    modal = addOverlay(*this);
+    relicBar->setVisible(false);
+    auto page = addPanel(*modal, {960, 540}, {920, 648});
+    addHeading(*page, "获得遗物", {460, 632}, 510, 90);
+    addArt(*page, wiki::relicIcon(id), {460, 474}, {202, 202});
+    const auto& info = RELICS[id];
+    addLabel(*page, info.name, 42, {460, 335}, ACCENT, true);
+    divider(*page, {460, 290}, 654);
+    fittedLabel(*page, info.effect, 33, {460, 242}, {810, 64});
+    fittedLabel(*page, info.detail, 27, {460, 174}, {788, 74}, SUBTLE);
+    auto next = [this, shop] {
+        closeModal();
+        if (shop) openShop();
+    };
+    addButton(*page, shop ? "返回商店" : "继续旅程", {460, 80}, {324, 78}, next, 31, ButtonStyleEnum::PRIMARY);
+    onAdvance(*page, next);
+    onEscape(*page, next);
+    animatePanel(*page);
+}
+
 void RouteMapScene::chooseRelic() {
     const auto pool = run.relicOffers();
     if (pool.empty() || run.visited.back() == Kind::COMBAT) {
@@ -739,28 +774,35 @@ void RouteMapScene::chooseRelic() {
         const int id = pool[i];
         const float y = 700 - i * 182;
         if (i) divider(*panel, {960, y + 91}, 1180);
-        addArt(*panel, wiki::relicIcon(id), {315, y}, {76, 76});
-        addLabel(*panel, RELICS[id].effect, 30, {747, y}, TEXT_COLOR);
-        addButton(*panel, RELICS[id].name, {533, y}, {336, 92}, [this, panel, id] {
+        addArt(*panel, wiki::relicIcon(id), {337, y}, {120, 120});
+        fittedLabel(*panel, RELICS[id].effect, 31, {1148, y + 29}, {794, 58}, ACCENT);
+        fittedLabel(*panel, RELICS[id].detail, 26, {1148, y - 29}, {794, 62});
+        addButton(*panel, RELICS[id].name, {568, y}, {302, 92}, [this, panel, id] {
             if (modal != panel) return;
             run.relics.owned.set(id);
             sound::play(sound::EffectEnum::REWARD);
             closeModal();
             completeRoom();
+            showAcquiredRelic(id, false);
         });
     }
     addButton(*panel, "跳过遗物", {960, 163}, {350, 72},
               [this] { closeModal(); completeRoom(); }, 29, ButtonStyleEnum::BACK);
 }
 
-void RouteMapScene::showBattleReward() {
+void RouteMapScene::showBattleReward(int healed) {
     paintMap();
     const auto kind = run.visited.back();
     const auto cards = run.offers();
     const auto loot = kind == Kind::BOSS ? "缓存模块、热修复和升级牌候选" :
         kind == Kind::ELITE ? "缓存模块和进阶牌候选" : "热修复";
-    auto panel = openModal("战斗胜利", "已获得 " + std::to_string(run.battleGold()) + " 金币、" +
-        loot + (kind != Kind::COMBAT && !run.relics.owned.all() ? "。选牌或跳过后挑选遗物。" : "。选择一张指令加入牌组，或跳过。"), 1430, "ui/cup.png");
+    std::string bonus;
+    if (run.relics.has(RelicIdEnum::WALLET)) bonus = "（含零钱协议 +8）";
+    if (run.relics.has(RelicIdEnum::PATCH))
+        bonus += healed < 0 ? "，修复脚本已结算" : "，修复脚本恢复 " + std::to_string(healed) + " 额度";
+    auto panel = openModal("战斗胜利", "已获得 " + std::to_string(run.battleGold()) + " 金币" +
+        bonus + "、" + loot + (kind != Kind::COMBAT && !run.relics.owned.all() ?
+        "。\n选牌或跳过后挑选遗物。" : "。\n选择一张指令加入牌组，或跳过。"), 1580, "ui/cup.png");
     for (int i = 0; i < static_cast<int>(cards.size()); ++i) {
         const float x = 960 + (i - (static_cast<int>(cards.size()) - 1) * .5f) * 392;
         auto take = [this, id = cards[i]] {
@@ -869,6 +911,7 @@ void RouteMapScene::completeRoom(int openingChoice) {
 Node* RouteMapScene::openModal(const std::string& title, const std::string& description,
                                float width, const char* icon) {
     modal = addOverlay(*this);
+    relicBar->setVisible(false);
     legend->setVisible(false);
     filter = Kind::INACTIVE;
     updateHover(std::nullopt);
@@ -883,12 +926,14 @@ Node* RouteMapScene::openModal(const std::string& title, const std::string& desc
 void RouteMapScene::closeModal() {
     auto previous = modal;
     modal = nullptr;
+    relicBar->setVisible(!legend->isVisible());
     if (previous) previous->removeFromParent();
 }
 
 void RouteMapScene::showRoom(const std::string& title, const std::string& description,
                              const char* art, std::vector<RoomOption> options) {
     modal = addOverlay(*this);
+    relicBar->setVisible(false);
     updateHover(std::nullopt);
     auto page = addPanel(*modal, {960, 540}, {1760, 706});
     animatePanel(*page);
@@ -919,6 +964,7 @@ void RouteMapScene::showStory(const std::string& title, const char* art,
                               std::vector<std::string> beats, std::function<void()> done, int page) {
     if (page >= static_cast<int>(beats.size())) { if (done) done(); return; }
     modal = addOverlay(*this);
+    relicBar->setVisible(false);
     auto overlay = modal;
     updateHover(std::nullopt);
     auto backdrop = LayerColor::create({12, 20, 30, 245}, 1920, 1080);

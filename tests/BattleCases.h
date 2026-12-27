@@ -19,6 +19,29 @@ inline bool playAdded(Battle& battle, CardIdEnum id, int choice = -1, int target
 }
 
 inline void runBattleCases() {
+    {
+        Battle construct(RoleIdEnum::COMPUTE_CONSTRUCT);
+        const auto initial = construct.snapshot();
+        const auto hint = construct.intentHint(0);
+        battleCheck(hint.find("力量 2 层") != std::string::npos && hint.find("伤害 +2") != std::string::npos &&
+                    construct.snapshot() == initial, "hover explains strength without changing battle state");
+        construct.endTurn();
+        construct.getPlayer().addBuff(BuffTypeEnum::VULNERABLE, 1);
+        const auto combo = construct.intentHint(0);
+        battleCheck(combo.find("攻击 13 点") != std::string::npos && combo.find("力量 2 层") != std::string::npos,
+                    "attack and buff include strength and incoming vulnerability");
+        Battle guard(RoleIdEnum::THROTTLE_ENFORCER);
+        guard.getPlayer().addBuff(BuffTypeEnum::ARTIFACT, 1);
+        const auto debuff = guard.intentHint(0);
+        battleCheck(debuff.find("昏眩 1 层") != std::string::npos &&
+                    debuff.find("1 张牌") != std::string::npos && debuff.find("人工制品") != std::string::npos,
+                    "explain debuff, duration and artifact protection");
+        Battle raptor(RoleIdEnum::PATROL_RAPTOR);
+        raptor.endTurn();
+        const auto multi = raptor.intentHint(0);
+        battleCheck(multi.find("4×3") != std::string::npos && multi.find("共 12 点") != std::string::npos,
+                    "show each hit and the damage total");
+    }
     runCardCases();
     {
         using C = CardIdEnum;

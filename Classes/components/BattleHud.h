@@ -30,7 +30,9 @@ inline Sprite* icon(Node& parent, const std::string& key, Vec2 point, float size
     return TOOLKITS::addArt(parent, path.c_str(), point, {size,size});
 }
 
-// 一个行动最多包含两个图案。只有攻击显示伤害数字，其他效果留给悬停提示。
+inline const char* buffIcon(BuffTypeEnum type);
+
+// 图标区分当前意图和附加状态，数字显示每段伤害或施加的层数。
 inline void setIntent(Node& node, const Intent& intent) {
     using Kind=Intent::IntentTypeEnum;
     node.removeAllChildren();
@@ -46,7 +48,7 @@ inline void setIntent(Node& node, const Intent& intent) {
         case Kind::ATTACK_AND_DEBUFF: primary="attack"; secondary="debuff"; break;
         case Kind::ATTACK_AND_ADD_CARD: primary="attack"; secondary="curse"; break;
         case Kind::DEFEND: primary="defend"; break;
-        case Kind::BUFF: primary=intent.isSelfTarget()?"buff":"debuff"; break;
+        case Kind::BUFF: primary=buffIcon(intent.getBuffType()); break;
         case Kind::ADD_CARD: primary="curse"; break;
         case Kind::ADD_CARD_AND_BUFF: primary="curse"; secondary="buff"; break;
         case Kind::SUMMON: primary="summon"; break;
@@ -59,7 +61,15 @@ inline void setIntent(Node& node, const Intent& intent) {
     }
     const bool attack=std::string_view(primary)=="attack";
     const float offset=attack ? -27.f : 0.f;
-    if (secondary) icon(node,secondary,{offset-24,13},58);
+    if (kind == Kind::BUFF || kind == Kind::DEFEND || kind == Kind::ADD_CARD) {
+        icon(node, primary, {-27, 0}, 72);
+        number(node, std::to_string(intent.getValue()), 34, {21, -5});
+        return;
+    }
+    if (kind == Kind::ATTACK_AND_BUFF || kind == Kind::ATTACK_AND_DEBUFF || kind == Kind::ADD_CARD_AND_BUFF) {
+        icon(node, buffIcon(intent.getBuffType()), {-72, 7}, 55);
+        number(node, std::to_string(intent.getStatusStacks()), 24, {-54, -14});
+    } else if (secondary) icon(node,secondary,{offset-24,13},58);
     icon(node,primary,{offset+(secondary?9:0),0},76);
     if (attack) {
         auto value=std::to_string(intent.getValue());
