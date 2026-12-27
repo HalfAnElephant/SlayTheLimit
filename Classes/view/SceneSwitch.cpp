@@ -1,4 +1,5 @@
 ﻿#include "view/SceneSwitch.h"
+#include "view/Coop.h"
 #include "view/MirrorChallenge.h"
 
 #include "components/AnimatedRoleSprite.h"
@@ -155,10 +156,10 @@ void showTutorial(Scene& scene, int step = 0) {
         const char* hint;
     };
     static constexpr Lesson lessons[] = {
-        {"map", "想进入下一间房。地图上该点哪里？", "高亮的相邻节点", "任意首领节点", "滚轮或拖动浏览路线，只有高亮的节点可以进入。"},
-        {"attack", "已选中单体攻击牌。怎样指定左侧敌人？", "点击左侧敌人", "按 E 键", "E 会结束回合。点击目标出牌，按 Esc 可取消选择。"},
+        {"map", "想进入下一间房。地图上该点哪里？", "高亮的相邻节点", "任意首领节点", "拖动浏览路线，长按查看详情。只有高亮的节点可以进入。"},
+        {"attack", "已选中单体攻击牌。怎样指定左侧敌人？", "点击左侧敌人", "点取消选择", "点击目标出牌。点右侧的取消选择可收回手牌。"},
         {"buffer", "敌人将造成 8 点伤害。已有 5 点缓存，额度会减少多少？", "3 点", "8 点", "缓存先抵消 5 点伤害，剩余的伤害才扣除额度。"},
-        {"energy", "算力不足，手中也没有可用的牌。怎样进入下一回合？", "按 E 结束回合", "按 A 补牌", "A 只查看抽牌堆。结束回合后敌人会按意图行动。"},
+        {"energy", "算力不足，手中也没有可用的牌。怎样进入下一回合？", "点结束回合", "点抽牌堆补牌", "抽牌堆只能查看。结束回合后敌人会按意图行动。"},
         {"map", "希望与伙伴共同改写协议。每章结束时应该做什么？", "记录方案并领碎片", "只领取权限碎片", "碎片负责开门。还要记录三份方案，击败限界塔后才能共同制定规则。"}
     };
     auto overlay = addOverlay(scene);
@@ -168,7 +169,7 @@ void showTutorial(Scene& scene, int step = 0) {
     animatePanel(*panel);
     if (step == std::size(lessons)) {
         addHeading(*panel, "准备好实战了吗？", {670, 490});
-        addLabel(*panel, "出发前记住，M 查看路线，C 查看牌组，L 回顾战斗记录。", 33, {670, 335}, TEXT_COLOR, true);
+        addLabel(*panel, "长按看牌，轻触出牌。点选角色查看状态，右上角菜单可查看记录。", 33, {670, 335}, TEXT_COLOR, true);
         addButton(*panel, "进入实战训练", {670, 210}, {440, 86}, [] {
             if (auto training = BattleScene::createTraining())
                 Director::getInstance()->replaceScene(training);
@@ -201,20 +202,15 @@ void showTutorial(Scene& scene, int step = 0) {
     addButton(*panel, "退出训练", {405, 64}, {300, 68}, close, 28, ButtonStyleEnum::BACK);
 }
 
-void showCoopHelp(Scene& scene, bool hosting) {
+void showBrowserRoom(Scene& scene) {
     auto overlay = addOverlay(scene);
     auto panel = addPanel(*overlay, {960, 540}, {1320, 680});
     animatePanel(*panel);
     addHeading(*panel, "局域网 · 双人合作", {660, 578});
-    constexpr std::array hostSteps = {
+    constexpr std::array steps = {
         "将启动终端里的房间链接发给同一局域网的队友。",
         "房主选择角色。队友进入地图后即可点击、出牌和查看牌组。",
         "双方共用房主存档。队友离开或断线 8 秒后，席位重新开放。"};
-    constexpr std::array setupSteps = {
-        "房主先构建 Debug 版，安装 Python 3 和 Pillow。",
-        "在项目目录运行 python3 tools/coop.py 房主局域网地址。",
-        "队友打开终端生成的链接。命令末尾加 --training 可直接双人练习。"};
-    const auto& steps = hosting ? hostSteps : setupSteps;
     for (int i = 0; i < 3; ++i) {
         const float y = 462.f - i * 86;
         addLabel(*panel, "0" + std::to_string(i + 1), 34, {102, y}, ACCENT);
@@ -232,10 +228,17 @@ void settings(Scene& scene) {
     addPanel(*overlay, {960, 533}, {1160, 664});
     addHeading(*overlay, "设置与操作", {960, 865});
     constexpr std::array icons = {"hud/battle/map.png", "hud/battle/attack.png", "hud/battle/draw.png"};
+#ifdef CC_PLATFORM_MOBILE
+    constexpr std::array tips = {
+        "地图    拖动浏览，长按地点看详情，点亮起的地点前进。",
+        "战斗    长按看牌，轻触出牌。选中攻击牌后点敌人或取消。",
+        "查看    点角色看状态，点牌堆看牌，右上角菜单可暂停。"};
+#else
     constexpr std::array tips = {
         "地图    滚轮或拖动浏览，悬停查看地点，点击高亮节点前进。",
         "战斗    点击手牌和目标。Esc 取消或暂停，E 结束回合。",
         "查看    M 路线，C 牌组，A 抽牌，D 弃牌，X 消耗，L 记录。"};
+#endif
     for (int i = 0; i < 3; ++i) {
         const float y = 737 - 93 * i;
         addArt(*overlay, icons[i], {504, y}, {63, 63});
@@ -281,8 +284,12 @@ Scene* SceneSwitch::createScene() {
     }
     addArt(*scene, "ui/title.png", {444, 817}, {695, 440});
     const bool hosting = std::getenv("SLAY_COOP_DIR") != nullptr;
-    addButton(*scene, hosting ? "联机中 · 房主" : "双人合作", {1690, 984}, {310, 76},
-              [scene, hosting] { showCoopHelp(*scene, hosting); }, 30, ButtonStyleEnum::BACK);
+    auto coop = addButton(*scene, hosting ? "联机中 · 房主" : "双人合作", {1690, 984}, {340, 96},
+                          [scene, hosting] {
+                              if (hosting) showBrowserRoom(*scene);
+                              else openLanLobby(*scene);
+                          }, 34, ButtonStyleEnum::BACK);
+    if (!hosting) coop->setName("coopEntry");
     const auto shortcut = [scene](const char* icon, const char* label, float x, std::function<void()> open) {
         auto button = addButton(*scene, label, {x, 139}, {320, 84}, open, 31, ButtonStyleEnum::BACK);
         addArt(*button, icon, {47, 42}, {50, 50});
@@ -342,8 +349,14 @@ Scene* SceneSwitch::createScene() {
     decorate(start, "ui/tower.png");
     decorate(addButton(*scene, "设置与操作", {x, 250}, size, [scene] { settings(*scene); },
                        32, ButtonStyleEnum::BACK), "hud/battle/menu.png");
+#ifdef CC_PLATFORM_MOBILE
+    decorate(addButton(*scene, "实战训练", {x, 139}, size, [] {
+        if (auto training = BattleScene::createTraining()) Director::getInstance()->replaceScene(training);
+    }, 32, ButtonStyleEnum::BACK), "hud/battle/attack.png");
+#else
     decorate(addButton(*scene, "退出游戏", {x, 139}, size, [] { Director::getInstance()->end(); },
                        32, ButtonStyleEnum::BACK), "ui/exit.png");
+#endif
     fadeIn(scene);
     return scene;
 }

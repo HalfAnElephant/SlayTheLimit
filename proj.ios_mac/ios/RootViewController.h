@@ -1,4 +1,4 @@
-/****************************************************************************
+﻿/****************************************************************************
  Copyright (c) 2013      cocos2d-x.org
  Copyright (c) 2013-2016 Chukong Technologies Inc.
  Copyright (c) 2017-2018 Xiamen Yaji Software Co., Ltd.
@@ -27,9 +27,6 @@
 #import <UIKit/UIKit.h>
 
 
-@interface RootViewController : UIViewController {
-
-}
-- (BOOL) prefersStatusBarHidden;
-
+@interface RootViewController : UIViewController
+@property(nonatomic, readonly) UIView *gameView;
 @end

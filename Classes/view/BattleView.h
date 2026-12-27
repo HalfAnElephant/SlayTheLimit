@@ -163,6 +163,11 @@ class BattleView : public cocos2d::Node {
         });
     }
 
+    void hideTouchHint() {
+        unschedule("hideTouchHint");
+        scheduleOnce([this, owner = hintOwner](float) { dismissHint(owner); }, 3.5f, "hideTouchHint");
+    }
+
     static std::string statuses(const BaseRole& role) {
         std::string description;
         for (const auto& buff:role.getBuffs()) {
@@ -269,7 +274,10 @@ class BattleView : public cocos2d::Node {
         energy=BATTLE_HUD::number(*orb,"",38,{88,89},{236,255,255,255});
         describe(orb, []{return "算力\n用于打出指令，每回合重新补充。";}, {302,535});
 
-        endTurnButton=EndTurnButton::create([this,&battle]{finishTurn(battle);});
+        endTurnButton=EndTurnButton::create([this,&battle] {
+            if (pendingCard >= 0) cancelSelection(battle);
+            else finishTurn(battle);
+        });
         endTurnButton->setPosition({width-154,291});
         addChild(endTurnButton,25);
         actionHint = label("", 24, {width - 170, 205}, 326, TOOLKITS::TEXT_COLOR);
@@ -375,7 +383,7 @@ class BattleView : public cocos2d::Node {
         playerHit->setContentSize({470,580});
         playerHit->setPosition({width*.266f-235,312});
         addChild(playerHit,5);
-        TOOLKITS::hover(*playerHit,[this,&battle,playerHit]{
+        auto inspectPlayer = [this,&battle,playerHit]{
             if (!idle() || pendingCard>=0) return;
             const auto& hero=battle.getPlayer();
             std::string text=hero.getName()+" · "+battle.getResourceName()+" "+
@@ -389,7 +397,13 @@ class BattleView : public cocos2d::Node {
             if (!battle.getSealedPile().empty()) text+="\n封存 "+std::to_string(battle.getSealedPile().size())+" 张";
             for (auto id:battle.getPowers()) text+="\n"+std::string(getCard(id).name)+" · "+describeCard(getCard(id));
             hint(playerHit,text+statuses(hero),{903,716});
-        },[this,playerHit]{dismissHint(playerHit);});
+        };
+        TOOLKITS::hover(*playerHit,inspectPlayer,[this,playerHit]{dismissHint(playerHit);});
+        playerHit->setTouchEnabled(true);
+        playerHit->addClickEventListener([this, inspectPlayer](Ref*) {
+            inspectPlayer();
+            hideTouchHint();
+        });
         getEventDispatcher()->addEventListenerWithSceneGraphPriority(mouse,this);
         auto impact = EventListenerCustom::create(AnimationFrameDisplayedNotification,
             [this,&battle](EventCustom* event){
@@ -488,13 +502,8 @@ class BattleView : public cocos2d::Node {
             widget.hit->setAnchorPoint({.5f,.5f});
             widget.hit->setPosition({x,312+widget.hit->getContentSize().height*.5f});
             widget.hit->setTouchEnabled(true);
-            widget.hit->addClickEventListener([this,&battle,i](Ref*){
-                if (!idle() || !battle.getEnemyAt(i).isAlive()) return;
-                selectedTarget=i;
-                if (pendingCard>=0) chooseOrPlay(battle); else refresh(battle);
-            });
             addChild(widget.hit,5);
-            TOOLKITS::hover(*widget.hit,[this,&battle,i,hit=widget.hit] {
+            auto inspectEnemy = [this,&battle,i,hit=widget.hit] {
                 if (!idle() || i>=battle.getEnemyCount()) return;
                 const auto& target=battle.getEnemyAt(i);
                 if (!target.isAlive()) return;
@@ -507,7 +516,18 @@ class BattleView : public cocos2d::Node {
                 auto rule=target.describeMechanic();
                 if (!rule.empty()) text+="\n"+rule;
                 hint(hit,text+statuses(target),{878,748});
-            },[this,hit=widget.hit]{dismissHint(hit);});
+            };
+            TOOLKITS::hover(*widget.hit,inspectEnemy,[this,hit=widget.hit]{dismissHint(hit);});
+            widget.hit->addClickEventListener([this,&battle,i,inspectEnemy](Ref*){
+                if (!idle() || !battle.getEnemyAt(i).isAlive()) return;
+                selectedTarget=i;
+                if (pendingCard>=0) chooseOrPlay(battle);
+                else {
+                    refresh(battle);
+                    inspectEnemy();
+                    hideTouchHint();
+                }
+            });
             enemies.push_back(widget);
         }
         enemyGeneration=battle.getEnemyGeneration();
@@ -560,14 +580,14 @@ class BattleView : public cocos2d::Node {
         }
         actionHint->setVisible(!overlay);
         actionHint->setTextColor(pendingCard >= 0 ? Color4B(255, 224, 138, 255) : Color4B::WHITE);
-        actionHint->setString(over ? "按 E 查看战斗结果" : pendingCard >= 0 ?
-            "点击敌人出牌\nEsc 取消选择" : player.getEnergy() == 0 ?
-            "算力已用完\n按 E 结束回合" : "点击手牌出牌\nE 结束回合 · Esc 暂停");
+        actionHint->setString(over ? "点击查看战斗结果" : pendingCard >= 0 ?
+            "点选敌人出牌" : player.getEnergy() == 0 ?
+            "算力已用完" : "轻触出牌 · 长按看牌\n点选角色查看状态");
         const bool ready=!overlay && pendingCard<0;
-        endTurnButton->setEnabled(ready && (!over || resultAvailable));
+        endTurnButton->setEnabled(!overlay && (!over || resultAvailable));
         endTurnButton->setOpacity(endTurnButton->isEnabled()?255:150);
         if (over) endTurnButton->showBattleResult(player.isAlive());
-        else endTurnButton->setTitleText("结束回合");
+        else endTurnButton->setTitleText(pendingCard >= 0 ? "取消选择" : "结束回合");
         hotfixButton->setVisible(hotfixCount>0);
         hotfixLabel->setString(std::to_string(hotfixCount));
         hotfixButton->setEnabled(ready && !over && hotfixCount>0 && player.getHealth()<player.getMaxHealth());
@@ -641,7 +661,7 @@ class BattleView : public cocos2d::Node {
                                      {56,39},{57,57});
             }
         }
-        TOOLKITS::addButton(*overlay,"取消  [Esc]",{960,145},{310,66},
+        TOOLKITS::addButton(*overlay,"取消",{960,145},{310,66},
             [this,&battle]{closeOverlay(battle);},26,TOOLKITS::ButtonStyleEnum::BACK);
         hand->setInputEnabled(false);
         endTurnButton->setEnabled(false);
@@ -946,7 +966,7 @@ class BattleView : public cocos2d::Node {
         TOOLKITS::addHeading(*overlay,"暂停",{960,755},490,90);
         TOOLKITS::addButton(*overlay,"继续战斗",{960,597},{452,74},[this,&battle]{closeOverlay(battle);},
                              32,TOOLKITS::ButtonStyleEnum::PRIMARY);
-        TOOLKITS::addButton(*overlay,"战斗记录  [L]",{960,495},{452,74},[this,&battle]{
+        TOOLKITS::addButton(*overlay,"战斗记录",{960,495},{452,74},[this,&battle]{
             closeOverlay(battle);
             showLog(battle);
         });
@@ -988,7 +1008,7 @@ class BattleView : public cocos2d::Node {
         }
         enableWheel(*scroll);
         scroll->jumpToBottom();
-        TOOLKITS::addButton(*overlay,"返回战斗  [Esc]",{size.width*.5f,142},{340,70},
+        TOOLKITS::addButton(*overlay,"返回战斗",{size.width*.5f,142},{340,70},
             [this,&battle]{closeOverlay(battle);},27,TOOLKITS::ButtonStyleEnum::BACK);
         hand->setInputEnabled(false);
         endTurnButton->setEnabled(false);
@@ -1003,7 +1023,7 @@ class BattleView : public cocos2d::Node {
         });
         openOverlay(title+"  ·  "+std::to_string(cards.size())+" 张",true);
         showCards(cards);
-        TOOLKITS::addButton(*overlay,"返回战斗  [Esc]",{getContentSize().width*.5f,122},{340,70},
+        TOOLKITS::addButton(*overlay,"返回战斗",{getContentSize().width*.5f,122},{340,70},
             [this,&battle]{closeOverlay(battle);},27,TOOLKITS::ButtonStyleEnum::BACK);
         hand->setInputEnabled(false);
         endTurnButton->setEnabled(false);
@@ -1045,7 +1065,7 @@ class BattleView : public cocos2d::Node {
             const auto id=freeCopy ? copyCard(cards[i]) : cards[i];
             auto card=CardButton::create(getCard(id),true,i,
                 [choose](std::size_t selected, CardTypeEnum){ if (choose) choose(selected); });
-            card->setTouchEnabled(static_cast<bool>(choose));
+            card->setPropagateTouchEvents(true);
             card->setScale(scale);
             TOOLKITS::hover(*card, [card,scale]{
                 card->setFocused(true);

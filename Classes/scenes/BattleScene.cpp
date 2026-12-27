@@ -148,21 +148,21 @@ bool BattleScene::init() {
     addChild(view);
     if (training) {
         view->setTraining(true);
-        auto guide = TOOLKITS::addPanel(*view, {930, 1044}, {1020, 58});
+        auto guide = TOOLKITS::addPanel(*view, {1075, 1044}, {760, 64});
         guide->setLocalZOrder(20);
-        auto text = TOOLKITS::addLabel(*guide, "", 28, {510, 29}, TOOLKITS::TEXT_COLOR, true);
-        text->setDimensions(960, 48);
+        auto text = TOOLKITS::addLabel(*guide, "", 28, {380, 32}, TOOLKITS::TEXT_COLOR, true);
+        text->setDimensions(715, 52);
         text->setOverflow(Label::Overflow::SHRINK);
         text->setAlignment(TextHAlignment::CENTER, TextVAlignment::CENTER);
         auto updateGuide = [this, text](float) {
             if (battle.isOver()) {
-                text->setString("训练结束    /    按 E 查看结果，可再次练习");
+                text->setString("训练结束    /    点右侧查看结果，可再次练习");
             } else if (battle.getTurn() > 1) {
                 text->setString("03    自由练习    /    观察敌人意图，击败对手");
             } else if (battle.getCardsPlayedTotal() > 0) {
-                text->setString("02    规划防御    /    缓存优先抵消伤害，按 E 结束回合");
+                text->setString("02    规划防御    /    缓存优先抵消伤害，点右侧结束回合");
             } else {
-                text->setString("01    试着出牌    /    攻击牌需点选敌人，防御牌直接使用");
+                text->setString("01    试着出牌    /    长按看牌，选中攻击牌后点敌人");
             }
         };
         updateGuide(0);

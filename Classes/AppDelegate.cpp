@@ -153,8 +153,19 @@ bool AppDelegate::applicationDidFinishLaunching() {
     return true;
 }
 
+#ifdef CC_PLATFORM_MOBILE
+void AppDelegate::applicationScreenSizeChanged(int width, int height) {
+    auto view = Director::getInstance()->getOpenGLView();
+    if (!view || width <= 0 || height <= 0 || view->getFrameSize().equals(Size(width, height))) return;
+    view->setFrameSize(width, height);
+    view->setDesignResolutionSize(DESIGN_RESOLUTION_SIZE.width, DESIGN_RESOLUTION_SIZE.height,
+                                  ResolutionPolicy::SHOW_ALL);
+}
+#endif
+
 // 应用进入后台时调用，例如来电使应用切到后台时。
 void AppDelegate::applicationDidEnterBackground() {
+    suspendLanLobby();
     Director::getInstance()->stopAnimation();
 
 #if USE_AUDIO_ENGINE

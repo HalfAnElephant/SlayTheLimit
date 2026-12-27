@@ -311,7 +311,17 @@ void RouteMapScene::buildMap() {
         auto button = ui::Button::create(icon, icon, icon);
         button->setPosition(roomPosition(id, run.seed ^ (0x85ebca6bu * run.chapter), map));
         button->setPropagateTouchEvents(true);
-        button->addClickEventListener([this, id](Ref*) { enterRoom(id); });
+        auto inspect = [this, button] {
+            updateHover(button->getTouchBeganPosition());
+            unschedule("roomHint");
+            scheduleOnce([this](float) { updateHover(mouse.getCursor()); }, 3.f, "roomHint");
+        };
+        tapOrInspect(*button, [this, id, inspect] {
+            const auto next = map.destinations(current());
+            if (!preview && !finished && run.position == Position::MAP &&
+                std::find(next.begin(), next.end(), id) != next.end()) enterRoom(id);
+            else inspect();
+        }, inspect);
         scroll->addChild(button);
         roomButtons[id] = button;
     }
@@ -362,7 +372,6 @@ void RouteMapScene::paintMap() {
         }
         button->setOpacity(highlighted || open || id == current() ? 255 :
             filter != Kind::INACTIVE ? 58 : visited ? 210 : 223);
-        button->setTouchEnabled(open && !preview);
         if (open || visited || id == current() || highlighted) {
             const Color4F ink = visited || id == current() ? VISITED : REACHABLE;
             const float radius = size * (highlighted ? .71f : .61f);
@@ -400,7 +409,9 @@ void RouteMapScene::updateHover(std::optional<Vec2> cursor) {
     auto kind = displayed(hit);
     std::string name = kind == Kind::BOSS ? CHAPTERS[run.chapter].boss : roomIcon(kind).label;
     if (hit == current()) name += "   ·   当前位置";
-    else if (roomButtons[hit]->isTouchEnabled()) name += "   ·   可前往";
+    else if (const auto next = map.destinations(current()); !preview && !finished &&
+             run.position == Position::MAP && std::find(next.begin(), next.end(), hit) != next.end())
+        name += "   ·   可前往";
     else if (std::find(run.route.begin(), run.route.end(), hit) != run.route.end()) name += "   ·   已经过";
     tooltipName->setString(name);
     const bool seen = hit == current() || std::find(run.route.begin(),run.route.end(),hit) != run.route.end();
@@ -423,6 +434,7 @@ void RouteMapScene::focusCurrentFloor(bool animated) { focusNode(current(), anim
 
 void RouteMapScene::enterRoom(int id) {
     if (modal || preview || finished || !run.enter(id, map)) return;
+    unschedule("roomHint");
     if (map.room(id).kind == Kind::UNKNOWN) {
         const auto icon = roomIcon(displayed(id)).icon;
         roomButtons[id]->loadTextures(icon, icon, icon);
@@ -900,7 +912,7 @@ void RouteMapScene::showStory(const std::string& title, const char* art,
     addButton(*overlay, page + 1 == static_cast<int>(beats.size()) ? "继续" : "下一幕",
               {1320, 66}, {430, 74}, advance, 30);
     addLabel(*overlay, "空格继续", 25, {960, 66}, {206, 219, 230, 255}, true);
-    addButton(*overlay, "跳过演出 [Esc]", {600, 66}, {430, 74}, skip, 28, ButtonStyleEnum::BACK);
+    addButton(*overlay, "跳过演出", {600, 66}, {430, 74}, skip, 28, ButtonStyleEnum::BACK);
     onEscape(*overlay, skip);
 }
 

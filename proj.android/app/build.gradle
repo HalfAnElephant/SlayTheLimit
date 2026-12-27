@@ -1,33 +1,36 @@
-import org.gradle.internal.os.OperatingSystem
-
 apply plugin: 'com.android.application'
 
+def engineJava = "../../cocos2d/cocos/platform/android/java"
+
 android {
+    namespace "org.cocos2dx.SlayTheLimit"
+    ndkVersion "28.2.13676358"
+    buildFeatures { aidl true }
     compileSdkVersion PROP_COMPILE_SDK_VERSION.toInteger()
 
     defaultConfig {
         applicationId "org.cocos2dx.SlayTheLimit"
-        minSdkVersion PROP_MIN_SDK_VERSION
-        targetSdkVersion PROP_TARGET_SDK_VERSION
+        minSdkVersion PROP_MIN_SDK_VERSION.toInteger()
+        targetSdkVersion PROP_TARGET_SDK_VERSION.toInteger()
         versionCode 1
         versionName "1.0"
 
         externalNativeBuild {
             cmake {
                 targets 'MyGame'
-                arguments "-DCMAKE_FIND_ROOT_PATH=", "-DANDROID_STL=c++_static", "-DANDROID_TOOLCHAIN=clang", "-DANDROID_ARM_NEON=TRUE"
+                arguments "-DANDROID_STL=c++_static"
                 cppFlags "-frtti -fexceptions -fsigned-char"
             }
         }
 
         ndk {
-            abiFilters = []
             abiFilters.addAll(PROP_APP_ABI.split(':').collect{it as String})
         }
     }
 
     sourceSets.main {
-        java.srcDir "src"
+        java.srcDirs = ["src", "${engineJava}/src"]
+        aidl.srcDir "${engineJava}/src"
         res.srcDir "res"
         manifest.srcFile "AndroidManifest.xml"
         assets.srcDir "../../Resources"
@@ -36,6 +39,7 @@ android {
     externalNativeBuild {
         cmake {
             path "../../CMakeLists.txt"
+            version "3.22.1"
         }
     }
 
@@ -55,7 +59,6 @@ android {
         release {
             debuggable false
             jniDebuggable false
-            renderscriptDebuggable false
             minifyEnabled true
             shrinkResources true
             proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
@@ -67,31 +70,11 @@ android {
         debug {
             debuggable true
             jniDebuggable true
-            renderscriptDebuggable true
         }
     }
-}
-
-android.applicationVariants.all { variant ->
-    def projectRootFolder = "${projectDir}/../.."
-    def destinationAssetsFolder = "${projectDir}/assets"
-
-    // 先删除上次生成的文件。
-    delete destinationAssetsFolder
-    def targetName = variant.name.capitalize()
-    def copyTaskName = "copy${targetName}ResourcesToAssets"
-    
-    tasks.register(copyTaskName) {
-        copy {
-            from "${buildDir}/../../../Resources"
-            into "${buildDir}/intermediates/assets/${variant.dirName}"
-            exclude "**/*.gz"
-        }
-    }
-    tasks.getByName("pre${targetName}Build").dependsOn copyTaskName
 }
 
 dependencies {
     implementation fileTree(dir: 'libs', include: ['*.jar'])
-    implementation project(':libcocos2dx')
+    implementation fileTree(dir: "${engineJava}/libs", include: ['*.jar'])
 }

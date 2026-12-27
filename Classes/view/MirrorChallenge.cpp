@@ -89,7 +89,7 @@ private:
         addBackground(*this, "backgrounds/context-archive.png");
         addChild(LayerColor::create({10, 22, 42, 190}, 1920, 1080));
         addLabel(*this, title, 54, {960, 997}, {255, 229, 169, 255}, true);
-        addButton(*this, "返回标题 [Esc]", {1690, 72}, {355, 68}, [] {
+        addButton(*this, "返回标题", {1690, 72}, {355, 68}, [] {
             Director::getInstance()->replaceScene(SceneSwitch::createScene());
         }, 27, ButtonStyleEnum::BACK);
     }
@@ -148,7 +148,7 @@ private:
             glow->setVisible(false);
             glows[i] = glow;
         }
-        addLabel(*this, "鼠标点击 / 数字键 1–6 · 每轮 15 秒 · 失误扣 1 额度，自动重播当前回声",
+        addLabel(*this, "点选符号 · 每轮 15 秒 · 失误扣 1 额度，自动重播当前回声",
                  27, {960, 160}, {220, 230, 235, 255}, true);
         timer = DrawNode::create();
         addChild(timer);

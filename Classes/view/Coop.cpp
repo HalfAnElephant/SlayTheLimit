@@ -96,7 +96,7 @@ void startCoop() {
 #else
     const auto directory = std::getenv("SLAY_COOP_DIR");
 #endif
-    if (!directory) return;
+    if (!directory) return startLanLobby();
     auto director = Director::getInstance();
     auto events = director->getEventDispatcher();
     // 房主操作后，旧画面上的指令失效。

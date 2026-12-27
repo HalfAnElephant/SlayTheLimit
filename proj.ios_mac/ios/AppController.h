@@ -1,4 +1,4 @@
-/****************************************************************************
+﻿/****************************************************************************
  Copyright (c) 2010-2013 cocos2d-x.org
  Copyright (c) 2013-2016 Chukong Technologies Inc.
  Copyright (c) 2017-2018 Xiamen Yaji Software Co., Ltd.
@@ -28,11 +28,10 @@
 
 @class RootViewController;
 
-@interface AppController : NSObject <UIApplicationDelegate> {
-
-}
-
-@property(nonatomic, readonly) RootViewController* viewController;
-
+@interface AppController : NSObject <UIApplicationDelegate>
+@property(nonatomic, strong) RootViewController* viewController;
 @end
 
+@interface GameSceneDelegate : NSObject <UIWindowSceneDelegate>
+@property(nonatomic, strong) UIWindow* window;
+@end

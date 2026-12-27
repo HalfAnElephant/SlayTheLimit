@@ -80,6 +80,26 @@ inline void hover(Node& node, std::function<void()> enter,
     node.setOnExitCallback([listener, previous] { if (previous) previous(); });
 }
 
+// 没有鼠标的设备也可查看详情。长按、拖动和系统取消都不触发短按。
+inline void tapOrInspect(ui::Widget& widget, std::function<void()> tap,
+                         std::function<void()> inspect) {
+    widget.addTouchEventListener([&widget, tap, inspect](Ref*, ui::Widget::TouchEventType event) {
+        using Type = ui::Widget::TouchEventType;
+        if (event == Type::BEGAN) {
+            widget.scheduleOnce([&widget, inspect](float) {
+                if (widget.isHighlighted()) inspect();
+            }, .36f, "inspect");
+        } else if (event == Type::MOVED) {
+            if (widget.getTouchBeganPosition().distance(widget.getTouchMovePosition()) > 24)
+                widget.unschedule("inspect");
+        } else {
+            bool clicked = event == Type::ENDED && widget.isScheduled("inspect");
+            widget.unschedule("inspect");
+            if (clicked) tap();
+        }
+    });
+}
+
 inline void onEscape(Node& node, std::function<void()> close) {
     auto keyboard = EventListenerKeyboard::create();
     keyboard->onKeyPressed = [close](EventKeyboard::KeyCode key, Event* event) {
@@ -272,11 +292,15 @@ inline ui::Button* iconButton(Node& parent, const char* file, Vec2 center, float
                               const std::function<void()>& click) {
     auto button = ui::Button::create();
     button->ignoreContentAdaptWithSize(false);
-    button->setContentSize({size,size});
+    float hitSize = size;
+#ifdef CC_PLATFORM_MOBILE
+    hitSize = std::max(96.f, size);
+#endif
+    button->setContentSize({hitSize,hitSize});
     button->setAnchorPoint({.5f,.5f});
     button->setPosition(center);
     button->setCascadeOpacityEnabled(true);
-    TOOLKITS::addArt(*button, file, {size/2,size/2}, {size,size});
+    TOOLKITS::addArt(*button, file, {hitSize/2,hitSize/2}, {size,size});
     button->addClickEventListener([click](Ref*) { if (click) click(); });
     parent.addChild(button,25);
     return button;

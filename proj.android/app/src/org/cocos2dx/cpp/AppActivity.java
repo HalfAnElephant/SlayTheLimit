@@ -24,35 +24,62 @@ THE SOFTWARE.
 ****************************************************************************/
 package org.cocos2dx.cpp;
 
-import android.os.Bundle;
-import org.cocos2dx.lib.Cocos2dxActivity;
 import android.os.Build;
-import android.view.WindowManager;
-import android.view.WindowManager.LayoutParams;
+import android.os.Bundle;
+import android.view.DisplayCutout;
+import android.view.KeyEvent;
+import android.view.WindowInsets;
+import android.window.OnBackInvokedDispatcher;
+
+import org.cocos2dx.lib.Cocos2dxActivity;
 
 public class AppActivity extends Cocos2dxActivity {
-
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.setEnableVirtualButton(false);
         super.onCreate(savedInstanceState);
-        // 处理重复启动 Activity 的兼容问题，参见 https://stackoverflow.com/questions/16283079/re-launch-of-activity-on-home-button-but-only-the-first-time/16447508
-        if (!isTaskRoot()) {
-            // Android 在现有任务中又启动了一个根 Activity 实例。
-            // 直接结束这个多余的实例，让用户回到任务栈顶的 Activity。
-            // 这样用户可以继续操作刚才的界面。
-            // 若 super.onCreate() 已结束该实例，就无需再次结束。
-            return;
+        if (!isTaskRoot()) return;
+        getGLSurfaceView().setMultipleTouchEnabled(false);
+        getGLSurfaceView().setKeepScreenOn(true);
+        mFrameLayout.setBackgroundColor(0xff101e31);
+        mFrameLayout.setOnApplyWindowInsetsListener((view, insets) -> {
+            fitGame(insets);
+            return insets;
+        });
+        mFrameLayout.addOnLayoutChangeListener((view, l, t, r, b, oldL, oldT, oldR, oldB) -> {
+            if (r - l != oldR - oldL || b - t != oldB - oldT) fitGame(view.getRootWindowInsets());
+        });
+        if (Build.VERSION.SDK_INT >= 33) {
+            getOnBackInvokedDispatcher().registerOnBackInvokedCallback(
+                OnBackInvokedDispatcher.PRIORITY_DEFAULT, () -> {
+                    getGLSurfaceView().onKeyDown(KeyEvent.KEYCODE_BACK, null);
+                    getGLSurfaceView().onKeyUp(KeyEvent.KEYCODE_BACK, null);
+                });
         }
-        // Android 9（Pie）及以上版本才支持设置屏幕刘海区域模式。
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-            // 允许在屏幕刘海所在区域绘制内容。
-            WindowManager.LayoutParams layoutParams = getWindow().getAttributes();
-            layoutParams.layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES;
-            getWindow().setAttributes(layoutParams);
-        }
-        // 在下方添加其他初始化代码。
-        
     }
 
+    // 让触摸坐标与渲染表面共享安全区，旋转、分屏或系统栏变化时重新计算。
+    private void fitGame(WindowInsets insets) {
+        int width = mFrameLayout.getWidth(), height = mFrameLayout.getHeight();
+        if (insets == null || width == 0 || height == 0) return;
+        int left = insets.getSystemWindowInsetLeft(), right = insets.getSystemWindowInsetRight();
+        int top = insets.getSystemWindowInsetTop(), bottom = insets.getSystemWindowInsetBottom();
+        if (Build.VERSION.SDK_INT >= 28) {
+            DisplayCutout cutout = insets.getDisplayCutout();
+            if (cutout != null) {
+                left = Math.max(left, cutout.getSafeInsetLeft());
+                right = Math.max(right, cutout.getSafeInsetRight());
+                top = Math.max(top, cutout.getSafeInsetTop());
+                bottom = Math.max(bottom, cutout.getSafeInsetBottom());
+            }
+        }
+        if (Build.VERSION.SDK_INT >= 29) {
+            bottom = Math.max(bottom, insets.getMandatorySystemGestureInsets().bottom);
+        }
+        int unit = Math.min((width - left - right) / 16, (height - top - bottom) / 9);
+        if (unit < 1) return;
+        int x = left + (width - left - right - unit * 16) / 2;
+        int y = top + (height - top - bottom - unit * 9) / 2;
+        mFrameLayout.setPadding(x, y, width - x - unit * 16, height - y - unit * 9);
+    }
 }
