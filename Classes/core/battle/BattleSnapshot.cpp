@@ -183,6 +183,7 @@ bool Battle::readSnapshot(const std::string& data) {
 
 // 先把外部数据读入临时战斗，再序列化核对。解析或比对失败时尚未改动当前战斗，避免一份坏档只恢复了一半。
 bool Battle::restore(const std::string& data) {
+    if (host || partner) return false;
     try {
         Battle candidate(RoleIdEnum::BIT_NIBBLER, {CardIdEnum::TOKEN_THROW}, 1, 0,
                          playerRole.getId());

@@ -47,8 +47,8 @@ Battle::Battle(RoleIdEnum enemyId,
 Battle::Battle(EncounterIdEnum encounter,
                const std::vector<CardIdEnum>& deck,
                int startingHealth,
-               std::uint32_t seed, RoleIdEnum role)
-    : player(createRole(role)), randomEngine(seed), runDeck(deck), drawPile(deck) {
+               std::uint32_t seed, RoleIdEnum role, RelicBag bag)
+    : player(createRole(role)), relics(bag), randomEngine(seed), runDeck(deck), drawPile(deck) {
     // 多怪遭遇：编队和站位全部来自遭遇表，Battle 不做任何取舍。
     // 随机编队（5 选 3、随机中型史莱姆）在这里才真正摇出来，
     // 所以同一场战斗的编队也受 seed 控制，可以复现。
@@ -67,9 +67,37 @@ Battle::Battle(EncounterIdEnum encounter,
     finishSetup(startingHealth);
 }
 
+Battle::Battle(Battle& owner, RoleIdEnum role, const std::vector<CardIdEnum>& deck,
+               int health, std::uint32_t seed, RelicBag bag)
+    : player(createRole(role)), relics(bag), randomEngine(seed), runDeck(deck), drawPile(deck),
+      field(owner.field), host(&owner) {
+    finishSetup(health);
+}
+
+Battle& Battle::addPartner(RoleIdEnum role, const std::vector<CardIdEnum>& deck,
+                           int health, std::uint32_t seed, RelicBag bag) {
+    if (host || partner || field.turn != 1 || getCardsPlayedTotal() || isOver() ||
+        role < RoleIdEnum::DEEP_SEEK || role > RoleIdEnum::CLAUDE)
+        throw std::invalid_argument("partner requires a fresh battle and a player role");
+    partner.reset(new Battle(*this, role, deck, health, seed, bag));
+    field.addPlayer(partner->playerRole);
+    field.partnerPiles = &partner->localField;
+    for (auto enemy : field.getEnemies()) {
+        enemy->maxHealth += enemy->maxHealth / 2;
+        enemy->health = enemy->maxHealth;
+    }
+    return *partner;
+}
+
+bool Battle::isDefeated() const {
+    for (const auto* hero : field.getPlayers())
+        if (!hero->isAlive()) return true;
+    return false;
+}
+
 void Battle::finishSetup(int startingHealth) {
-    field.draw = &drawPile;
-    field.sealed = &sealedPile;
+    localField.draw = &drawPile;
+    localField.sealed = &sealedPile;
     if (getEnemyCount() == 0 || drawPile.empty() || startingHealth <= 0) {
         throw std::invalid_argument(
             "Battle requires an enemy, a deck and positive health");
@@ -366,6 +394,20 @@ void Battle::endTurn() {
         return;
     }
 
+    if (host || partner) {
+        ready = !ready;
+        Battle& leader = host ? *host : *this;
+        if (!leader.ready || !leader.partner->ready) return;
+        leader.ready = leader.partner->ready = false;
+        leader.partner->finishHand();
+        if (leader.isDefeated()) return;
+        leader.resolveRound();
+        return;
+    }
+    resolveRound();
+}
+
+void Battle::finishHand() {
     lastEnemyActions.clear();
     const int boundaryHealth = playerRole.getHealth();
     logEvent("回合结束：敌方行动");
@@ -443,7 +485,11 @@ void Battle::endTurn() {
         lastEnemyActions.push_back({-1, boundaryHealth - playerRole.getHealth(), spentBlock, false,
                                     playerRole.getHealth(), playerRole.getBlock()});
     }
-    if (!playerRole.isAlive()) return;
+}
+
+void Battle::resolveRound() {
+    finishHand();
+    if (isDefeated()) return;
     const std::size_t actingCount = field.getActingCount();
 
     for (std::size_t i = 0; i < actingCount; ++i) {
@@ -474,7 +520,7 @@ void Battle::endTurn() {
         if (attack || hp != playerRole.getHealth())
             logEvent("缓存抵消 " + std::to_string(block - playerRole.getBlock()) +
                      "，额度减少 " + std::to_string(hp - playerRole.getHealth()));
-        if (!playerRole.isAlive()) break;
+        if (isDefeated()) break;
     }
     const auto expire = [this](BaseRole& role) {
         for (const auto& buff : role.getBuffs()) {
@@ -494,6 +540,7 @@ void Battle::endTurn() {
     // 玩家层数也在这里减，位置在敌人行动之后：
     // 这样本轮敌人打过来时玩家的易伤还在，N 层正好覆盖 N 次攻击。
     expire(playerRole);
+    if (partner) expire(partner->playerRole);
 
     // 敌人阶段也可能有单位阵亡：荆棘反伤、以及它自己身上的中毒。
     // 必须在 ++field.turn 之前结算——召唤物要赶上下一回合的掷意图，
@@ -502,6 +549,10 @@ void Battle::endTurn() {
 
     if (!isOver()) {
         ++field.turn;
+        if (partner) {
+            partner->localField.turn = field.turn;
+            partner->startTurn();
+        }
         startTurn();
     }
 }
@@ -590,7 +641,7 @@ void Battle::startTurn() {
     turnFlags = 0;
     logEvent("第 " + std::to_string(field.turn) + " 回合");
     // 新回合从「零张牌」开始算。整场累计不清，那是跨回合的统计。
-    field.resetTurnCardCounts();
+    if (!host) field.resetTurnCardCounts();
 
     // 中毒在这里扣血，且无视格挡，所以必须放在 clearBlock 之前——
     // 其实顺序不影响结果（中毒不看格挡），但语义上更清楚。
@@ -606,13 +657,41 @@ void Battle::startTurn() {
     playerRole.clearBlock();
     playerRole.resetEnergy();
     playerRole.spendEnergy(std::min(playerRole.getEnergy(), field.nextEnergyLoss));
-    field.nextEnergyLoss = 0;
+    if (!host) field.nextEnergyLoss = 0;
     if (field.sealedUntil && field.turn >= field.sealedUntil) {
         discardPile.insert(discardPile.end(), sealedPile.begin(), sealedPile.end());
-        sealedPile.clear(); field.sealedUntil = 0;
+        sealedPile.clear();
+        if (!host) field.sealedUntil = 0;
         logEvent("封存解除：卡牌返回弃牌堆");
     }
 
+    if (!host) rollEnemies();
+    // 原来是无条件抽 5 张，手里有「保留」牌时会超过上限。
+    // 换成 drawCards 后顺带把手牌上限也修了。
+    drawCards(CARDS_PER_TURN);
+    using Id = RelicIdEnum;
+    const auto trigger = [this](Id id) {
+        if (!relics.has(id)) return false;
+        const auto& info = RELICS[static_cast<int>(id)];
+        logEvent(std::string(info.name) + " · " + info.effect);
+        return true;
+    };
+    if (field.turn == 1) {
+        if (trigger(Id::CELL)) playerRole.gainEnergy(1);
+        if (trigger(Id::INDEX)) drawCards(2);
+        if (trigger(Id::SHELL)) playerRole.addBlock(7);
+        if (trigger(Id::AMPLIFIER)) playerRole.addBuff(BuffTypeEnum::STRENGTH, 1);
+        if (trigger(Id::LENS)) playerRole.addBuff(BuffTypeEnum::DEXTERITY, 1);
+        if (trigger(Id::FILTER)) playerRole.addBuff(BuffTypeEnum::ARTIFACT, 1);
+        if (trigger(Id::SPIKE)) playerRole.addBuff(BuffTypeEnum::THORNS, 2);
+    } else {
+        if (field.turn % 3 == 0 && trigger(Id::CLOCK)) playerRole.gainEnergy(1);
+        if (trigger(Id::BUFFER)) playerRole.addBlock(2);
+        if (field.turn % 2 == 0 && trigger(Id::PREFETCH)) drawCards(1);
+    }
+}
+
+void Battle::rollEnemies() {
     // 复活排在掷意图之前：死掉但常驻「幻象」的单位（幻觉之眼）
     // 在这里满血站起来，同一回合就能正常拿到意图。
     // 先复活再遍历，也避免遍历时容器里的对象状态中途变化。
@@ -632,7 +711,4 @@ void Battle::startTurn() {
         // 这里是动态绑定的调用点。foe 的静态类型为 Enemy&，运行时根据实际对象选择覆盖版本，引用还保留了每只怪物自己的历史。
         foe.rollIntent(field, static_cast<int>(i));
     }
-    // 原来是无条件抽 5 张，手里有「保留」牌时会超过上限。
-    // 换成 drawCards 后顺带把手牌上限也修了。
-    drawCards(CARDS_PER_TURN);
 }

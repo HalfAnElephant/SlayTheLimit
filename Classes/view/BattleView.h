@@ -8,6 +8,7 @@
 #include "components/EndTurnButton.h"
 #include "components/HpBar.h"
 #include "components/ToolKits.h"
+#include "view/Wiki.h"
 #include "core/battle/Battle.h"
 #include "ui/CocosGUI.h"
 
@@ -138,14 +139,17 @@ class BattleView : public cocos2d::Node {
         hintOwner = owner;
         if (!idle() || value.empty()) return;
         const auto split = value.find('\n');
+        tooltipName->setTextColor(TOOLKITS::ACCENT);
         tooltipName->setString(value.substr(0, split));
         tooltip->setString(split == std::string::npos ? "" : value.substr(split + 1));
         tooltip->setDimensions(456, 0);
-        const float height = std::min(510.f, 108.f + tooltip->getContentSize().height);
+        const bool nameOnly = split == std::string::npos;
+        tooltip->setVisible(!nameOnly);
+        const float height = nameOnly ? 86.f : std::min(510.f, 108.f + tooltip->getContentSize().height);
         tooltipPanel->setContentSize({530, height});
         TOOLKITS::sizeFrame(*tooltipPaper, tooltipPanel->getContentSize(), .56f);
         tooltipName->setPosition(265, height - 43);
-        tooltip->setDimensions(456, height - 105);
+        tooltip->setDimensions(456, std::max(0.f, height - 105));
         tooltip->setPosition(265, (height - 105) * .5f + 28);
         center.x = std::clamp(center.x, 280.f, getContentSize().width - 280.f);
         center.y = std::clamp(center.y, height * .5f + 12, getContentSize().height - height * .5f - 78);
@@ -528,11 +532,12 @@ class BattleView : public cocos2d::Node {
                     if (selectedTarget!=i) { selectedTarget=i; refresh(battle); }
                     return;
                 }
-                auto text=target.getName()+"\n"+battle.describeIntent(i);
+                auto text=target.getName();
                 if (target.isMinion()) text+=" · 召唤物";
                 auto rule=target.describeMechanic();
                 if (!rule.empty()) text+="\n"+rule;
                 hint(hit,text+statuses(target),{878,748});
+                tooltipName->setTextColor(Color4B(96,96,96,255));
             };
             TOOLKITS::hover(*widget.hit,inspectEnemy,[this,hit=widget.hit]{dismissHint(hit);});
             widget.hit->addClickEventListener([this,&battle,i,inspectEnemy](Ref*){
@@ -578,9 +583,9 @@ class BattleView : public cocos2d::Node {
             auto& widget=enemies[i];
             widget.hp->updateHealth(foe.getHealth(),foe.getBlock());
             widget.hp->setVisible(foe.isAlive());
-            widget.intent->setVisible(foe.isAlive() && !over);
+            widget.intent->setVisible(foe.isAlive() && !over && wiki::showIntent());
             widget.state->setVisible(foe.isAlive());
-            BATTLE_HUD::setIntent(*widget.intent,battle.previewIntent(static_cast<int>(i)));
+            if (widget.intent->isVisible()) BATTLE_HUD::setIntent(*widget.intent,battle.previewIntent(static_cast<int>(i)));
             BATTLE_HUD::setStates(*widget.state,foe,widget.hp->getContentSize().width*widget.hp->getScale());
             if (foe.isAlive() && widget.died) {
                 widget.died=false;
@@ -999,13 +1004,20 @@ class BattleView : public cocos2d::Node {
         TOOLKITS::addPanel(*overlay,{960,538},{1140,694});
         TOOLKITS::addHeading(*overlay,"暂停",{960,874},490,90);
         sound::addControls(*overlay, 683);
-        TOOLKITS::addButton(*overlay,"继续战斗",{960,498},{452,82},[this,&battle]{closeOverlay(battle);},
+        TOOLKITS::divider(*overlay, {960, 565}, 944);
+        wiki::addIntentToggle(*overlay,{1210,498});
+        TOOLKITS::addButton(*overlay,"限界百科",{1210,396},{452,82},[this,&battle]{
+            wiki::open(*overlay,battle.getRelics());
+        });
+        TOOLKITS::addButton(*overlay,"遗物  ·  "+std::to_string(battle.getRelics().owned.count()),
+            {1210,294},{452,82},[this,&battle]{wiki::open(*overlay,battle.getRelics(),true);});
+        TOOLKITS::addButton(*overlay,"继续战斗",{710,498},{452,82},[this,&battle]{closeOverlay(battle);},
                              32,TOOLKITS::ButtonStyleEnum::PRIMARY);
-        TOOLKITS::addButton(*overlay,"战斗记录",{960,396},{452,82},[this,&battle]{
+        TOOLKITS::addButton(*overlay,"战斗记录",{710,396},{452,82},[this,&battle]{
             closeOverlay(battle);
             showLog(battle);
         });
-        TOOLKITS::addButton(*overlay,training ? "退出训练（不保存）" : "保存并返回标题",{960,294},{452,82},[this,&battle]{
+        TOOLKITS::addButton(*overlay,training ? "退出训练（不保存）" : "保存并返回标题",{710,294},{452,82},[this,&battle]{
             if (!returnToTitle) return;
             persist(battle);
             returnToTitle();

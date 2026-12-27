@@ -189,14 +189,21 @@ void updateHost(LanRoom& room, Scene& scene, bool playable) {
 }
 
 void showGuestScreen(LanRoom& room, Node& layer) {
+    TOOLKITS::addBackground(layer, "backgrounds/context-archive.png");
+    layer.addChild(LayerGradient::create({5, 17, 40, 170}, {8, 18, 40, 97}));
     auto screen = ui::Layout::create();
     screen->setContentSize({1728, 972});
     screen->setPosition({96, 9});
     screen->setTouchEnabled(true);
     layer.addChild(screen, 0, "screen");
-    auto waiting = TOOLKITS::addLabel(*screen, "已加入，等待房主选择旅程或训练", 39,
+    auto waiting = TOOLKITS::addLabel(*screen, "已入房 · 等待房主开战", 39,
                                        {864, 486}, Color4B::WHITE, true);
     waiting->setName("waiting");
+    TOOLKITS::addArt(*waiting, "ui/compass.png", {waiting->getContentSize().width * .5f, 182}, {159, 159});
+    TOOLKITS::addLabel(*waiting, "房主选择双人训练或远征后，你会自动进入选角。请在右侧选择角色并准备。",
+        30, {waiting->getContentSize().width * .5f, -70}, {255, 231, 171, 255}, true);
+    TOOLKITS::addLabel(*waiting, "使用右侧手牌，点击敌人选择目标。双方都结束回合后，敌人才会行动。",
+        29, {waiting->getContentSize().width * .5f, -134}, Color4B::WHITE, true);
     screen->addTouchEventListener([&room, screen, held = 0u](Ref*, ui::Widget::TouchEventType type) mutable {
         using Type = ui::Widget::TouchEventType;
         if (type == Type::BEGAN) {
@@ -233,7 +240,7 @@ void updateGuest(LanRoom& room, Node& layer) {
     if (!screen) return;
     auto status = static_cast<Label*>(layer.getChildByName("link"));
     status->setString(!displayed ? "等待共享画面" : Clock::now() - lastFrame > 2s ?
-        "画面更新中，操作已暂停" : "已连接    ·    轻触操作，长按看牌，拖动浏览");
+        "画面更新中，操作已暂停" : "右侧是你的角色  ·  各自出牌，长按看牌");
     std::string jpeg;
     unsigned id;
     FrameSound cues;
@@ -243,7 +250,7 @@ void updateGuest(LanRoom& room, Node& layer) {
         displayed = 0;
         if (auto image = screen->getChildByName("picture")) image->setVisible(false);
         auto hint = static_cast<Label*>(screen->getChildByName("waiting"));
-        hint->setString("房主正在选择旅程或管理房间");
+        hint->setString("等待房主选择模式或返回游戏");
         hint->setVisible(true);
         return;
     }

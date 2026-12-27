@@ -107,7 +107,7 @@ class BattleField {
 
     const std::vector<BasePlayerRole*>& getPlayers() const { return players; }
 
-    /** @brief 额外加一个玩家。目前只有多玩家测试会用，正式流程是单人。 */
+    /** @brief 追加同场玩家，按玩家分别记录出牌次数。 */
     void addPlayer(BasePlayerRole& extra) {
         players.push_back(&extra);
         cardCounts.emplace_back();  // 计数表和 players 一一对应，必须同步长
@@ -138,6 +138,9 @@ class BattleField {
     std::mt19937* getRandomEngine() { return random; }
 
     std::vector<CardIdEnum>* getDiscardPile() { return discard; }
+
+    void discardStatus(CardIdEnum id, int count);
+    void disruptDraw(int operation, int count);
 
     // ---- 判定 ----
 
@@ -207,6 +210,7 @@ class BattleField {
     std::vector<Enemy*> byPosition;
 
     std::vector<BasePlayerRole*> players;
+    BattleField* partnerPiles = nullptr;
 
     // 阵容版本号，见 getGeneration()。只在「场上有哪些单位」变化时自增。
     int generation = 0;

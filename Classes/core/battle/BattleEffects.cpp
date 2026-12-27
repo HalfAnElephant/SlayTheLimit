@@ -115,7 +115,7 @@ std::string Battle::describeIntent(int index) const {
 }
 
 bool Battle::canPlayCard(std::size_t index) const {
-    if (isOver() || index >= hand.size() || !canPlayMoreCards()) return false;
+    if (ready || isOver() || index >= hand.size() || !canPlayMoreCards()) return false;
     const auto& card = getCard(hand[index]);
     if (card.keywords.contains(CardKeywordEnum::UNPLAYABLE) ||
         !playerRole.canAfford(getCardCost(index))) return false;

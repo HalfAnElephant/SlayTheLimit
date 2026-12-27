@@ -282,11 +282,7 @@ void Intent::execute(Enemy& self, BattleField& field) const {
         }
 
         case IntentTypeEnum::ADD_CARD: {
-            // 没接弃牌堆就什么都不做，避免空指针。
-            if (field.getDiscardPile() == nullptr || value <= 0) return;
-            for (int i = 0; i < value; ++i) {
-                field.getDiscardPile()->push_back(card);
-            }
+            field.discardStatus(card, value);
             return;
         }
 
@@ -300,21 +296,12 @@ void Intent::execute(Enemy& self, BattleField& field) const {
                     if (!self.isAlive()) return;
                 }
             }
-            // 没接弃牌堆就只结算伤害，避免空指针。
-            if (field.getDiscardPile() == nullptr || cardCount <= 0) return;
-            for (int i = 0; i < cardCount; ++i) {
-                field.getDiscardPile()->push_back(card);
-            }
+            field.discardStatus(card, cardCount);
             return;
         }
 
         case IntentTypeEnum::ADD_CARD_AND_BUFF: {
-            // 洗牌和涨力量之间没有先后依赖，按招式描述的语序来。
-            if (field.getDiscardPile() != nullptr && value > 0) {
-                for (int i = 0; i < value; ++i) {
-                    field.getDiscardPile()->push_back(card);
-                }
-            }
+            field.discardStatus(card, value);
             self.addBuff(buffType, statusStacks);
             return;
         }
@@ -331,14 +318,8 @@ void Intent::execute(Enemy& self, BattleField& field) const {
                 case 0: field.nextEnergyLoss += value; break;
                 case 1:
                 case 2:
-                    if (field.draw && field.getDiscardPile()) {
-                        for (int n = 0; n < value && !field.draw->empty(); ++n) {
-                            const CardIdEnum id = field.draw->back(); field.draw->pop_back();
-                            if (slot == 2 && field.sealed) field.sealed->push_back(id);
-                            else field.getDiscardPile()->push_back(id);
-                        }
-                        if (slot == 2) field.sealedUntil = field.turn + 2;
-                    }
+                case 5:
+                    field.disruptDraw(slot, value);
                     break;
                 case 3:
                     if (field.hasLastCard) {
@@ -346,24 +327,32 @@ void Intent::execute(Enemy& self, BattleField& field) const {
                         for (int i = 0; i < copied.effectCount && self.isAlive(); ++i) {
                             const auto& e = copied.effects[i];
                             if (e.kind == CardEffectEnum::DAMAGE) {
-                                for (int hit = 0; hit < e.hits && self.isAlive(); ++hit) self.dealDamage(field.getPlayer(), e.amount);
+                                for (int hit = 0; hit < e.hits && self.isAlive(); ++hit)
+                                    for (auto player : field.getPlayers())
+                                        if (self.isAlive() && player->isAlive()) self.dealDamage(*player, e.amount);
                             } else if (e.kind == CardEffectEnum::BLOCK) self.addBlock(e.amount);
                             else if (e.kind == CardEffectEnum::APPLY_BUFF) {
-                                if (isDebuffBuff(e.buff)) field.getPlayer().addBuff(e.buff, e.amount, &self, true);
-                                else self.addBuff(e.buff, e.amount);
+                                if (isDebuffBuff(e.buff)) {
+                                    for (auto player : field.getPlayers())
+                                        if (player->isAlive()) player->addBuff(e.buff, e.amount, &self, true);
+                                } else self.addBuff(e.buff, e.amount);
                             } else if (e.kind == CardEffectEnum::SPECIAL && copied.type == CardTypeEnum::ATTACK) {
                                 // 回放只取基础攻击，不借用玩家的职业资源。
                                 if (baseCard(field.lastCard) != CardIdEnum::GPT_TOOL_BURST)
-                                    self.dealDamage(field.getPlayer(), e.amount);
+                                    for (auto player : field.getPlayers())
+                                        if (self.isAlive() && player->isAlive()) self.dealDamage(*player, e.amount);
                             }
                         }
                     }
                     break;
-                case 4: field.getPlayer().terminate(); break;
-                case 5:
-                    if (field.draw) for (int n = 0; n < value; ++n) field.draw->push_back(CardIdEnum::WOUND);
+                case 4:
+                    for (auto player : field.getPlayers()) player->terminate();
                     break;
-                case 7: self.dealDamage(field.getPlayer(), value); ++field.nextEnergyLoss; break;
+                case 7:
+                    for (auto player : field.getPlayers())
+                        if (self.isAlive() && player->isAlive()) self.dealDamage(*player, value);
+                    ++field.nextEnergyLoss;
+                    break;
                 default: break;
             }
             return;

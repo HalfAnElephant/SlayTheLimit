@@ -19,12 +19,13 @@
 /* #undef INCOMPLETE_TYPES_BROKEN */
 
 /* Define "boolean" as unsigned char, not int, on Windows systems. */
-//#ifdef _WIN32
+// The bundled arm64 library uses the default enum-sized boolean.
+#if !defined(__arm64__) && !defined(__aarch64__)
 #ifndef __RPCNDR_H__		/* don't conflict if rpcndr.h already read */
 typedef unsigned char boolean;
 #endif
 #define HAVE_BOOLEAN		/* prevent jmorecfg.h from redefining it */
-//#endif
+#endif
 
 #ifdef JPEG_INTERNALS
 

@@ -121,9 +121,40 @@ std::vector<CardIdEnum> SaveData::offers() const {
     return pool;
 }
 
+std::vector<int> SaveData::relicOffers() const {
+    std::vector<int> pool;
+    for (int i = 0; i < static_cast<int>(std::size(RELICS)); ++i)
+        if (!relics.owned[i]) pool.push_back(i);
+    auto random = roomRandom(*this);
+    std::shuffle(pool.begin(), pool.end(), random);
+    if (pool.size() > 3) pool.resize(3);
+    return pool;
+}
+
+int SaveData::battleGold() const {
+    const auto kind = visited.back();
+    return (kind == Kind::BOSS ? 75 : kind == Kind::ELITE ? 32 : 17) +
+           (relics.has(RelicIdEnum::WALLET) ? 8 : 0);
+}
+
+void SaveData::rewardVictory() {
+    if (position != Position::BATTLE || visited.empty()) return;
+    if (relics.has(RelicIdEnum::PATCH)) health = std::min(maxHealth, health + 3);
+    const auto kind = visited.back();
+    battleState.clear();
+    if (chapter == 3 && kind == Kind::BOSS) {
+        position = Position::ENDING;
+        return;
+    }
+    credits += battleGold();
+    if (kind != Kind::COMBAT) ++modules;
+    if (kind != Kind::ELITE) ++hotfixes;
+    position = Position::REWARD;
+}
+
 bool SaveData::buy(int slot, int removeIndex) {
-    if (position != Position::ROOM || visited.back() != Kind::SHOP ||
-        slot < 0 || slot >= 5 || (purchases & (1 << slot)) || credits < SHOP_PRICES[slot])
+    if (position != Position::ROOM || visited.empty() || visited.back() != Kind::SHOP ||
+        slot < 0 || slot >= static_cast<int>(SHOP_PRICES.size()) || (purchases & (1 << slot)) || credits < SHOP_PRICES[slot])
         return false;
     if (slot < 2) {
         auto cards = offers();
@@ -133,6 +164,10 @@ bool SaveData::buy(int slot, int removeIndex) {
         ++modules;
     } else if (slot == 3) {
         ++hotfixes;
+    } else if (slot == 5) {
+        const auto pool = relicOffers();
+        if (pool.empty()) return false;
+        relics.owned.set(pool.front());
     } else {
         if (deck.size() <= 1 || removeIndex < 0 ||
             removeIndex >= static_cast<int>(deck.size())) return false;
@@ -150,7 +185,7 @@ bool SaveData::valid() const {
         maxHealth != createRole(role)->getMaxHealth() || health <= 0 || health > maxHealth ||
         credits < 0 || credits > 100000 || modules < 0 || modules > 100 ||
         hotfixes < 0 || hotfixes > 100 || deck.empty() || deck.size() > 128 ||
-        purchases < 0 || purchases > 31 ||
+        purchases < 0 || purchases > 63 || ((purchases & 32) && relics.owned.none()) ||
         position < Position::MAP || position > Position::ENDING) return false;
     auto allowed = getRewardPool(role);
     const auto starter = Battle::createStarterDeck(role);
@@ -197,13 +232,13 @@ bool SaveData::valid() const {
     if (!isBattle(kind)) return false;
     if (battleState.empty()) return true;
     auto [id, battleSeed] = encounter();
-    Battle battle(id, deck, health, battleSeed, role);
+    Battle battle(id, deck, health, battleSeed, role, relics);
     return battle.restore(battleState);
 }
 
 std::string SaveData::serialize() const {
     std::ostringstream out;
-    out << (legacyOffers ? "STL 2 " : "STL 3 ") << static_cast<int>(position) << ' ' << seed << ' '
+    out << (relics.owned.any() ? "STL 4 " : legacyOffers ? "STL 2 " : "STL 3 ") << static_cast<int>(position) << ' ' << seed << ' '
         << static_cast<int>(role) << ' ' << chapter << ' ' << maxHealth << ' '
         << health << ' ' << credits << ' ' << modules << ' ' << hotfixes << ' '
         << fragments << ' ' << stories << ' ' << purchases << ' ' << pendingFloor
@@ -212,6 +247,7 @@ std::string SaveData::serialize() const {
         out << values.size() << ' ';
         for (auto value : values) out << static_cast<int>(value) << ' ';
     };
+    if (relics.owned.any()) out << legacyOffers << ' ' << relics.owned << ' ';
     write(deck);
     write(route);
     write(visited);
@@ -229,13 +265,14 @@ SaveStatusEnum SaveData::parse(const std::string& text, SaveData& out) {
     std::string magic;
     int version, position, role;
     if (!(in >> magic >> version) || magic != "STL") return Status::DAMAGED;
-    if (version != 2 && version != 3) return Status::INCOMPATIBLE;
+    if (version != 2 && version != 3 && version != 4) return Status::INCOMPATIBLE;
     SaveData data;
     data.legacyOffers = version == 2;
     if (!(in >> position >> data.seed >> role >> data.chapter >> data.maxHealth
           >> data.health >> data.credits >> data.modules >> data.hotfixes
           >> data.fragments >> data.stories >> data.purchases >> data.pendingFloor
           >> data.pendingLane >> data.eventIndex)) return Status::DAMAGED;
+    if (version == 4 && !(in >> data.legacyOffers >> data.relics.owned)) return Status::DAMAGED;
     data.position = static_cast<Position>(position);
     data.role = static_cast<RoleIdEnum>(role);
     const auto read = [&in]<typename T>(std::vector<T>& values, unsigned limit) {

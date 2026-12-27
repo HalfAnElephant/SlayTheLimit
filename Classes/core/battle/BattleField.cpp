@@ -9,9 +9,29 @@
 BattleField::BattleField(BasePlayerRole& player, std::mt19937& random,
                          std::vector<CardIdEnum>& discardPile)
     : player(&player), random(&random), discard(&discardPile) {
-    // 正式流程是单人；多玩家由 addPlayer 追加。
     players.push_back(&player);
     cardCounts.emplace_back();  // 计数表和 players 同下标一一对应
+}
+
+void BattleField::discardStatus(CardIdEnum id, int count) {
+    if (count <= 0) return;
+    if (discard) discard->insert(discard->end(), count, id);
+    if (partnerPiles) partnerPiles->discardStatus(id, count);
+}
+
+void BattleField::disruptDraw(int operation, int count) {
+    if (partnerPiles) partnerPiles->disruptDraw(operation, count);
+    if (!draw || !discard || count <= 0) return;
+    if (operation == 5) {
+        draw->insert(draw->end(), count, CardIdEnum::WOUND);
+        return;
+    }
+    auto& destination = operation == 2 && sealed ? *sealed : *discard;
+    while (count-- > 0 && !draw->empty()) {
+        destination.push_back(draw->back());
+        draw->pop_back();
+    }
+    if (operation == 2) sealedUntil = turn + 2;
 }
 
 int BattleField::indexOfPlayer(const BasePlayerRole& who) const {

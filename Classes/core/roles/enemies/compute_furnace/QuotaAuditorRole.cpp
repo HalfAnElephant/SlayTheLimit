@@ -33,8 +33,9 @@ void QuotaAuditorRole::takeTurn(BattleField& field) {
     const bool counted = countdown > 0 && getCurrentIntent().getKind() != Intent::IntentTypeEnum::STUN;
     Enemy::takeTurn(field);
     if (isAlive() && counted) --countdown;
-    if (isAlive() && field.getCardsPlayedThisTurn(field.getPlayer()) >= PUNISH_CARDS)
-        field.getPlayer().addBuff(BuffTypeEnum::ENTANGLE, 1, this, true);
+    for (auto player : field.getPlayers())
+        if (isAlive() && player->isAlive() && field.getCardsPlayedThisTurn(*player) >= PUNISH_CARDS)
+            player->addBuff(BuffTypeEnum::ENTANGLE, 1, this, true);
 }
 
 std::string QuotaAuditorRole::getSpritePath() const {

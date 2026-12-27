@@ -17,6 +17,72 @@ inline void runRouteCases() {
                 "checkpoint restores without rewriting state");
         return restored;
     };
+    {
+        auto run = SaveData::start(RoleIdEnum::CLAUDE, 41);
+        run.relics.owned.set();
+        require(roundTrip(run).relicOffers().empty(), "full bag cannot roll duplicates");
+        auto bad = run.serialize();
+        bad.at(bad.find("111111111111")) = 'x';
+        require(!SaveData::deserialize(bad, run), "reject malformed relic mask");
+        const RouteMap map(run.seed, 0);
+        require(run.enter(map.destinations(-1).front(), map), "enter relic battle");
+        auto [id, seed] = run.encounter();
+        Battle battle(id, run.deck, run.health, seed, run.role, run.relics);
+        const auto& hero = battle.getPlayer();
+        require(battle.getHand().size() == 7 && hero.getEnergy() == 4 && hero.getBlock() == 7 &&
+                hero.hasBuff(BuffTypeEnum::STRENGTH) && hero.hasBuff(BuffTypeEnum::DEXTERITY) &&
+                hero.hasBuff(BuffTypeEnum::ARTIFACT) && hero.getBuffStacks(BuffTypeEnum::THORNS) == 2,
+                "opening relic effects");
+        run.battleState = battle.snapshot();
+        run = roundTrip(run);
+        require(battle.restore(run.battleState) && battle.snapshot() == run.battleState, "no double opener");
+        battle.endTurn();
+        require(hero.getBlock() == hero.blockGain(2) && battle.getHand().size() == 6, "recurring relics");
+        battle.endTurn();
+        require(hero.getEnergy() == 4, "third turn energy");
+        run.health -= 2;
+        run.rewardVictory();
+        run.rewardVictory();
+        require(run.health == run.maxHealth && run.credits == 124 && roundTrip(run).battleState.empty(),
+                "healing capped, victory paid once");
+        run.complete();
+        run.beginChapter(1);
+        require(run.relics.owned.all(), "relics persist between chapters");
+    }
+    {
+        const std::vector<CardIdEnum> attacks(10, CardIdEnum::CLAUDE_STRIKE);
+        Battle host(EncounterIdEnum::LONE_NIBBIT, attacks, 72, 123, RoleIdEnum::CLAUDE);
+        Battle& guest = host.addPartner(RoleIdEnum::GPT, Battle::createStarterDeck(RoleIdEnum::GPT), 60, 42);
+        const auto guestHand = guest.getHand();
+        require(&host.getPlayer() != &guest.getPlayer() && &guest.getEnemy() == &host.getEnemy(),
+                "distinct roles on one field");
+        require(host.tryPlayCard(0) && guest.getHand() == guestHand && guest.getPlayer().getEnergy() == 3 &&
+                guest.getCardsPlayedThisTurn() == 0, "independent cards, energy and counters");
+        host.endTurn();
+        require(host.isReady() && !host.tryPlayCard(0) && guest.getTurn() == 1, "wait for partner");
+        host.endTurn();
+        require(!host.isReady(), "cancel ready");
+        guest.endTurn();
+        host.endTurn();
+        require(host.getTurn() == 2 && guest.getTurn() == 2 && !guest.isReady() && !host.isReady() &&
+                guest.getHand().size() == 5 && host.getHand().size() == 5, "one enemy phase, two hands");
+        require(guest.tryPlayCard(0) && host.getHand().size() == 5, "guest can act first");
+    }
+    {
+        const auto deck = Battle::createStarterDeck(RoleIdEnum::GPT);
+        Battle host(EncounterIdEnum::CURATOR, deck, 60, 13, RoleIdEnum::GPT);
+        auto& guest = host.addPartner(RoleIdEnum::GPT, deck, 60, 21);
+        host.endTurn();
+        guest.endTurn();
+        require(host.getHand().front() == CardIdEnum::WOUND && guest.getHand().front() == CardIdEnum::WOUND,
+                "both draw piles receive pressure");
+        guest.endTurn();
+        host.endTurn();
+        require(host.getSealedPile().size() == 1 && guest.getSealedPile().size() == 1, "seal separately");
+        guest.endTurn();
+        host.endTurn();
+        require(host.getSealedPile().empty() && guest.getSealedPile().empty(), "unseal both piles");
+    }
     bool checkedShop = false, checkedEvent = false, checkedReward = false;
     int variable = 0;
     for (int seed = 0; seed < 1000; ++seed) {
@@ -127,6 +193,14 @@ inline void runRouteCases() {
                     data = roundTrip(data);
                     require(!data.buy(0) && !data.buy(4, 1) && data.credits == 80 &&
                             data.hotfixes == 1 && data.modules == 1, "stock survives reload");
+                    auto legacy = data;
+                    legacy.legacyOffers = true;
+                    require(legacy.buy(5) && roundTrip(legacy).legacyOffers, "legacy shop keeps original card stock");
+                    const auto relic = data.relicOffers().front();
+                    require(data.buy(5) && data.credits == 0 && data.relics.owned[relic], "buy offered relic");
+                    data = roundTrip(data);
+                    data.credits = 500;
+                    require(!data.buy(5) && data.relics.owned.count() == 1, "no repeated purchase");
                     checkedShop = true;
                 } else if (kind == Kind::UNKNOWN) {
                     require(EVENTS[data.eventIndex].chapter == chapter ||
