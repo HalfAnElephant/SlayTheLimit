@@ -184,26 +184,20 @@ private:
             area->setContentSize({step - 10, 252});
             area->setPosition({x - step / 2 + 5, 649});
             board->addChild(area);
-            Node* tip = nullptr;
             if (wiki::showIntent()) {
-                const auto first = leader->intentHint(i);
-                const auto second = players[1]->intentHint(i);
-                auto text = first == second ? first : "房主 · " + first + "\n队友 · " + second;
-                tip = addPanel(*area, {step / 2 - 5, -85}, {652, 234});
-                fittedLabel(*tip, foe.getName() + "  ·  本回合意图", 29, {326, 190}, {584, 46}, ACCENT);
-                fittedLabel(*tip, text, 25, {326, 101}, {580, 144});
-                tip->setVisible(false);
-                area->setLocalZOrder(5);
-                hover(*area, [tip] { tip->setVisible(true); }, [tip] { tip->setVisible(false); });
-            }
-            area->addClickEventListener([chooseTarget, tip](Ref*) {
-                if (tip) {
-                    tip->setVisible(true);
+                auto tip = Node::create();
+                board->addChild(tip, 7);
+                auto show = [this, tip, i, x] {
                     tip->stopAllActions();
-                    tip->runAction(Sequence::create(DelayTime::create(4), Hide::create(), nullptr));
-                }
-                chooseTarget();
-            });
+                    BATTLE_HUD::showEnemyPanel(*tip, *leader, i, x, true, players[1]);
+                };
+                hover(*area, show, [tip] { tip->setVisible(false); });
+                area->addClickEventListener([chooseTarget, show, tip](Ref*) {
+                    show();
+                    tip->runAction(Sequence::create(DelayTime::create(10), Hide::create(), nullptr));
+                    chooseTarget();
+                });
+            } else area->addClickEventListener([chooseTarget](Ref*) { chooseTarget(); });
             auto states = Node::create();
             states->setPosition(x, 560);
             board->addChild(states);

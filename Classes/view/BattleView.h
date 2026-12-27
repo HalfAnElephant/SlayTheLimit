@@ -82,7 +82,6 @@ class BattleView : public cocos2d::Node {
     AnimatedRoleSprite* roleSprite = nullptr;
     HpBar* playerHp = nullptr;
     cocos2d::Label* energy = nullptr;
-    cocos2d::Label* actionHint = nullptr;
     cocos2d::Node* playerStates = nullptr;
     cocos2d::DrawNode* aim = nullptr;
     cocos2d::Label* drawCount = nullptr;
@@ -94,6 +93,7 @@ class BattleView : public cocos2d::Node {
     int relicTurn = 0;
     cocos2d::Label* tooltipName = nullptr;
     cocos2d::Label* tooltip = nullptr;
+    cocos2d::Node* enemyPanel = nullptr;
     cocos2d::Node* tooltipPanel = nullptr;
     cocos2d::ui::Scale9Sprite* tooltipPaper = nullptr;
     cocos2d::Node* hintOwner = nullptr;
@@ -135,15 +135,18 @@ class BattleView : public cocos2d::Node {
         if (owner && owner != hintOwner) return;
         hintOwner = nullptr;
         tooltipPanel->setVisible(false);
+        enemyPanel->setVisible(false);
     }
 
     void hint(cocos2d::Node* owner, const std::string& value, cocos2d::Vec2 center, float width = 530) {
+        enemyPanel->setVisible(false);
         hintOwner = owner;
         if (!idle() || value.empty()) return;
         const auto split = value.find('\n');
         tooltipName->setTextColor(TOOLKITS::ACCENT);
         tooltipName->setString(value.substr(0, split));
         tooltip->setString(split == std::string::npos ? "" : value.substr(split + 1));
+        tooltip->setOverflow(cocos2d::Label::Overflow::RESIZE_HEIGHT);
         tooltip->setDimensions(width - 74, 0);
         const bool nameOnly = split == std::string::npos;
         tooltip->setVisible(!nameOnly);
@@ -151,7 +154,10 @@ class BattleView : public cocos2d::Node {
         tooltipPanel->setContentSize({width, height});
         TOOLKITS::sizeFrame(*tooltipPaper, tooltipPanel->getContentSize(), .56f);
         tooltipName->setPosition(width * .5f, height - 43);
-        tooltip->setDimensions(width - 74, std::max(0.f, height - 105));
+        if (!nameOnly && height >= 510) {
+            tooltip->setOverflow(cocos2d::Label::Overflow::SHRINK);
+            tooltip->setDimensions(width - 74, height - 105);
+        }
         tooltip->setPosition(width * .5f, (height - 105) * .5f + 28);
         center.x = std::clamp(center.x, width * .5f + 15, getContentSize().width - width * .5f - 15);
         center.y = std::clamp(center.y, height * .5f + 12, getContentSize().height - height * .5f - 78);
@@ -178,7 +184,7 @@ class BattleView : public cocos2d::Node {
 
     void hideTouchHint() {
         unschedule("hideTouchHint");
-        scheduleOnce([this, owner = hintOwner](float) { dismissHint(owner); }, 3.5f, "hideTouchHint");
+        scheduleOnce([this, owner = hintOwner](float) { dismissHint(owner); }, enemyPanel->isVisible() ? 10.f : 3.5f, "hideTouchHint");
     }
 
     static std::string statuses(const BaseRole& role) {
@@ -275,6 +281,8 @@ class BattleView : public cocos2d::Node {
         aim=DrawNode::create();
         addChild(aim,23);
 
+        enemyPanel=Node::create();
+        addChild(enemyPanel,50);
         tooltipPanel=Node::create();
         tooltipPanel->setAnchorPoint(Vec2::ANCHOR_MIDDLE);
         tooltipPanel->setContentSize({530, 180});
@@ -282,7 +290,6 @@ class BattleView : public cocos2d::Node {
         addChild(tooltipPanel,50);
         tooltipName=TOOLKITS::addLabel(*tooltipPanel,"",30,{},TOOLKITS::ACCENT,true);
         tooltip=TOOLKITS::addLabel(*tooltipPanel,"",25,{},TOOLKITS::TEXT_COLOR,true);
-        tooltip->setOverflow(Label::Overflow::SHRINK);
         tooltip->setAlignment(TextHAlignment::CENTER,TextVAlignment::CENTER);
         dismissHint();
 
@@ -305,15 +312,6 @@ class BattleView : public cocos2d::Node {
         });
         endTurnButton->setPosition({width-154,291});
         addChild(endTurnButton,25);
-        actionHint = label("", 24, {width - 170, 205}, 326, TOOLKITS::TEXT_COLOR);
-        actionHint->setDimensions(326, 76);
-        actionHint->setVerticalAlignment(TextVAlignment::CENTER);
-        actionHint->setOverflow(Label::Overflow::SHRINK);
-        actionHint->enableShadow(Color4B(6, 20, 35, 230), {1, -2});
-        actionHint->setLocalZOrder(25);
-        describe(endTurnButton,[&battle]{
-            return battle.isOver() ? "继续旅程  [E]" : "结束回合  [E]\n弃置剩余手牌，敌人按意图行动。";
-        }, {width-302,536});
         drawButton=TOOLKITS::iconButton(*this,"hud/battle/draw.png",{93,99},150,
             [this,&battle]{showPile(battle,battle.getDrawPile(),"抽牌堆 · 无序查看",true);});
         discardButton=TOOLKITS::iconButton(*this,"hud/battle/discard.png",{width-99,96},144,
@@ -536,15 +534,10 @@ class BattleView : public cocos2d::Node {
                 if (pendingCard>=0) {
                     if (selectedTarget!=i) { selectedTarget=i; refresh(battle); }
                 }
-                auto text=target.getName();
-                if (target.isMinion()) text+=" · 召唤物";
-                if (wiki::showIntent() && !battle.isOver())
-                    text+="  ·  本回合意图\n"+battle.intentHint(static_cast<int>(i));
-                const auto rule=target.describeMechanic();
-                if (!rule.empty()) text+="\n"+rule;
-                const auto current=statuses(target);
-                if (!current.empty()) text+="\n\n当前状态"+current;
-                hint(hit,text,{hit->getPositionX()-455,735},656);
+                dismissHint();
+                hintOwner=hit;
+                BATTLE_HUD::showEnemyPanel(*enemyPanel,battle,i,hit->getPositionX(),
+                                           wiki::showIntent() && !battle.isOver());
             };
             TOOLKITS::hover(*widget.hit,inspectEnemy,[this,hit=widget.hit]{dismissHint(hit);});
             widget.hit->addClickEventListener([this,&battle,i,inspectEnemy](Ref*){
@@ -611,11 +604,6 @@ class BattleView : public cocos2d::Node {
             widget.marker->setVisible(foe.isAlive() && !over && pendingCard>=0 && static_cast<int>(i)==selectedTarget);
             widget.hit->setTouchEnabled(!over && !overlay && foe.isAlive());
         }
-        actionHint->setVisible(!overlay);
-        actionHint->setTextColor(pendingCard >= 0 ? Color4B(255, 224, 138, 255) : Color4B::WHITE);
-        actionHint->setString(over ? "点击查看战斗结果" : pendingCard >= 0 ?
-            "点选敌人出牌" : player.getEnergy() == 0 ?
-            "算力已用完" : "轻触出牌 · 长按看牌\n点选角色查看状态");
         const bool ready=!overlay && pendingCard<0;
         endTurnButton->setEnabled(!overlay && (!over || resultAvailable));
         endTurnButton->setOpacity(endTurnButton->isEnabled()?255:150);
@@ -794,8 +782,6 @@ class BattleView : public cocos2d::Node {
     }
 
     void lockInput() {
-        actionHint->setString("指令执行中…");
-        actionHint->setTextColor(Color4B::WHITE);
         hand->setInputEnabled(false);
         endTurnButton->setEnabled(false);
         hotfixButton->setEnabled(false);
