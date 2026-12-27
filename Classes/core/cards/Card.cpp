@@ -75,6 +75,10 @@ const Card& getCard(CardIdEnum id) {
              {Effects::nothing()},
              CardKeywords{CardKeywordEnum::UNPLAYABLE} |
                  CardKeywordEnum::ETHEREAL},
+        Card{"集中打击", "cards/DeepSeek/token-throw.png", 1,
+             CardTypeEnum::ATTACK, CardRarityEnum::COMMON, {Effects::damage(9)}},
+        Card{"稳步推进", "cards/GPT/careful-handling.png", 1,
+             CardTypeEnum::SKILL, CardRarityEnum::COMMON, {Effects::block(6), Effects::draw(1)}},
     };
 
     const int value = static_cast<int>(id);
@@ -110,7 +114,7 @@ std::vector<CardIdEnum> getRewardPool(RoleIdEnum role) {
     int first = role == RoleIdEnum::DEEP_SEEK ? 2000 : role == RoleIdEnum::GPT ? 3000 : 1000;
     int last = role == RoleIdEnum::DEEP_SEEK ? static_cast<int>(CardIdEnum::DEEPSEEK_END) :
                role == RoleIdEnum::GPT ? static_cast<int>(CardIdEnum::GPT_END) : static_cast<int>(CardIdEnum::CLAUDE_END);
-    std::vector<CardIdEnum> pool;
+    std::vector<CardIdEnum> pool{CardIdEnum::FOCUSED_STRIKE, CardIdEnum::SAFE_STEP};
     for (int i = first; i < last; ++i) {
         const Card& card = getCard(static_cast<CardIdEnum>(i));
         if (card.rarity != CardRarityEnum::BASIC && card.rarity != CardRarityEnum::SPECIAL)

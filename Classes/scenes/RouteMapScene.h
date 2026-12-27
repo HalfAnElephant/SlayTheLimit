@@ -52,6 +52,9 @@ class RouteMapScene : public cocos2d::Scene {
     void closeModal();
     void showRoom(const std::string& title, const std::string& description,
                   const char* art, std::vector<RoomOption> options);
+    void showChapterIntro();
+    void showStory(const std::string& title, const char* art,
+                   std::vector<std::string> beats, std::function<void()> done, int page = 0);
     void saveGame();
 
     SaveData run;

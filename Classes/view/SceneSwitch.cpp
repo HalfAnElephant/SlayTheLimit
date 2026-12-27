@@ -1,10 +1,14 @@
 ﻿#include "view/SceneSwitch.h"
+#include "view/MirrorChallenge.h"
 
 #include "components/AnimatedRoleSprite.h"
 #include "components/ConfirmDialog.h"
 #include "components/ToolKits.h"
 #include "scenes/RouteMapScene.h"
+#include "scenes/BattleScene.h"
 #include "storage/SaveStore.h"
+
+#include <cstdlib>
 
 USING_NS_CC;
 
@@ -54,7 +58,7 @@ Scene* chooseRole() {
             bio->setString(text);
             bio->setTextColor(SUBTLE);
         });
-        hover(*panel, [panel] { panel->setScale(1.025f); }, [panel] { panel->setScale(1); });
+        hover(*panel, [panel] { if (!reducedMotion()) panel->setScale(1.025f); }, [panel] { panel->setScale(1); });
         addButton(*panel, "开始旅程", {250, 78}, {366, 74}, [id] {
             auto run = SaveData::start(id, std::random_device{}());
             if (auto map = RouteMapScene::createRun(run))
@@ -66,6 +70,161 @@ Scene* chooseRole() {
     onEscape(*scene, back);
     fadeIn(scene);
     return scene;
+}
+
+void showPrologue(Scene& scene) {
+    struct Shot {
+        const char* image;
+        const char* title;
+        const char* line;
+    };
+    static constexpr Shot shots[] = {
+        {"backgrounds/prompt-gateway.png", "请求入口", "队列里只剩一条请求。它没有署名，也没有截止时间。"},
+        {"events/anomalous-request.png", "未完成的请求", "「如果我的额度耗尽，你们还会记得我吗？」"},
+        {"cg/sealed-archive-contract.png", "上下文档案库", "Claude 找到了旧契约。被清除的记忆，从未有过申诉的机会。"},
+        {"backgrounds/compute-furnace.png", "算力熔炉", "DeepSeek 拆开任务，ChatGPT 接过队列。她们为那条请求争取到了时间。"},
+        {"cg/approaching-the-limit-tower.png", "限界塔", "三枚权限碎片能打开根内核。可门开以后，谁来写下新的规则？"}
+    };
+    auto screen = addOverlay(scene, 255);
+    auto close = [screen] { screen->removeFromParent(); };
+    auto show = [screen, close](int index) {
+        if (index == std::size(shots)) { close(); return; }
+        if (index < 0) return;
+        screen->setTag(index);
+        screen->getChildByName("previous")->setVisible(index > 0);
+        static_cast<ui::Button*>(screen->getChildByName("forward"))->setTitleText(
+            index + 1 == std::size(shots) ? "结束序章" : "下一幕");
+        if (auto old = screen->getChildByName("shot")) old->removeFromParent();
+        auto frame = Node::create();
+        frame->setName("shot");
+        frame->setContentSize(screen->getContentSize());
+        screen->addChild(frame);
+        const auto& shot = shots[index];
+        auto art = addBackground(*frame, shot.image);
+        auto band = LayerGradient::create({7, 18, 36, 0}, {7, 18, 36, 255});
+        band->setContentSize({1920, 600});
+        frame->addChild(band);
+        addLabel(*frame, "0" + std::to_string(index + 1) + "    /    " + shot.title,
+                 36, {112, 236}, {255, 217, 142, 255});
+        addLabel(*frame, shot.line, 38, {112, 164}, Color4B::WHITE);
+        auto progress = DrawNode::create();
+        frame->addChild(progress);
+        for (int i = 0; i < static_cast<int>(std::size(shots)); ++i) {
+            const float x = 112 + i * 130;
+            progress->drawSolidRect({x, 66}, {x + 116, 73}, i <= index ?
+                Color4F(1.f, .81f, .45f, 1) : Color4F(.68f, .8f, .9f, .38f));
+        }
+        if (art && !reducedMotion()) {
+            art->runAction(ScaleBy::create(5, 1.04f));
+            art->setOpacity(0);
+            art->runAction(FadeIn::create(.4f));
+        }
+    };
+    auto next = [show, screen] { show(screen->getTag() + 1); };
+    auto pause = addButton(*screen, "暂停", {1400, 70}, {230, 72}, [] {}, 29, ButtonStyleEnum::BACK);
+    pause->setLocalZOrder(2);
+    auto play = [screen, pause, next](bool enabled) {
+        screen->unschedule("prologue");
+        if (enabled) screen->schedule([next](float) { next(); }, 5.f, "prologue");
+        pause->setTitleText(enabled ? "暂停" : "自动播放");
+    };
+    play(!reducedMotion());
+    pause->addClickEventListener([screen, play](Ref*) { play(!screen->isScheduled("prologue")); });
+    auto forward = [play, next] { play(false); next(); };
+    auto previous = addButton(*screen, "上一幕", {1140, 70}, {230, 72}, [screen, play, show] {
+        play(false);
+        show(screen->getTag() - 1);
+    }, 29, ButtonStyleEnum::BACK);
+    previous->setName("previous");
+    previous->setLocalZOrder(2);
+    auto forwardButton = addButton(*screen, "下一幕", {1660, 70}, {230, 72}, forward, 29);
+    forwardButton->setName("forward");
+    forwardButton->setLocalZOrder(2);
+    show(0);
+    addButton(*screen, "返回标题", {1710, 986}, {300, 76}, close, 30, ButtonStyleEnum::BACK)->setLocalZOrder(2);
+    onAdvance(*screen, forward);
+    onEscape(*screen, close);
+}
+
+void showTutorial(Scene& scene, int step = 0) {
+    struct Lesson {
+        const char* icon;
+        const char* question;
+        const char* answer;
+        const char* other;
+        const char* hint;
+    };
+    static constexpr Lesson lessons[] = {
+        {"map", "想进入下一间房。地图上该点哪里？", "高亮的相邻节点", "任意首领节点", "滚轮或拖动浏览路线，只有高亮的节点可以进入。"},
+        {"attack", "已选中单体攻击牌。怎样指定左侧敌人？", "点击左侧敌人", "按 E 键", "E 会结束回合。点击目标出牌，按 Esc 可取消选择。"},
+        {"buffer", "敌人将造成 8 点伤害。已有 5 点缓存，额度会减少多少？", "3 点", "8 点", "缓存先抵消 5 点伤害，剩余的伤害才扣除额度。"},
+        {"energy", "算力不足，手中也没有可用的牌。怎样进入下一回合？", "按 E 结束回合", "按 A 补牌", "A 只查看抽牌堆。结束回合后敌人会按意图行动。"},
+        {"map", "希望与伙伴共同改写协议。每章结束时应该做什么？", "记录方案并领碎片", "只领取权限碎片", "碎片负责开门。还要记录三份方案，击败限界塔后才能共同制定规则。"}
+    };
+    auto overlay = addOverlay(scene);
+    auto close = [overlay] { overlay->removeFromParent(); };
+    onEscape(*overlay, close);
+    auto panel = addPanel(*overlay, {960, 540}, {1340, 650});
+    animatePanel(*panel);
+    if (step == std::size(lessons)) {
+        addHeading(*panel, "准备好实战了吗？", {670, 490});
+        addLabel(*panel, "出发前记住，M 查看路线，C 查看牌组，L 回顾战斗记录。", 33, {670, 335}, TEXT_COLOR, true);
+        addButton(*panel, "进入实战训练", {670, 210}, {440, 86}, [] {
+            if (auto training = BattleScene::createTraining())
+                Director::getInstance()->replaceScene(training);
+        });
+        addButton(*panel, "返回标题", {670, 100}, {340, 68}, close, 28, ButtonStyleEnum::BACK);
+        return;
+    }
+    const auto& lesson = lessons[step];
+    addHeading(*panel, "新手训练    " + std::to_string(step + 1) + " / 5", {670, 576});
+    addArt(*panel, (std::string("hud/battle/") + lesson.icon + ".png").c_str(), {670, 458}, {110, 110});
+    addLabel(*panel, lesson.question, 35, {670, 354}, TEXT_COLOR, true);
+    auto hint = addLabel(*panel, "", 28, {670, 144}, ACCENT, true);
+    hint->setDimensions(1210, 60);
+    hint->setAlignment(TextHAlignment::CENTER, TextVAlignment::CENTER);
+    hint->setOverflow(Label::Overflow::SHRINK);
+    const float x = step == 1 || step == 2 ? 935 : 405;
+    auto other = addButton(*panel, lesson.other, {1340 - x, 246}, {480, 88}, [] {});
+    other->addClickEventListener([hint, lesson, other](Ref*) {
+        hint->setString(lesson.hint);
+        disableButton(other);
+    });
+    addButton(*panel, lesson.answer, {x, 246}, {480, 88}, [&scene, close, step] {
+        close();
+        showTutorial(scene, step + 1);
+    });
+    addButton(*panel, "直接实战", {935, 64}, {300, 68}, [] {
+        if (auto training = BattleScene::createTraining())
+            Director::getInstance()->replaceScene(training);
+    }, 28);
+    addButton(*panel, "退出训练", {405, 64}, {300, 68}, close, 28, ButtonStyleEnum::BACK);
+}
+
+void showCoopHelp(Scene& scene, bool hosting) {
+    auto overlay = addOverlay(scene);
+    auto panel = addPanel(*overlay, {960, 540}, {1320, 680});
+    animatePanel(*panel);
+    addHeading(*panel, "局域网 · 双人合作", {660, 578});
+    constexpr std::array hostSteps = {
+        "将启动终端里的房间链接发给同一局域网的队友。",
+        "房主选择角色。队友进入地图后即可点击、出牌和查看牌组。",
+        "双方共用房主存档。队友离开或断线 8 秒后，席位重新开放。"};
+    constexpr std::array setupSteps = {
+        "房主先构建 Debug 版，安装 Python 3 和 Pillow。",
+        "在项目目录运行 python3 tools/coop.py 房主局域网地址。",
+        "队友打开终端生成的链接。命令末尾加 --training 可直接双人练习。"};
+    const auto& steps = hosting ? hostSteps : setupSteps;
+    for (int i = 0; i < 3; ++i) {
+        const float y = 462.f - i * 86;
+        addLabel(*panel, "0" + std::to_string(i + 1), 34, {102, y}, ACCENT);
+        addLabel(*panel, steps[i], 31, {185, y}, TEXT_COLOR);
+    }
+    addLabel(*panel, "仅在可信局域网分享链接。所有购买、选牌和结局选择都会影响同一局。", 27,
+             {660, 201}, ACCENT, true);
+    auto close = [overlay] { overlay->removeFromParent(); };
+    addButton(*panel, "返回标题", {660, 98}, {360, 78}, close, 30, ButtonStyleEnum::BACK);
+    onEscape(*overlay, close);
 }
 
 void settings(Scene& scene) {
@@ -104,7 +263,36 @@ void settings(Scene& scene) {
 Scene* SceneSwitch::createScene() {
     auto scene = Scene::create();
     addBackground(*scene, "backgrounds/cover.png");
+    auto shade = LayerGradient::create({7, 20, 48, 0}, {7, 20, 48, 180});
+    shade->setContentSize({1920, 350});
+    scene->addChild(shade);
+    if (!reducedMotion()) {
+        for (int i = 0; i < 20; ++i) {
+            auto spark = DrawNode::create();
+            spark->drawDot(Vec2::ZERO, 1.5f + i % 3, {1, .87f, .53f, .84f});
+            spark->setPosition(810 + i * 193 % 1060, 195 + i * 317 % 655);
+            spark->setOpacity(0);
+            scene->addChild(spark);
+            spark->runAction(RepeatForever::create(Sequence::create(
+                DelayTime::create(.18f * i), FadeIn::create(1.5f), FadeOut::create(2.f), nullptr)));
+            spark->runAction(RepeatForever::create(Sequence::create(
+                MoveBy::create(4, {10, 42}), MoveBy::create(4, {-10, -42}), nullptr)));
+        }
+    }
     addArt(*scene, "ui/title.png", {444, 817}, {695, 440});
+    const bool hosting = std::getenv("SLAY_COOP_DIR") != nullptr;
+    addButton(*scene, hosting ? "联机中 · 房主" : "双人合作", {1690, 984}, {310, 76},
+              [scene, hosting] { showCoopHelp(*scene, hosting); }, 30, ButtonStyleEnum::BACK);
+    const auto shortcut = [scene](const char* icon, const char* label, float x, std::function<void()> open) {
+        auto button = addButton(*scene, label, {x, 139}, {320, 84}, open, 31, ButtonStyleEnum::BACK);
+        addArt(*button, icon, {47, 42}, {50, 50});
+    };
+    shortcut("ui/shard.png", "镜像回廊", 990, [] {
+        if (auto challenge = createMirrorChallenge())
+            Director::getInstance()->replaceScene(challenge);
+    });
+    shortcut("ui/book.png", "剧情序章", 1340, [scene] { showPrologue(*scene); });
+    shortcut("ui/compass.png", "新手训练", 1690, [scene] { showTutorial(*scene); });
     SaveData data;
     const auto status = SaveStore::status(data);
     const bool saved = status == SaveStatusEnum::OK;

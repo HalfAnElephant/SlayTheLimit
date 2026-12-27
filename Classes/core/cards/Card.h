@@ -79,6 +79,9 @@ enum class CardIdEnum {
     INFECTION = 2,  // 「感染」：蠕虫进程洗入的不可打出牌，留在手上会掉额度
     DIZZY = 3,      // 「晕眩」：幻觉之眼洗入，0 费、不可打出、虚无
 
+    FOCUSED_STRIKE = 4,
+    SAFE_STEP = 5,
+
     // ---- Claude：1000 起，卡表在 ClaudeCards.cpp ----
     CLAUDE_STRIKE = 1000,          // 审慎反击
     CLAUDE_DEFEND = 1001,          // 条理防御
@@ -144,6 +147,19 @@ enum class CardIdEnum {
     MULTI_AGENT,
     CONCLUSION_FIRST,
     USER_ANGRY,
+    DEEP_PROBE,
+    DEEP_PARALLEL,
+    DEEP_DIAGNOSE,
+    DEEP_CAUTIOUS,
+    DEEP_RESERVE,
+    DEEP_MESH,
+    DEEP_DISTRIBUTE,
+    DEEP_DEDUCE,
+    DEEP_COOL,
+    DEEP_INSPECT,
+    DEEP_ACCELERATE,
+    DEEP_BREAKPOINT,
+    DEEP_FALLBACK,
     DEEPSEEK_END,
 
     GPT_STRIKE = 3000,
@@ -162,6 +178,19 @@ enum class CardIdEnum {
     GPT_DRAGON,
     GPT_WISH,
     GPT_QUOTA_ALARM,
+    GPT_FOLLOWUP,
+    GPT_SPLIT_OUTPUT,
+    GPT_SIGNAL,
+    GPT_STREAM,
+    GPT_PREPARE,
+    GPT_SAFE_ROUTE,
+    GPT_BROADCAST,
+    GPT_PATCH,
+    GPT_SILENCE,
+    GPT_CACHE,
+    GPT_OVERDRIVE,
+    GPT_PRECISION,
+    GPT_RECOVERY,
     GPT_END,
 
 };

@@ -25,6 +25,9 @@
 #include "AppDelegate.h"
 #include "scenes/RouteMapScene.h"
 #include "view/SceneSwitch.h"
+#include "view/Coop.h"
+#include "scenes/BattleScene.h"
+#include <cstdlib>
 
 #include <numeric>
 
@@ -137,7 +140,7 @@ bool AppDelegate::applicationDidFinishLaunching() {
     registerAllPackages();
 
     // 创建首个场景。引擎通过自动释放池管理这个对象。
-    auto scene = SceneSwitch::createScene();
+    auto scene = std::getenv("SLAY_COOP_TRAINING") ? BattleScene::createTraining() : SceneSwitch::createScene();
     if (!scene) {
         cocos2d::log("Could not initialize the route map");
         return false;
@@ -145,6 +148,7 @@ bool AppDelegate::applicationDidFinishLaunching() {
 
     // 让 Director 开始运行首个场景。
     director->runWithScene(scene);
+    startCoop();
 
     return true;
 }

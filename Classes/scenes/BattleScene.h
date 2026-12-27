@@ -19,6 +19,7 @@ class BattleScene : public cocos2d::Scene {
    public:
     BattleScene() = default;
     static cocos2d::Scene* createScene();
+    static cocos2d::Scene* createTraining();
     static cocos2d::Scene* createScene(
         BattleChapterEnum chapter,
         RoleIdEnum enemyId,
@@ -86,6 +87,7 @@ class BattleScene : public cocos2d::Scene {
 
     BattleChapterEnum chapter = BattleChapterEnum::PROMPT_GATEWAY;
     Battle battle;
+    bool training = false;
     int credits = 0;
     RouteBattleResult onBattleFinished;
     std::function<void(int)> showMap;

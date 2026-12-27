@@ -30,6 +30,7 @@ struct SaveData {
     std::vector<int> seenEvents;
     std::vector<RoomKindEnum> visited;
     std::string battleState;
+    bool legacyOffers = false;
 
     static SaveData start(RoleIdEnum role, std::uint32_t seed);
     void beginChapter(int number);
@@ -38,7 +39,10 @@ struct SaveData {
     std::pair<EncounterIdEnum, std::uint32_t> encounter() const;
     std::vector<CardIdEnum> offers() const;
     bool buy(int slot, int removeIndex = -1);
-    bool canRewrite() const { return fragments == 7 && stories == 7; }
+    bool canRewrite() const {
+        constexpr int ALL_CHAPTERS = 0b111;
+        return fragments == ALL_CHAPTERS && stories == ALL_CHAPTERS;
+    }
     bool valid() const;
     std::string serialize() const;
     static SaveStatusEnum parse(const std::string& text, SaveData& out);

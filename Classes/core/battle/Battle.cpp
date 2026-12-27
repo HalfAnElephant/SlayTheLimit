@@ -257,25 +257,33 @@ void Battle::resolveEffect(const CardEffect& effect, Enemy& primary) {
  * @return 如果成功使用卡牌，返回 true；否则返回 false。
  * @details 战斗已结束、索引越界、目标非法或能量不足时，出牌失败。
  */
+Enemy* Battle::findCardTarget(std::size_t handIndex, int target) {
+    if (target < 0 || target >= getEnemyCount()) return nullptr;
+    if (cardNeedsTarget(handIndex)) {
+        auto& enemy = field.getEnemyAt(target);
+        return enemy.isAlive() ? &enemy : nullptr;
+    }
+    // 无需瞄准的牌也要给效果结算提供一个存活的主目标。
+    for (int i = 0; i < getEnemyCount(); ++i) {
+        auto& enemy = field.getEnemyAt(i);
+        if (enemy.isAlive()) return &enemy;
+    }
+    return nullptr;
+}
+
 bool Battle::tryPlayCard(std::size_t handIndex, int target, int choice) {
     if (!canPlayCard(handIndex)) return false;
-    const auto choices = getCardChoices(handIndex);
-    if ((!choices.empty() && (choice < 0 || choice >= static_cast<int>(choices.size()))) ||
-        (choices.empty() && choice >= 0)) return false;
-    // 目标必须存在且还活着。放在扣费之前判断，
-    // 否则点一个已经倒下的目标会白掉能量。
-    if (target < 0 || target >= getEnemyCount()) {
-        return false;
-    }
-    if (!cardNeedsTarget(handIndex)) {
-        for (int i = 0; i < getEnemyCount(); ++i) if (field.getEnemyAt(i).isAlive()) { target = i; break; }
-    }
-    Enemy& primary = field.getEnemyAt(target);
-    if (!primary.isAlive() || !playerRole.spendEnergy(getCardCost(handIndex))) return false;
+    const int count = getCardChoiceCount(handIndex);
+    if (count == 0 && choice >= 0) return false;
+    if (count > 0 && (choice < 0 || choice >= count)) return false;
+
+    // 所有输入都合法后才扣费、移牌。
+    auto primary = findCardTarget(handIndex, target);
+    if (!primary || !playerRole.spendEnergy(getCardCost(handIndex))) return false;
 
     const CardIdEnum id = hand[handIndex];
     hand.erase(hand.begin() + handIndex);
-    resolvePlayedCard(id, primary, choice);
+    resolvePlayedCard(id, *primary, choice);
     field.resolveDeaths();
     return true;
 }

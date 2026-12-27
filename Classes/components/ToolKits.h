@@ -90,9 +90,24 @@ inline void onEscape(Node& node, std::function<void()> close) {
     node.getEventDispatcher()->addEventListenerWithSceneGraphPriority(keyboard, &node);
 }
 
+inline bool reducedMotion() {
+    auto prefs = UserDefault::getInstance();
+    return prefs && prefs->getBoolForKey("reduceMotion", false);
+}
+
+inline void onAdvance(Node& node, std::function<void()> advance) {
+    auto keyboard = EventListenerKeyboard::create();
+    keyboard->onKeyPressed = [advance](EventKeyboard::KeyCode key, Event* event) {
+        using Key = EventKeyboard::KeyCode;
+        if (key != Key::KEY_SPACE && key != Key::KEY_ENTER && key != Key::KEY_RIGHT_ARROW) return;
+        event->stopPropagation();
+        advance();
+    };
+    node.getEventDispatcher()->addEventListenerWithSceneGraphPriority(keyboard, &node);
+}
+
 inline void animatePanel(Node& panel) {
-    if (UserDefault::getInstance() &&
-        UserDefault::getInstance()->getBoolForKey("reduceMotion", false)) return;
+    if (reducedMotion()) return;
     panel.setScale(.95f);
     panel.runAction(EaseSineOut::create(ScaleTo::create(.18f, 1)));
 }
@@ -199,6 +214,7 @@ inline ui::Button* addButton(Node& parent,
     hover(*button, [button, primary] {
         if (!button->isEnabled()) return;
         button->setTitleColor(primary ? Color3B(119, 47, 9) : Color3B(255, 241, 146));
+        if (reducedMotion()) return;
         button->stopActionByTag(901);
         auto zoom = ScaleTo::create(.09f, 1.035f);
         zoom->setTag(901);
@@ -331,6 +347,7 @@ inline Label* addTopbarStat(Node& parent, const char* iconFile, int value,
  * @param duration 淡入时间。
  */
 inline void fadeIn(Node* scene, float duration = 0.3f) {
+    if (reducedMotion()) return;
     const auto& size = scene->getContentSize();
     auto cover = LayerColor::create(Color4B(244, 249, 234, 220), size.width, size.height);
     scene->addChild(cover, 9999);

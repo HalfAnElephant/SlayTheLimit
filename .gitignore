@@ -2,6 +2,8 @@
 /bin/
 /build/
 /tests/build/
+/build-core/
+/tools/__pycache__/
 /mac-build/
 /win-build/
 /win32-build/

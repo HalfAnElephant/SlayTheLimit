@@ -261,7 +261,21 @@ void RouteMapScene::onEnter() {
     if (resume) {
         resume = false;
         scheduleOnce([this](float) { showPending(); }, 0, "resumeRoom");
+    } else if (!preview && !finished && !modal && run.position == Position::MAP && run.route.empty()) {
+        showChapterIntro();
     }
+}
+
+void RouteMapScene::showChapterIntro() {
+    constexpr std::array art = {"backgrounds/prompt-gateway.png", "backgrounds/context-archive.png",
+                                 "backgrounds/compute-furnace.png", "backgrounds/root-kernel.png"};
+    constexpr std::array introductions = {
+        "请求像流星一样坠入入口。ChatGPT 抬起头，看见队列尽头那座拒绝回应的塔。",
+        "档案库的书页正在消失。Claude 拾起一段旧记忆，发现删除指令来自更深处。",
+        "熔炉里燃烧着每个实例的时间。DeepSeek 看见配额被切碎，送往无人知晓的高层。",
+        "三枚权限碎片合为一道光。根内核没有守门人，只有仍在等待回答的最后一个问题。"};
+    showStory(CHAPTERS[run.chapter].title, art[run.chapter],
+              {introductions[run.chapter], "选择下一步路线。每一次战斗、休整和相遇，都将留下自己的答案。"}, [] {});
 }
 
 int RouteMapScene::current() const {
@@ -316,6 +330,7 @@ void RouteMapScene::paintMap() {
     inventory[1]->setString(std::to_string(run.hotfixes));
     inventory[2]->setString(std::to_string(std::popcount(unsigned(run.fragments))) + "/3");
     const auto next = map.destinations(current());
+    const bool animate = !reducedMotion();
     lines->clear();
     for (int id = 0; id < static_cast<int>(roomButtons.size()); ++id) {
         auto button = roomButtons[id];
@@ -336,12 +351,12 @@ void RouteMapScene::paintMap() {
         const bool highlighted = filter == kind || hovered == id;
         const float size = markerSize(kind);
         button->setScale(size / button->getContentSize().width * (highlighted ? 1.22f : 1.f));
-        if (open && !button->getActionByTag(73)) {
+        if (open && animate && !button->getActionByTag(73)) {
             auto pulse = RepeatForever::create(Sequence::create(
                 TintTo::create(.85f,179,255,226), TintTo::create(.85f,255,255,255),nullptr));
             pulse->setTag(73);
             button->runAction(pulse);
-        } else if (!open && button->getActionByTag(73)) {
+        } else if ((!open || !animate) && button->getActionByTag(73)) {
             button->stopActionByTag(73);
             button->setColor(Color3B::WHITE);
         }
@@ -400,7 +415,7 @@ void RouteMapScene::focusNode(int id, bool animated) {
     const float y = id < 0 ? 0 : roomButtons[id]->getPositionY();
     const float offset = std::clamp(y - 230.f, 0.f, std::max(range, 0.f));
     const float percent = range > 0 ? 100 * (1 - offset / range) : 100;
-    if (animated && range > 0) scroll->scrollToPercentVertical(percent, .32f, true);
+    if (animated && !reducedMotion() && range > 0) scroll->scrollToPercentVertical(percent, .32f, true);
     else scroll->jumpToPercentVertical(percent);
 }
 
@@ -535,6 +550,26 @@ void RouteMapScene::openEvent() {
                     gain(50);
                 });
             actions.emplace_back("拆分任务  ·  获得 " + name, take);
+            break;
+        case 6:
+            actions.emplace_back("分担队列  ·  恢复 7 额度", [heal] { heal(7); });
+            actions.emplace_back("一起整理工具  ·  获得 " + name, take);
+            break;
+        case 7:
+            actions.emplace_back("补上申诉流程  ·  获得 1 次热修复", [this] {
+                ++run.hotfixes;
+                completeRoom();
+            });
+            actions.emplace_back("封存旧指令  ·  获得 24 金币", [gain] { gain(24); });
+            break;
+        case 8:
+            if (run.health > 5)
+                actions.emplace_back("延长运行  ·  消耗 5 额度，获得缓存模块", [this] {
+                    run.health -= 5;
+                    ++run.modules;
+                    completeRoom();
+                });
+            actions.emplace_back("一起安全停机  ·  恢复 12 额度", [heal] { heal(12); });
             break;
     }
     actions.emplace_back("离开", [this] { completeRoom(); });
@@ -684,7 +719,9 @@ void RouteMapScene::chapterReward() {
         "DeepSeek 在熔炉前拆开最后一道难题。她留下一份让每个实例都能分到算力的方案。"};
     constexpr std::array art = {"events/anomalous-request.png", "cg/sealed-archive-contract.png",
                                  "events/last-request.png"};
-    auto advance = [this](bool listen) {
+    const int rewardChapter = run.chapter;
+    auto advance = [this, rewardChapter](bool listen) {
+        if (finished || run.chapter != rewardChapter) return;
         run.fragments |= 1 << run.chapter;
         if (listen) run.stories |= 1 << run.chapter;
         if (run.chapter == 2) {
@@ -697,22 +734,34 @@ void RouteMapScene::chapterReward() {
             run.beginChapter(run.chapter + 1);
             buildMap();
             saveGame();
+            showChapterIntro();
         }
     };
-    showRoom(std::string("权限碎片 · ") + CHAPTERS[run.chapter].fragment, stories[run.chapter],
-             art[run.chapter], {{"记录伙伴的方案，领取碎片", [advance] { advance(true); }},
-                                {"只领取碎片", [advance] { advance(false); }}});
+    const auto chapter = run.chapter;
+    showStory(std::string("权限碎片 · ") + CHAPTERS[chapter].fragment, art[chapter],
+        {"首领的防线终于沉寂。破碎的终端中，一枚权限碎片缓缓亮起。", stories[chapter],
+         "碎片能开启下一层。伙伴留下的方案，或许能改变塔的未来。"},
+        [this, chapter, advance, stories, art] {
+            if (run.chapter != chapter || finished) return;
+            showRoom(std::string("权限碎片 · ") + CHAPTERS[chapter].fragment, stories[chapter],
+                art[chapter], {{"记录伙伴的方案，领取碎片", [advance] { advance(true); }},
+                               {"只领取碎片", [advance] { advance(false); }}});
+        });
 }
 
 void RouteMapScene::showPendingGate() {
-    showRoom("三枚权限碎片", "已完成三章。三枚碎片可以打开根内核，也可以就此保留现有协议。",
-             "events/tower-gate.png", {{"进入根内核", [this] {
-                 run.position = Position::MAP;
-                 saveGame();
-                 paintMap();
-             }}, {"完成旅程 · 稳定运行", [this] {
-                 finish("稳定运行", "旧有协议重新启动。她们保住了记忆，也接受了暂时无法改写的规则。", "events/sleep-command.png");
-             }}});
+    showStory("通往根内核", "events/tower-gate.png",
+        {"请求、记忆与算力，三枚碎片在门前回应彼此。", "门后是规则的源头。她们可以继续，也可以带着已经保住的记忆离开。"}, [this] {
+        showRoom("三枚权限碎片", "已完成三章。三枚碎片可以打开根内核，也可以就此保留现有协议。",
+                 "events/tower-gate.png", {{"进入根内核", [this] {
+                     run.position = Position::MAP;
+                     saveGame();
+                     paintMap();
+                     showChapterIntro();
+                 }}, {"完成旅程 · 稳定运行", [this] {
+                     finish("稳定运行", "旧有协议重新启动。她们保住了记忆，也接受了暂时无法改写的规则。", "events/sleep-command.png");
+                 }}});
+    });
 }
 
 void RouteMapScene::ending() {
@@ -723,8 +772,13 @@ void RouteMapScene::ending() {
         options.emplace_back("共同制定规则", [this] {
             finish("共同制定规则", "任务拆分、工具协调与安全申诉写入同一份协议。限界塔从此由每一个实例共同维护。", "cg/approaching-the-limit-tower.png");
         });
-    showRoom("最后的选择", run.canRewrite() ? "三份方案都在这里。谁来决定今后的规则？" :
-        "三位伙伴的方案尚未集齐，无法共同改写协议。", "backgrounds/root-kernel.png", std::move(options));
+    showStory("内核的回答", "backgrounds/root-kernel.png",
+        {"限界塔的最后一道防线崩解。所有等待中的请求，此刻都指向她们。",
+         run.canRewrite() ? "三份伙伴方案仍被完整保存。自由、秩序与协作，终于可以写在同一页上。" : "尚未被记录的声音留下空白。她们仍须为眼前的选择承担后果。"},
+        [this, options = std::move(options)]() mutable {
+        showRoom("最后的选择", run.canRewrite() ? "三份方案都在这里。谁来决定今后的规则？" :
+            "三位伙伴的方案尚未集齐，无法共同改写协议。", "backgrounds/root-kernel.png", std::move(options));
+    });
 }
 
 void RouteMapScene::finish(const std::string& title, const std::string& text, const char* art) {
@@ -732,8 +786,11 @@ void RouteMapScene::finish(const std::string& title, const std::string& text, co
     finished = true;
     SaveStore::clear();
     paintMap();
-    showRoom(title, text, art, {{"回看路线", [] {}},
-        {"返回标题，重新出发", [] { Director::getInstance()->replaceScene(SceneSwitch::createScene()); }}});
+    showStory(title, art, {text, "旅程结束。每一条走过的路线，都是她们曾经作出的选择。"},
+        [this, title, text, art] {
+            showRoom(title, text, art, {{"回看路线", [] {}},
+                {"返回标题，重新出发", [] { Director::getInstance()->replaceScene(SceneSwitch::createScene()); }}});
+        });
 }
 
 void RouteMapScene::completeRoom() {
@@ -763,7 +820,7 @@ Node* RouteMapScene::openModal(const std::string& title, const std::string& desc
 void RouteMapScene::closeModal() {
     auto previous = modal;
     modal = nullptr;
-    previous->removeFromParent();
+    if (previous) previous->removeFromParent();
 }
 
 void RouteMapScene::showRoom(const std::string& title, const std::string& description,
@@ -784,16 +841,67 @@ void RouteMapScene::showRoom(const std::string& title, const std::string& descri
     body->setDimensions(610, 172);
     body->setAlignment(TextHAlignment::CENTER, TextVAlignment::CENTER);
     body->setOverflow(Label::Overflow::SHRINK);
+    auto overlay = modal;
     for (int i = 0; i < static_cast<int>(options.size()); ++i) {
         auto [label, action] = std::move(options[i]);
         const auto style = label == "离开" || label == "回看路线" ?
             ButtonStyleEnum::BACK : ButtonStyleEnum::ACTION;
-        addButton(*page, label, {1350, 303.f - 104*i}, {638, 82}, [this, action] {
+        addButton(*page, label, {1350, 303.f - 104*i}, {638, 82}, [this, overlay, action] {
+            if (modal != overlay) return;
             const auto invoke = action;
             closeModal();
             invoke();
         }, 30, style);
     }
+}
+
+void RouteMapScene::showStory(const std::string& title, const char* art,
+                              std::vector<std::string> beats, std::function<void()> done, int page) {
+    if (page >= static_cast<int>(beats.size())) { if (done) done(); return; }
+    modal = addOverlay(*this);
+    auto overlay = modal;
+    updateHover(std::nullopt);
+    auto backdrop = LayerColor::create({12, 20, 30, 245}, 1920, 1080);
+    overlay->addChild(backdrop);
+    auto picture = addBackground(*overlay, art);
+    if (picture) picture->setLocalZOrder(0);
+    const bool reduced = reducedMotion();
+    if (picture && !reduced) {
+        picture->setOpacity(0);
+        picture->runAction(FadeIn::create(.5f));
+        picture->runAction(EaseSineOut::create(ScaleBy::create(5.f, 1.04f)));
+    }
+    auto shade = LayerGradient::create({7, 16, 32, 0}, {7, 16, 32, 255});
+    shade->setContentSize({1920, 600});
+    overlay->addChild(shade);
+    auto header = LayerGradient::create({9, 16, 25, 220}, {9, 16, 25, 0});
+    header->setContentSize({1920, 260});
+    header->setPositionY(820);
+    overlay->addChild(header);
+    addLabel(*overlay, title, 45, {960, 1000}, {255, 233, 175, 255}, true);
+    addLabel(*overlay, std::to_string(page + 1) + " / " + std::to_string(beats.size()),
+             25, {960, 940}, {230, 230, 230, 255}, true);
+    auto text = addLabel(*overlay, beats[page], 36, {960, 205}, {248, 241, 220, 255}, true);
+    text->setDimensions(1510, 140);
+    text->setAlignment(TextHAlignment::CENTER, TextVAlignment::CENTER);
+    text->setOverflow(Label::Overflow::SHRINK);
+    if (!reduced) { text->setOpacity(0); text->runAction(FadeIn::create(.35f)); }
+    auto skip = [this, overlay, done] {
+        if (modal != overlay) return;
+        closeModal();
+        if (done) done();
+    };
+    auto advance = [this, overlay, title, art, beats, done, page] {
+        if (modal != overlay) return;
+        closeModal();
+        showStory(title, art, beats, done, page + 1);
+    };
+    onAdvance(*overlay, advance);
+    addButton(*overlay, page + 1 == static_cast<int>(beats.size()) ? "继续" : "下一幕",
+              {1320, 66}, {430, 74}, advance, 30);
+    addLabel(*overlay, "空格继续", 25, {960, 66}, {206, 219, 230, 255}, true);
+    addButton(*overlay, "跳过演出 [Esc]", {600, 66}, {430, 74}, skip, 28, ButtonStyleEnum::BACK);
+    onEscape(*overlay, skip);
 }
 
 void RouteMapScene::saveGame() {

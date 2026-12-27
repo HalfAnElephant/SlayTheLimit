@@ -117,6 +117,8 @@ list(APPEND GAME_SOURCE
      Classes/core/roles/playerroles/GPTRole.cpp
      Classes/core/roles/playerroles/ClaudeRole.cpp
      Classes/components/AnimatedRoleSprite.cpp
+     Classes/view/Coop.cpp
+     Classes/view/MirrorChallenge.cpp
      Classes/view/SceneSwitch.cpp
      Classes/save/SaveData.cpp
      Classes/storage/SaveStore.cpp
@@ -171,6 +173,8 @@ list(APPEND GAME_HEADER
      Classes/core/roles/playerroles/ClaudeRole.h
      Classes/components/AnimatedRoleSprite.h
      Classes/view/BattleView.h
+     Classes/view/Coop.h
+     Classes/view/MirrorChallenge.h
      Classes/view/SceneSwitch.h
      Classes/components/BaseTopbar.h
      Classes/components/HoverListener.h
