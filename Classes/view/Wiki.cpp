@@ -24,8 +24,8 @@ std::vector<Entry> entries(int tab, RelicBag bag) {
         {"额度", "受到未被缓存抵消的伤害时扣减。耗尽后旅程结束，热修复可恢复 12 额度。"},
         {"缓存", "优先抵挡攻击伤害，通常在下回合开始时清空。每个缓存模块在战斗开始时提供 3 缓存。"},
         {"算力", "打出手牌需要消耗算力。每回合开始时重置，剩余算力通常不会保留。"},
-        {"意图", "敌人头顶显示本回合的行动预告。在设置或暂停菜单中切换。点敌人查看机制和状态。"},
-        {"遗物", "宝箱、精英、章节首领和商店可获得。自动生效，同名唯一，跨章保留至本局结束。"},
+        {"意图", "敌人头顶显示本回合的行动预告。在设置或暂停菜单中切换。悬停或点敌人查看伤害、效果和机制。"},
+        {"遗物", "宝箱、精英、章节首领和商店可获得。顶部图标金线表示本回合触发，数字为距触发的回合数。同名唯一，跨章保留。"},
         {"双人合作", "房主开始双人训练或远征，双方各选角色并准备。各自出牌，双方结束后敌人行动。"},
         {"消耗", "卡牌进入消耗堆，本场战斗中不会随弃牌堆重新洗回。"},
         {"保留", "回合结束时留在手中。手牌最多 10 张，超出上限的抽牌会进入弃牌堆。"},
@@ -59,7 +59,9 @@ std::vector<Entry> entries(int tab, RelicBag bag) {
         }
     } else {
         for (int i = 0; i < static_cast<int>(std::size(RELICS)); ++i)
-            if (tab == 7 || bag.owned[i]) result.emplace_back(RELICS[i].name, RELICS[i].effect, nullptr, relicIcon(i));
+            if (tab == 7 || bag.owned[i])
+                result.emplace_back(RELICS[i].name, std::string(RELICS[i].effect) + "。 " +
+                                    RELICS[i].detail, nullptr, relicIcon(i));
         if (result.empty()) result.emplace_back("尚无遗物", "打开旅程宝箱、战胜精英或章节首领，也可在商店购买。");
     }
     return result;
@@ -142,12 +144,65 @@ void open(Node& parent, RelicBag bag, bool inventory) {
 }
 
 const char* relicIcon(int id) {
-    constexpr std::array art = {"hud/battle/energy.png", "ui/book.png", "hud/battle/defend.png",
-        "hud/battle/strength.png", "hud/battle/dexterity.png", "hud/battle/artifact.png",
-        "hud/battle/thorns.png", "ui/compass.png", "hud/module.png", "hud/hotfix.png",
-        "hud/money.png", "hud/battle/draw.png"};
+    constexpr std::array art = {
+        "hud/relic/cell.png", "hud/relic/index.png", "hud/relic/shell.png",
+        "hud/relic/amplifier.png", "hud/relic/lens.png", "hud/relic/filter.png",
+        "hud/relic/spike.png", "hud/relic/clock.png", "hud/relic/buffer.png",
+        "hud/relic/patch.png", "hud/relic/wallet.png", "hud/relic/prefetch.png"};
     static_assert(art.size() == std::size(RELICS));
     return art.at(id);
+}
+
+void fillRelicBar(Node& bar, RelicBag bag, int turn) {
+    bar.removeAllChildren();
+    if (bag.owned.none()) return;
+    auto tip = addPanel(bar, {}, {640, 228});
+    tip->setLocalZOrder(30);
+    tip->setVisible(false);
+    auto title = fittedLabel(*tip, "", 32, {320, 180}, {585, 46}, ACCENT);
+    auto effect = fittedLabel(*tip, "", 29, {320, 125}, {580, 54});
+    auto detail = fittedLabel(*tip, "", 25, {320, 65}, {560, 74}, SUBTLE);
+    float x = 0;
+    for (int id = 0; id < static_cast<int>(std::size(RELICS)); ++id) {
+        if (!bag.owned[id]) continue;
+        const auto& info = RELICS[id];
+        const bool active = turn && info.triggersOn(turn);
+        std::string status;
+        if (turn) {
+            if (active) status = "本回合已触发";
+            else if (info.interval < 0) status = "胜利结算";
+            else if (!info.interval) status = "开局已触发";
+            else status = "第 " + std::to_string(turn + info.interval - turn % info.interval) + " 回合触发";
+        }
+        const float tipX = std::clamp(x, 330.f - bar.getPositionX(), 1590.f - bar.getPositionX());
+        auto show = [=] {
+            tip->stopAllActions();
+            tip->setTag(id);
+            tip->setPosition(tipX, -165);
+            title->setString(std::string(info.name) + (status.empty() ? "" : "  ·  " + status));
+            effect->setString(info.effect);
+            detail->setString(info.detail);
+            tip->setVisible(true);
+        };
+        auto icon = iconButton(bar, relicIcon(id), {x, 0}, 66, [=] {
+            show();
+            tip->runAction(Sequence::create(DelayTime::create(4), Hide::create(), nullptr));
+        });
+        hover(*icon, show, [tip, id] {
+            if (tip->getTag() == id) tip->setVisible(false);
+        });
+        if (active) {
+            auto light = DrawNode::create();
+            light->drawSegment({x - 21, -33}, {x + 21, -33}, 2, {1, .81f, .32f, 1});
+            bar.addChild(light);
+            if (!reducedMotion())
+                icon->runAction(Sequence::create(ScaleTo::create(.18f, 1.22f), ScaleTo::create(.32f, 1), nullptr));
+        }
+        if (turn && info.interval > 1 && !active)
+            BATTLE_HUD::number(*icon, std::to_string(info.interval - turn % info.interval), 23,
+                               Vec2(icon->getContentSize()) * .5f + Vec2(23, -19));
+        x += 96;
+    }
 }
 
 bool showIntent() {

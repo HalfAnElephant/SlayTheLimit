@@ -181,10 +181,29 @@ private:
                 chooseTarget, 27);
             auto area = ui::Layout::create();
             area->setTouchEnabled(true);
-            area->setContentSize({step - 10, 230});
+            area->setContentSize({step - 10, 252});
             area->setPosition({x - step / 2 + 5, 649});
             board->addChild(area);
-            area->addClickEventListener([chooseTarget](Ref*) { chooseTarget(); });
+            Node* tip = nullptr;
+            if (wiki::showIntent()) {
+                const auto first = leader->intentHint(i);
+                const auto second = players[1]->intentHint(i);
+                auto text = first == second ? first : "房主 · " + first + "\n队友 · " + second;
+                tip = addPanel(*area, {step / 2 - 5, -85}, {652, 234});
+                fittedLabel(*tip, foe.getName() + "  ·  本回合意图", 29, {326, 190}, {584, 46}, ACCENT);
+                fittedLabel(*tip, text, 25, {326, 101}, {580, 144});
+                tip->setVisible(false);
+                area->setLocalZOrder(5);
+                hover(*area, [tip] { tip->setVisible(true); }, [tip] { tip->setVisible(false); });
+            }
+            area->addClickEventListener([chooseTarget, tip](Ref*) {
+                if (tip) {
+                    tip->setVisible(true);
+                    tip->stopAllActions();
+                    tip->runAction(Sequence::create(DelayTime::create(4), Hide::create(), nullptr));
+                }
+                chooseTarget();
+            });
             auto states = Node::create();
             states->setPosition(x, 560);
             board->addChild(states);
@@ -209,6 +228,10 @@ private:
                     if (owns(seat)) wiki::open(*this, players[seat]->getRelics(), true);
                 }, 26, Style::BACK);
             bag->setLocalZOrder(2);
+            auto relics = Node::create();
+            relics->setPosition(seat ? 1030 : 60, 1034);
+            board->addChild(relics, 8);
+            wiki::fillRelicBar(*relics, battle.getRelics(), battle.getTurn());
         }
         fittedLabel(*panel, std::string(SEATS[seat]) + "  ·  " + NAMES[roles[seat]], 30,
                     {200, 455}, {278, 54}, ACCENT);
@@ -302,7 +325,7 @@ private:
             const auto pool = run.relicOffers();
             // 远征没有商店，金币遗物只在单人旅程出现。
             const int relic = pool.front() == static_cast<int>(RelicIdEnum::WALLET) ? pool.at(1) : pool.front();
-            if (stage % 3) addArt(*panel, wiki::relicIcon(relic), {101, 190}, {62, 62});
+            if (stage % 3) addArt(*panel, wiki::relicIcon(relic), {101, 190}, {90, 90});
             auto choose = [this, seat, relic](int index) {
                 if (!owns(seat) || locked[seat]) return;
                 auto& run = runs[seat];
@@ -323,7 +346,7 @@ private:
                 face->setScale(1.14f);
                 panel->addChild(face);
             }
-            auto reward = addLabel(*panel, stage % 3 ? std::string(RELICS[relic].name) + " · " + RELICS[relic].effect :
+            auto reward = addLabel(*panel, stage % 3 ? std::string(RELICS[relic].name) + " · " + RELICS[relic].effect + "\n" + RELICS[relic].detail :
                 "点选一张牌。双方确认后继续。", 24, {471, 190}, TEXT_COLOR, true);
             reward->setDimensions(657, 73);
             reward->setAlignment(TextHAlignment::CENTER, TextVAlignment::CENTER);

@@ -90,6 +90,8 @@ class BattleView : public cocos2d::Node {
     cocos2d::Label* exhaustCount = nullptr;
     cocos2d::Label* hotfixLabel = nullptr;
     std::function<void()> returnToTitle;
+    cocos2d::Node* relicBar = nullptr;
+    int relicTurn = 0;
     cocos2d::Label* tooltipName = nullptr;
     cocos2d::Label* tooltip = nullptr;
     cocos2d::Node* tooltipPanel = nullptr;
@@ -135,23 +137,23 @@ class BattleView : public cocos2d::Node {
         tooltipPanel->setVisible(false);
     }
 
-    void hint(cocos2d::Node* owner, const std::string& value, cocos2d::Vec2 center) {
+    void hint(cocos2d::Node* owner, const std::string& value, cocos2d::Vec2 center, float width = 530) {
         hintOwner = owner;
         if (!idle() || value.empty()) return;
         const auto split = value.find('\n');
         tooltipName->setTextColor(TOOLKITS::ACCENT);
         tooltipName->setString(value.substr(0, split));
         tooltip->setString(split == std::string::npos ? "" : value.substr(split + 1));
-        tooltip->setDimensions(456, 0);
+        tooltip->setDimensions(width - 74, 0);
         const bool nameOnly = split == std::string::npos;
         tooltip->setVisible(!nameOnly);
         const float height = nameOnly ? 86.f : std::min(510.f, 108.f + tooltip->getContentSize().height);
-        tooltipPanel->setContentSize({530, height});
+        tooltipPanel->setContentSize({width, height});
         TOOLKITS::sizeFrame(*tooltipPaper, tooltipPanel->getContentSize(), .56f);
-        tooltipName->setPosition(265, height - 43);
-        tooltip->setDimensions(456, std::max(0.f, height - 105));
-        tooltip->setPosition(265, (height - 105) * .5f + 28);
-        center.x = std::clamp(center.x, 280.f, getContentSize().width - 280.f);
+        tooltipName->setPosition(width * .5f, height - 43);
+        tooltip->setDimensions(width - 74, std::max(0.f, height - 105));
+        tooltip->setPosition(width * .5f, (height - 105) * .5f + 28);
+        center.x = std::clamp(center.x, width * .5f + 15, getContentSize().width - width * .5f - 15);
         center.y = std::clamp(center.y, height * .5f + 12, getContentSize().height - height * .5f - 78);
         tooltipPanel->setPosition(center);
         tooltipPanel->setVisible(true);
@@ -185,7 +187,7 @@ class BattleView : public cocos2d::Node {
             if (!role.hasBuff(buff.getType())) continue;
             const auto& info=getBuffInfo(buff.getType());
             description += "\n" + std::string(info.name) + " " + std::to_string(buff.getStacks()) +
-                (info.decays?" 回合":" 层") + " · " + info.description;
+                (info.decays?" 回合":" 层") + " · " + Battle::buffEffect(info, buff.getStacks());
         }
         return description;
     }
@@ -255,6 +257,9 @@ class BattleView : public cocos2d::Node {
         topBar->setPosition(0,height);
         topBar->setAnchorPoint({0,1});
         addChild(topBar,10);
+        relicBar = Node::create();
+        relicBar->setPosition(505, height - 36);
+        addChild(relicBar, 35);
         // 不同图集有不同的透明留白，按可见脚底对齐到血条上方。
         alignActor(*roleSprite, width*.266f, 435, 480);
         groundShadow(width*.266f,310);
@@ -519,7 +524,7 @@ class BattleView : public cocos2d::Node {
             widget.marker->setPosition(x,442);
             addChild(widget.marker,1);
             widget.hit=ui::Layout::create();
-            widget.hit->setContentSize({spacing-10,std::min(652.f,head+130-312)});
+            widget.hit->setContentSize({spacing-10,std::min(688.f,head+130-312)});
             widget.hit->setAnchorPoint({.5f,.5f});
             widget.hit->setPosition({x,312+widget.hit->getContentSize().height*.5f});
             widget.hit->setTouchEnabled(true);
@@ -530,14 +535,16 @@ class BattleView : public cocos2d::Node {
                 if (!target.isAlive()) return;
                 if (pendingCard>=0) {
                     if (selectedTarget!=i) { selectedTarget=i; refresh(battle); }
-                    return;
                 }
                 auto text=target.getName();
                 if (target.isMinion()) text+=" · 召唤物";
-                auto rule=target.describeMechanic();
+                if (wiki::showIntent() && !battle.isOver())
+                    text+="  ·  本回合意图\n"+battle.intentHint(static_cast<int>(i));
+                const auto rule=target.describeMechanic();
                 if (!rule.empty()) text+="\n"+rule;
-                hint(hit,text+statuses(target),{878,748});
-                tooltipName->setTextColor(Color4B(96,96,96,255));
+                const auto current=statuses(target);
+                if (!current.empty()) text+="\n\n当前状态"+current;
+                hint(hit,text,{hit->getPositionX()-455,735},656);
             };
             TOOLKITS::hover(*widget.hit,inspectEnemy,[this,hit=widget.hit]{dismissHint(hit);});
             widget.hit->addClickEventListener([this,&battle,i,inspectEnemy](Ref*){
@@ -565,6 +572,10 @@ class BattleView : public cocos2d::Node {
         const auto& player=battle.getPlayer();
         if (enemyGeneration!=battle.getEnemyGeneration() || enemies.size()!=static_cast<std::size_t>(battle.getEnemyCount()))
             rebuildEnemies(battle);
+        if (relicTurn != battle.getTurn()) {
+            relicTurn = battle.getTurn();
+            wiki::fillRelicBar(*relicBar, battle.getRelics(), relicTurn);
+        }
         showPlayerHealth(battle,player.getHealth(),player.getBlock());
         energy->setString(std::to_string(player.getEnergy())+"/"+std::to_string(player.getMaxEnergy()));
         BATTLE_HUD::setStates(*playerStates,player,384,&battle);

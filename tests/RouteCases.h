@@ -18,6 +18,22 @@ inline void runRouteCases() {
         return restored;
     };
     {
+        const auto deck = Battle::createStarterDeck(RoleIdEnum::CLAUDE);
+        RelicBag bag;
+        bag.owned.set(static_cast<int>(RelicIdEnum::CLOCK));
+        bag.owned.set(static_cast<int>(RelicIdEnum::PREFETCH));
+        Battle battle(EncounterIdEnum::CUBEX_CONSTRUCT, deck, 72, 73, RoleIdEnum::CLAUDE, bag);
+        for (int turn = 1; turn <= 6; ++turn) {
+            require(battle.getTurn() == turn && battle.getPlayer().getEnergy() == 3 + (turn % 3 == 0) &&
+                    battle.getHand().size() == 5 + (turn % 2 == 0), "periodic relics stack on turn six");
+            if (turn == 3) {
+                const auto snapshot = battle.snapshot();
+                require(battle.restore(snapshot) && battle.snapshot() == snapshot, "restore keeps relic timing");
+            }
+            if (turn < 6) battle.endTurn();
+        }
+    }
+    {
         auto run = SaveData::start(RoleIdEnum::CLAUDE, 41);
         run.relics.owned.set();
         require(roundTrip(run).relicOffers().empty(), "full bag cannot roll duplicates");

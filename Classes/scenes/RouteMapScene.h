@@ -44,8 +44,9 @@ class RouteMapScene : public cocos2d::Scene {
     void openShop();
     void openDeck(DeckActionEnum action, int page = 0);
     void openRest();
-    void showBattleReward();
+    void showBattleReward(int healed = -1);
     void chooseRelic();
+    void showAcquiredRelic(int id, bool shop);
     void chapterReward();
     void showPendingGate();
     void ending();
@@ -73,6 +74,7 @@ class RouteMapScene : public cocos2d::Scene {
     RouteTopbar* topbar = nullptr;
     cocos2d::Label* progress = nullptr;
     std::array<cocos2d::Label*, 3> inventory{};
+    cocos2d::Node* relicBar = nullptr;
     cocos2d::Node* legend = nullptr;
     cocos2d::Node* tooltip = nullptr;
     cocos2d::Label* tooltipName = nullptr;
