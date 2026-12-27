@@ -62,6 +62,15 @@ void checkRoom() {
     assert(host.getPhase() == Phase::OPEN && !guest.getMessage().empty());
 
     request();
+    guest.leave();
+    until(host, guest, [&] { return host.getPhase() == Phase::OPEN; });
+    assert(!host.getPairNumber());
+    request();
+    host.poll(LanRoom::Clock::now() + 31s);
+    until(host, guest, [&] { return guest.getPhase() == Phase::IDLE; });
+    assert(host.getPhase() == Phase::OPEN && !host.getPairNumber());
+
+    request();
     host.decide(true);
     auto playing = [&] { return guest.getPhase() == Phase::PLAYING && host.canSendFrame(); };
     until(host, guest, playing);
@@ -72,6 +81,9 @@ void checkRoom() {
     unsigned revision = 1;
     std::string data;
     FrameSound sound;
+    host.sendFrame(3, {});
+    host.sendFrame(0, "invalid");
+    assert(host.canSendFrame());
     host.sendFrame(0, {});
     until(host, guest, [&] { return guest.takeFrame(revision, data, sound); });
     assert(revision == 0 && data.empty());
@@ -118,12 +130,17 @@ void checkRoom() {
 #ifdef TEST_FRAME_CODEC
 void checkImages() {
     Pixels rgba(16 * 9 * 4, 255);
+    // 红色左上角、蓝色右下角，可以同时识别方向和通道顺序。
+    rgba[1] = rgba[2] = 0;
+    rgba[rgba.size() - 4] = rgba[rgba.size() - 3] = 0;
     assert(compressFrame(rgba, 1920, 1080).empty());
     auto encoded = compressFrame(rgba, 16, 9);
     assert(!encoded.empty());
     auto decoded = expandFrame(encoded);
     assert(decoded.size() == FRAME_WIDTH * FRAME_HEIGHT * 4);
-    assert(decoded[0] > 248 && decoded[3] == 255);
+    const auto end = decoded.size() - 4;
+    assert(decoded[0] > 248 && decoded[1] < 8 && decoded[2] < 8 && decoded[3] == 255);
+    assert(decoded[end] < 8 && decoded[end + 1] < 8 && decoded[end + 2] > 248 && decoded[end + 3] == 255);
     assert(expandFrame("invalid").empty());
     assert(expandFrame(encoded.substr(0, 8)).empty());
     assert(expandFrame(std::string(LanRoom::MAX_FRAME + 1, 'x')).empty());
