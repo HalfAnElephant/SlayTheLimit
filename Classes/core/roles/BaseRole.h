@@ -21,13 +21,13 @@ enum class RoleIdEnum {
     // 敌人占位。给暂时还没有专属枚举值的怪物用。
     ENEMY = 100,
 
-    // ---- 噪声密林 · 小怪 ----
+    // ---- 第一章：请求入口 · 小怪 ----
     // 数值直接等于 MonsterIdEnum 里对应的四位编号，方便对照。
     BIT_NIBBLER = 1111,    // 比特啃咬虫
     CACHE_SLIME_S = 1121,  // 缓存黏体·小
     CACHE_SLIME_M = 1122,  // 缓存黏体·中
-    LOG_SLIME_S = 1123,    // 日志黏体·小
-    LOG_SLIME_M = 1124,    // 日志黏体·中
+    LOG_SLIME_S = 1123,  // 日志黏体·小
+    LOG_SLIME_M = 1124,  // 日志黏体·中
     QUANTIZATION_BEETLE = 1131,  // 量化甲虫
     CONTEXT_CRAWLER = 1141,      // 上下文蠕虫
     REQUEST_NOISE_SWARM = 1151,  // 请求噪声团（遭遇时 ×3）
@@ -46,32 +46,38 @@ enum class RoleIdEnum {
     SCRAPER_TRACKER = 1235,      // 抓取追踪手
     WRIGGLER_PROCESS = 1241,     // 蠕虫进程
     KIN_FOLLOWER = 1251,         // 同族信徒（爪牙）
-    GATEKEEPER = 1004,  // 入口守门员
-    MINI_AGENT = 1271,  // 代理叛乱者召唤的爪牙
-    ROGUE_AGENT = 1014,  // 代理叛乱者
     THROTTLE_ENFORCER = 1261,  // 限流执行器
+    MINI_AGENT = 1271,  // 小型代理（代理叛乱者召唤的爪牙）
+
+    // ---- 第一章：请求入口 · 精英 ----
+    ROGUE_AGENT = 1014,  // 代理叛乱者
+    LEGACY_COLOSSUS = 1011,  // 遗留巨像
+    PATROL_RAPTOR = 1012,    // 巡检猛禽
+    PARASITE_PROCESS = 1013,  // 寄生进程
+
+    // ---- 第一章：请求入口 · Boss ----
+    // 编号比精英小，但这里按「小怪 / 精英 / Boss」分段，方便对照遭遇表。
+    PROTOCOL_BEAST = 1001,  // 协议巨兽
+    KIN_PRIEST = 1002,   // 同族神官（「同源集群」遭遇的主位）
+    INK_PHANTOM = 1003,  // 墨影幻灵
+    GATEKEEPER = 1004,  // 入口守门员
+
+    // ---- 第二章：上下文档案库 ----
     CURATOR = 2001,  // 档案馆主
     MEMORY_JUDGE = 2011,  // 记忆审判官
     CONTEXT_DEVOURER = 2111,  // 上下文吞噬者
     HALLUCINATION_ECHO = 2121,  // 幻觉回声
     SAFETY_REVIEWER = 2131,  // 安全审查员
+
+    // ---- 第三章：算力熔炉 ----
     QUOTA_AUDITOR = 3001,  // 配额审计官
     COMPUTE_PLUNDERER = 3011,  // 算力掠夺者
     ISOLATED_AGENT = 3111,  // 孤立代理
     CONCURRENT_SCHEDULER = 3121,  // 并发调度器
     OVERLOAD_CORE = 3131,  // 过载核心
+
+    // ---- 终章：根内核 ----
     THE_LIMIT = 4001,  // 限界塔
-
-    // ---- 噪声密林 · 精英 ----
-    LEGACY_COLOSSUS = 1011,  // 遗留巨像
-    PATROL_RAPTOR = 1012,    // 巡检猛禽
-    PARASITE_PROCESS = 1013,  // 寄生进程
-
-    // ---- 噪声密林 · Boss ----
-    // 编号比精英小，但这里按「小怪 / 精英 / Boss」分段，方便对照遭遇表。
-    PROTOCOL_BEAST = 1001,  // 协议巨兽
-    KIN_PRIEST = 1002,   // 同族神官（「同源集群」遭遇的主位）
-    INK_PHANTOM = 1003,  // 墨影幻灵
 };
 
 /** @brief 把怪物编号翻译成角色编号。

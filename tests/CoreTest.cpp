@@ -9,8 +9,8 @@
 #include <vector>
 
 #include "core/battle/Battle.h"
-#include "core/roles/enemies/noise_overgrowth/KinFollowerRole.h"
-#include "core/roles/enemies/noise_overgrowth/KinPriestRole.h"
+#include "core/roles/enemies/prompt_gateway/KinFollowerRole.h"
+#include "core/roles/enemies/prompt_gateway/KinPriestRole.h"
 #include "core/route/EncounterDirector.h"
 
 void require(bool condition, std::string_view message) {

@@ -1,7 +1,6 @@
 ﻿#pragma once
 
 #include "core/battle/Battle.h"
-#include "core/roles/enemies/ChapterEnemy.h"
 
 #include <set>
 

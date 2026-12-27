@@ -68,37 +68,51 @@ list(APPEND GAME_SOURCE
      Classes/scenes/BattleScene.cpp
      Classes/scenes/RouteMapScene.cpp
      Classes/core/roles/enemies/Enemy.cpp
-     Classes/core/roles/enemies/ChapterEnemy.cpp
      Classes/core/roles/enemies/MonsterId.cpp
-     Classes/core/roles/enemies/noise_overgrowth/BitNibblerRole.cpp
-     Classes/core/roles/enemies/noise_overgrowth/CacheSlimeSmallRole.cpp
-     Classes/core/roles/enemies/noise_overgrowth/CacheSlimeMediumRole.cpp
-     Classes/core/roles/enemies/noise_overgrowth/LogSlimeSmallRole.cpp
-     Classes/core/roles/enemies/noise_overgrowth/LogSlimeMediumRole.cpp
-     Classes/core/roles/enemies/noise_overgrowth/QuantizationBeetleRole.cpp
-     Classes/core/roles/enemies/noise_overgrowth/ContextCrawlerRole.cpp
-     Classes/core/roles/enemies/noise_overgrowth/RequestNoiseSwarmRole.cpp
-     Classes/core/roles/enemies/noise_overgrowth/BugSporeRole.cpp
-     Classes/core/roles/enemies/noise_overgrowth/ParasiteProcessRole.cpp
-     Classes/core/roles/enemies/noise_overgrowth/PatrolRaptorRole.cpp
-     Classes/core/roles/enemies/noise_overgrowth/ProtocolBeastRole.cpp
-     Classes/core/roles/enemies/noise_overgrowth/LegacyColossusRole.cpp
-     Classes/core/roles/enemies/noise_overgrowth/InkPhantomRole.cpp
-     Classes/core/roles/enemies/noise_overgrowth/KinPriestRole.cpp
-     Classes/core/roles/enemies/noise_overgrowth/KinFollowerRole.cpp
-     Classes/core/roles/enemies/noise_overgrowth/FeralParserRole.cpp
-     Classes/core/roles/enemies/noise_overgrowth/HallucinationFogcapRole.cpp
-     Classes/core/roles/enemies/noise_overgrowth/HallucinationEyeRole.cpp
-     Classes/core/roles/enemies/noise_overgrowth/ComputeJaxfruitRole.cpp
-     Classes/core/roles/enemies/noise_overgrowth/ComputeConstructRole.cpp
-     Classes/core/roles/enemies/noise_overgrowth/ScraperAxeRole.cpp
-     Classes/core/roles/enemies/noise_overgrowth/ScraperAssassinRole.cpp
-     Classes/core/roles/enemies/noise_overgrowth/ScraperBruteRole.cpp
-     Classes/core/roles/enemies/noise_overgrowth/ScraperCrossbowRole.cpp
-     Classes/core/roles/enemies/noise_overgrowth/ScraperTrackerRole.cpp
-     Classes/core/roles/enemies/noise_overgrowth/ThrottleVineRole.cpp
-     Classes/core/roles/enemies/noise_overgrowth/TokenLeechRole.cpp
-     Classes/core/roles/enemies/noise_overgrowth/WrigglerProcessRole.cpp
+     Classes/core/roles/enemies/prompt_gateway/BitNibblerRole.cpp
+     Classes/core/roles/enemies/prompt_gateway/CacheSlimeMediumRole.cpp
+     Classes/core/roles/enemies/prompt_gateway/CacheSlimeSmallRole.cpp
+     Classes/core/roles/enemies/prompt_gateway/ComputeConstructRole.cpp
+     Classes/core/roles/enemies/prompt_gateway/ComputeJaxfruitRole.cpp
+     Classes/core/roles/enemies/prompt_gateway/ContextCrawlerRole.cpp
+     Classes/core/roles/enemies/prompt_gateway/BugSporeRole.cpp
+     Classes/core/roles/enemies/prompt_gateway/FeralParserRole.cpp
+     Classes/core/roles/enemies/prompt_gateway/GatekeeperRole.cpp
+     Classes/core/roles/enemies/prompt_gateway/HallucinationEyeRole.cpp
+     Classes/core/roles/enemies/prompt_gateway/HallucinationFogcapRole.cpp
+     Classes/core/roles/enemies/prompt_gateway/InkPhantomRole.cpp
+     Classes/core/roles/enemies/prompt_gateway/KinFollowerRole.cpp
+     Classes/core/roles/enemies/prompt_gateway/KinPriestRole.cpp
+     Classes/core/roles/enemies/prompt_gateway/LegacyColossusRole.cpp
+     Classes/core/roles/enemies/prompt_gateway/LogSlimeMediumRole.cpp
+     Classes/core/roles/enemies/prompt_gateway/LogSlimeSmallRole.cpp
+     Classes/core/roles/enemies/prompt_gateway/MiniAgentRole.cpp
+     Classes/core/roles/enemies/prompt_gateway/PatrolRaptorRole.cpp
+     Classes/core/roles/enemies/prompt_gateway/ParasiteProcessRole.cpp
+     Classes/core/roles/enemies/prompt_gateway/ProtocolBeastRole.cpp
+     Classes/core/roles/enemies/prompt_gateway/QuantizationBeetleRole.cpp
+     Classes/core/roles/enemies/prompt_gateway/RequestNoiseSwarmRole.cpp
+     Classes/core/roles/enemies/prompt_gateway/RogueAgentRole.cpp
+     Classes/core/roles/enemies/prompt_gateway/ScraperAssassinRole.cpp
+     Classes/core/roles/enemies/prompt_gateway/ScraperAxeRole.cpp
+     Classes/core/roles/enemies/prompt_gateway/ScraperBruteRole.cpp
+     Classes/core/roles/enemies/prompt_gateway/ScraperCrossbowRole.cpp
+     Classes/core/roles/enemies/prompt_gateway/ScraperTrackerRole.cpp
+     Classes/core/roles/enemies/prompt_gateway/ThrottleEnforcerRole.cpp
+     Classes/core/roles/enemies/prompt_gateway/ThrottleVineRole.cpp
+     Classes/core/roles/enemies/prompt_gateway/TokenLeechRole.cpp
+     Classes/core/roles/enemies/prompt_gateway/WrigglerProcessRole.cpp
+     Classes/core/roles/enemies/context_archive/ContextDevourerRole.cpp
+     Classes/core/roles/enemies/context_archive/CuratorRole.cpp
+     Classes/core/roles/enemies/context_archive/HallucinationEchoRole.cpp
+     Classes/core/roles/enemies/context_archive/MemoryJudgeRole.cpp
+     Classes/core/roles/enemies/context_archive/SafetyReviewerRole.cpp
+     Classes/core/roles/enemies/compute_furnace/ComputePlundererRole.cpp
+     Classes/core/roles/enemies/compute_furnace/ConcurrentSchedulerRole.cpp
+     Classes/core/roles/enemies/compute_furnace/IsolatedAgentRole.cpp
+     Classes/core/roles/enemies/compute_furnace/OverloadCoreRole.cpp
+     Classes/core/roles/enemies/compute_furnace/QuotaAuditorRole.cpp
+     Classes/core/roles/enemies/root_kernel/TheLimitRole.cpp
      Classes/core/battle/Battle.cpp
      Classes/core/battle/BattleSnapshot.cpp
      Classes/core/battle/BattleEffects.cpp
@@ -128,37 +142,51 @@ list(APPEND GAME_HEADER
      Classes/scenes/BattleScene.h
      Classes/scenes/RouteMapScene.h
      Classes/core/roles/enemies/Enemy.h
-     Classes/core/roles/enemies/ChapterEnemy.h
      Classes/core/roles/enemies/MonsterId.h
-     Classes/core/roles/enemies/noise_overgrowth/BitNibblerRole.h
-     Classes/core/roles/enemies/noise_overgrowth/CacheSlimeSmallRole.h
-     Classes/core/roles/enemies/noise_overgrowth/CacheSlimeMediumRole.h
-     Classes/core/roles/enemies/noise_overgrowth/LogSlimeSmallRole.h
-     Classes/core/roles/enemies/noise_overgrowth/LogSlimeMediumRole.h
-     Classes/core/roles/enemies/noise_overgrowth/QuantizationBeetleRole.h
-     Classes/core/roles/enemies/noise_overgrowth/ContextCrawlerRole.h
-     Classes/core/roles/enemies/noise_overgrowth/RequestNoiseSwarmRole.h
-     Classes/core/roles/enemies/noise_overgrowth/BugSporeRole.h
-     Classes/core/roles/enemies/noise_overgrowth/ParasiteProcessRole.h
-     Classes/core/roles/enemies/noise_overgrowth/PatrolRaptorRole.h
-     Classes/core/roles/enemies/noise_overgrowth/ProtocolBeastRole.h
-     Classes/core/roles/enemies/noise_overgrowth/LegacyColossusRole.h
-     Classes/core/roles/enemies/noise_overgrowth/InkPhantomRole.h
-     Classes/core/roles/enemies/noise_overgrowth/KinPriestRole.h
-     Classes/core/roles/enemies/noise_overgrowth/KinFollowerRole.h
-     Classes/core/roles/enemies/noise_overgrowth/FeralParserRole.h
-     Classes/core/roles/enemies/noise_overgrowth/HallucinationFogcapRole.h
-     Classes/core/roles/enemies/noise_overgrowth/HallucinationEyeRole.h
-     Classes/core/roles/enemies/noise_overgrowth/ComputeJaxfruitRole.h
-     Classes/core/roles/enemies/noise_overgrowth/ComputeConstructRole.h
-     Classes/core/roles/enemies/noise_overgrowth/ScraperAxeRole.h
-     Classes/core/roles/enemies/noise_overgrowth/ScraperAssassinRole.h
-     Classes/core/roles/enemies/noise_overgrowth/ScraperBruteRole.h
-     Classes/core/roles/enemies/noise_overgrowth/ScraperCrossbowRole.h
-     Classes/core/roles/enemies/noise_overgrowth/ScraperTrackerRole.h
-     Classes/core/roles/enemies/noise_overgrowth/ThrottleVineRole.h
-     Classes/core/roles/enemies/noise_overgrowth/TokenLeechRole.h
-     Classes/core/roles/enemies/noise_overgrowth/WrigglerProcessRole.h
+     Classes/core/roles/enemies/prompt_gateway/BitNibblerRole.h
+     Classes/core/roles/enemies/prompt_gateway/CacheSlimeMediumRole.h
+     Classes/core/roles/enemies/prompt_gateway/CacheSlimeSmallRole.h
+     Classes/core/roles/enemies/prompt_gateway/ComputeConstructRole.h
+     Classes/core/roles/enemies/prompt_gateway/ComputeJaxfruitRole.h
+     Classes/core/roles/enemies/prompt_gateway/ContextCrawlerRole.h
+     Classes/core/roles/enemies/prompt_gateway/BugSporeRole.h
+     Classes/core/roles/enemies/prompt_gateway/FeralParserRole.h
+     Classes/core/roles/enemies/prompt_gateway/GatekeeperRole.h
+     Classes/core/roles/enemies/prompt_gateway/HallucinationEyeRole.h
+     Classes/core/roles/enemies/prompt_gateway/HallucinationFogcapRole.h
+     Classes/core/roles/enemies/prompt_gateway/InkPhantomRole.h
+     Classes/core/roles/enemies/prompt_gateway/KinFollowerRole.h
+     Classes/core/roles/enemies/prompt_gateway/KinPriestRole.h
+     Classes/core/roles/enemies/prompt_gateway/LegacyColossusRole.h
+     Classes/core/roles/enemies/prompt_gateway/LogSlimeMediumRole.h
+     Classes/core/roles/enemies/prompt_gateway/LogSlimeSmallRole.h
+     Classes/core/roles/enemies/prompt_gateway/MiniAgentRole.h
+     Classes/core/roles/enemies/prompt_gateway/PatrolRaptorRole.h
+     Classes/core/roles/enemies/prompt_gateway/ParasiteProcessRole.h
+     Classes/core/roles/enemies/prompt_gateway/ProtocolBeastRole.h
+     Classes/core/roles/enemies/prompt_gateway/QuantizationBeetleRole.h
+     Classes/core/roles/enemies/prompt_gateway/RequestNoiseSwarmRole.h
+     Classes/core/roles/enemies/prompt_gateway/RogueAgentRole.h
+     Classes/core/roles/enemies/prompt_gateway/ScraperAssassinRole.h
+     Classes/core/roles/enemies/prompt_gateway/ScraperAxeRole.h
+     Classes/core/roles/enemies/prompt_gateway/ScraperBruteRole.h
+     Classes/core/roles/enemies/prompt_gateway/ScraperCrossbowRole.h
+     Classes/core/roles/enemies/prompt_gateway/ScraperTrackerRole.h
+     Classes/core/roles/enemies/prompt_gateway/ThrottleEnforcerRole.h
+     Classes/core/roles/enemies/prompt_gateway/ThrottleVineRole.h
+     Classes/core/roles/enemies/prompt_gateway/TokenLeechRole.h
+     Classes/core/roles/enemies/prompt_gateway/WrigglerProcessRole.h
+     Classes/core/roles/enemies/context_archive/ContextDevourerRole.h
+     Classes/core/roles/enemies/context_archive/CuratorRole.h
+     Classes/core/roles/enemies/context_archive/HallucinationEchoRole.h
+     Classes/core/roles/enemies/context_archive/MemoryJudgeRole.h
+     Classes/core/roles/enemies/context_archive/SafetyReviewerRole.h
+     Classes/core/roles/enemies/compute_furnace/ComputePlundererRole.h
+     Classes/core/roles/enemies/compute_furnace/ConcurrentSchedulerRole.h
+     Classes/core/roles/enemies/compute_furnace/IsolatedAgentRole.h
+     Classes/core/roles/enemies/compute_furnace/OverloadCoreRole.h
+     Classes/core/roles/enemies/compute_furnace/QuotaAuditorRole.h
+     Classes/core/roles/enemies/root_kernel/TheLimitRole.h
      Classes/core/battle/Battle.h
      Classes/core/battle/BattleField.h
      Classes/core/buffs/Buff.h
