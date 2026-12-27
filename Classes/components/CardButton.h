@@ -51,6 +51,7 @@ class CardButton : public cocos2d::ui::Button {
             TOOLKITS::addLabel(*layer, "轻触任意位置收起", 36, {960, 97}, cocos2d::Color4B::WHITE, true);
             auto close = [layer] { layer->removeFromParent(); };
             layer->addClickEventListener([close](cocos2d::Ref*) { close(); });
+            TOOLKITS::blockGameShortcuts(*layer);
             TOOLKITS::onEscape(*layer, close);
         });
         button->autorelease();

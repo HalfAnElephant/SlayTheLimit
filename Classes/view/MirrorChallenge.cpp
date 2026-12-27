@@ -213,6 +213,7 @@ private:
     }
 
     void update(float dt) override {
+        if (getChildByName("lanLobby")) return;
         if (feedbackLeft > 0) {
             feedbackLeft -= dt;
             if (feedbackLeft <= 0) highlight(-1);

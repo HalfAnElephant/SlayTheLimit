@@ -177,11 +177,7 @@ void render(Scene& scene) {
     directory = getDirectory();
     if (auto old = scene.getChildByName("lanLobby")) old->removeFromParent();
     auto layer = addOverlay(scene, shown == Phase::PLAYING && !room.isHost() ? 255 : 184);
-    auto keys = EventListenerKeyboard::create();
-    keys->onKeyPressed = [](EventKeyboard::KeyCode key, Event* event) {
-        if (key != EventKeyboard::KeyCode::KEY_ESCAPE) event->stopPropagation();
-    };
-    layer->getEventDispatcher()->addEventListenerWithSceneGraphPriority(keys, layer);
+    blockGameShortcuts(*layer);
     layer->setName("lanLobby");
     layer->setLocalZOrder(1000);
     if (shown == Phase::IDLE) {

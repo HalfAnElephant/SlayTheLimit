@@ -102,6 +102,14 @@ inline void tapOrInspect(ui::Widget& widget, std::function<void()> tap,
     });
 }
 
+inline void blockGameShortcuts(Node& layer) {
+    auto keys = EventListenerKeyboard::create();
+    keys->onKeyPressed = [](EventKeyboard::KeyCode key, Event* event) {
+        if (key != EventKeyboard::KeyCode::KEY_ESCAPE) event->stopPropagation();
+    };
+    layer.getEventDispatcher()->addEventListenerWithSceneGraphPriority(keys, &layer);
+}
+
 inline void onEscape(Node& node, std::function<void()> close) {
     auto keyboard = EventListenerKeyboard::create();
     keyboard->onKeyPressed = [close](EventKeyboard::KeyCode key, Event* event) {
