@@ -28,11 +28,12 @@ static_assert(EFFECTS.size() == static_cast<unsigned>(EffectEnum::NOTE_6) + 1 &&
 
 struct Channel {
     const char* key;
+    const char* mutedKey;
     int level;
     int remembered;
 };
-Channel music{"musicVolume", 60, 60};
-Channel effects{"effectsVolume", 80, 80};
+Channel music{"musicVolume", "musicMuted", 60, 60};
+Channel effects{"effectsVolume", "effectsMuted", 80, 80};
 struct Voice {
     int id = -1;
     Clock::time_point last;
@@ -71,7 +72,8 @@ void emit(unsigned index) {
 
 void save(Channel& channel) {
     if (auto prefs = UserDefault::getInstance()) {
-        prefs->setIntegerForKey(channel.key, channel.level);
+        prefs->setIntegerForKey(channel.key, channel.remembered);
+        prefs->setBoolForKey(channel.mutedKey, channel.level == 0);
         prefs->flush();
     }
     if (&channel == &effects) emit(static_cast<unsigned>(EffectEnum::TAP));
@@ -126,8 +128,8 @@ void addLevel(Node& parent, float y, Channel& channel, const char* name) {
 void initialize() {
     if (auto prefs = UserDefault::getInstance()) {
         for (auto channel : {&music, &effects}) {
-            channel->level = std::clamp(prefs->getIntegerForKey(channel->key, channel->level), 0, 100);
-            if (channel->level) channel->remembered = channel->level;
+            channel->remembered = std::clamp(prefs->getIntegerForKey(channel->key, channel->level), 1, 100);
+            channel->level = prefs->getBoolForKey(channel->mutedKey, false) ? 0 : channel->remembered;
         }
     }
     available = AudioEngine::isEnabled() && AudioEngine::lazyInit();
@@ -176,6 +178,12 @@ void toggleMusic() {
     else music.level = music.remembered;
     adjustMusic();
     save(music);
+}
+
+void suspend() {
+    for (auto& voice : voices) AudioEngine::stop(std::exchange(voice.id, -1));
+    pending = 0;
+    AudioEngine::pauseAll();
 }
 
 void resume() {

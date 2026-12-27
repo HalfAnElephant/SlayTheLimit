@@ -17,6 +17,7 @@ void pauseOpening(bool pause);
 float openingTime();
 bool musicMuted();
 void toggleMusic();
+void suspend();
 void resume();
 void addControls(cocos2d::Node& parent, float centerY);
 lan::FrameSound takeFrameSound();

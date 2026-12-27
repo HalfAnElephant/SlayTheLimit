@@ -164,7 +164,7 @@ void AppDelegate::applicationDidEnterBackground() {
     suspendLanLobby();
     Director::getInstance()->stopAnimation();
 
-    AudioEngine::pauseAll();
+    sound::suspend();
 }
 
 // 应用回到前台时调用。
