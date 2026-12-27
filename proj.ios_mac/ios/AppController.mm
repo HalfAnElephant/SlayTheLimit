@@ -48,17 +48,20 @@ static AppDelegate sharedApplication;
       options:(UISceneConnectionOptions *)options {
     AppController *app = (AppController *)UIApplication.sharedApplication.delegate;
     if (!app.viewController) app.viewController = [[RootViewController alloc] init];
+    // CCEAGLView 在首次布局中会绘制一帧，必须先初始化渲染器。
+    [app.viewController loadViewIfNeeded];
+    auto director = cocos2d::Director::getInstance();
+    const bool firstLaunch = !director->getOpenGLView();
+    if (firstLaunch) {
+        auto view = cocos2d::GLViewImpl::createWithEAGLView((__bridge void *)app.viewController.gameView);
+        director->setOpenGLView(view);
+    }
     self.window = [[UIWindow alloc] initWithWindowScene:(UIWindowScene *)scene];
     self.window.rootViewController = app.viewController;
     [self.window makeKeyAndVisible];
     [app.viewController.view layoutIfNeeded];
 
-    auto director = cocos2d::Director::getInstance();
-    if (!director->getOpenGLView()) {
-        auto view = cocos2d::GLViewImpl::createWithEAGLView((__bridge void *)app.viewController.gameView);
-        director->setOpenGLView(view);
-        cocos2d::Application::getInstance()->run();
-    }
+    if (firstLaunch) cocos2d::Application::getInstance()->run();
 }
 
 - (void)sceneDidEnterBackground:(UIScene *)scene {

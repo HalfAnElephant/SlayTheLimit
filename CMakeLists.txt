@@ -275,7 +275,7 @@ set_target_properties(${APP_NAME} PROPERTIES
     CXX_STANDARD 20
     CXX_STANDARD_REQUIRED ON
 )
-target_link_libraries(${APP_NAME} cocos2d ext_jpeg)
+target_link_libraries(${APP_NAME} cocos2d)
 if(WINDOWS)
     target_link_libraries(${APP_NAME} ws2_32 dnsapi)
 endif()
