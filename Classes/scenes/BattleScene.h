@@ -52,7 +52,7 @@ class BattleScene : public cocos2d::Scene {
                                        const std::string& snapshot = {},
                                        std::function<void(const std::string&)> onStateChanged = {},
                                        int modules = 0, int hotfixes = 0,
-                                       std::function<void()> onHotfix = {});
+                                       std::function<void()> onHotfix = {}, RelicBag relics = {});
 
     bool init() override;
     void onEnter() override;
@@ -80,9 +80,9 @@ class BattleScene : public cocos2d::Scene {
                 const std::vector<CardIdEnum>& deck,
                 int health,
                 int credits,
-                RoleIdEnum role)
+                RoleIdEnum role, RelicBag relics)
         : chapter(chapter),
-          battle(encounter, deck, health, seed, role),
+          battle(encounter, deck, health, seed, role, relics),
           credits(credits) {}
 
     BattleChapterEnum chapter = BattleChapterEnum::PROMPT_GATEWAY;

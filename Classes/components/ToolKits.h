@@ -50,12 +50,46 @@ inline ui::Scale9Sprite* addFrame(Node& parent, const char* file, Rect pixels, f
     return frame;
 }
 
+inline void divider(Node& parent, Vec2 center, float width) {
+    auto line = DrawNode::create();
+    const Color4F gold(.68f, .47f, .19f, .69f);
+    line->drawSegment({-width / 2, 0}, {-14, 0}, 1, gold);
+    line->drawSegment({14, 0}, {width / 2, 0}, 1, gold);
+    const Vec2 points[] = {{-8, 0}, {0, 6}, {8, 0}, {0, -6}};
+    line->drawSolidPoly(points, 4, gold);
+    line->setPosition(center);
+    parent.addChild(line);
+}
+
 inline Node* addPanel(Node& parent, Vec2 center, Size size) {
     auto panel = Node::create();
     panel->setAnchorPoint(Vec2::ANCHOR_MIDDLE);
     panel->setContentSize(size);
     panel->setPosition(center);
     parent.addChild(panel);
+    if (size.height >= 300) {
+        const float w = size.width, h = size.height;
+        auto trim = DrawNode::create();
+        trim->drawSolidRect({10, -7}, {w - 10, h - 17}, {.03f, .08f, .16f, .22f});
+        panel->addChild(trim, -2);
+        // 在纸张上叠印淡淡的塔影，给文字保留足够对比度。
+        if (auto print = Sprite::create("cg/approaching-the-limit-tower.png")) {
+            const auto art = print->getContentSize();
+            const float scale = std::max((w - 48) / art.width, (h - 48) / art.height);
+            const Size crop((w - 48) / scale, (h - 48) / scale);
+            print->setTextureRect({(art.width - crop.width) / 2, (art.height - crop.height) / 2,
+                                   crop.width, crop.height});
+            print->setScale(scale);
+            print->setPosition(w / 2, h / 2);
+            print->setOpacity(22);
+            panel->addChild(print);
+        }
+        auto border = DrawNode::create();
+        const Vec2 corners[] = {{22, 41}, {41, 22}, {w - 41, 22}, {w - 22, 41},
+                                {w - 22, h - 41}, {w - 41, h - 22}, {41, h - 22}, {22, h - 41}};
+        border->drawPoly(corners, 8, true, {.69f, .47f, .21f, .48f});
+        panel->addChild(border);
+    }
     addFrame(*panel, "ui/paper.png", {58, 58, 396, 396}, std::min(1.f, size.height / 248));
     return panel;
 }
@@ -66,7 +100,7 @@ inline ui::Layout* addOverlay(Node& parent, std::uint8_t opacity = 141) {
     layer->setTouchEnabled(true);
     layer->setSwallowTouches(true);
     layer->setBackGroundColorType(ui::Layout::BackGroundColorType::SOLID);
-    layer->setBackGroundColor({18, 35, 60});
+    layer->setBackGroundColor({8, 21, 44});
     layer->setBackGroundColorOpacity(opacity);
     parent.addChild(layer, 100);
     return layer;
@@ -185,6 +219,15 @@ inline Label* addLabel(Node& parent,
     return label;
 }
 
+inline Label* fittedLabel(Node& parent, const std::string& text, float fontSize, Vec2 center,
+                          Size bounds, Color4B color = TEXT_COLOR) {
+    auto label = addLabel(parent, text, fontSize, center, color, true);
+    label->setDimensions(bounds.width, bounds.height);
+    label->setAlignment(TextHAlignment::CENTER, TextVAlignment::CENTER);
+    label->setOverflow(Label::Overflow::SHRINK);
+    return label;
+}
+
 inline Node* addHeading(Node& parent, const std::string& title, Vec2 center,
                         float width = 640, float height = 94) {
     auto banner = Node::create();
@@ -193,12 +236,19 @@ inline Node* addHeading(Node& parent, const std::string& title, Vec2 center,
     banner->setPosition(center);
     parent.addChild(banner);
     addFrame(*banner, "ui/banner.png", {58, 12, 340, 56}, height / 80);
-    auto label = addLabel(*banner, title, height * .45f, {width * .5f, height * .51f},
-                          {255, 242, 194, 255}, true);
-    label->setDimensions(width - 132, height - 19);
-    label->setAlignment(TextHAlignment::CENTER, TextVAlignment::CENTER);
-    label->setOverflow(Label::Overflow::SHRINK);
+    auto label = fittedLabel(*banner, title, height * .45f, {width * .5f, height * .51f},
+                             {width - (width >= 490 ? 2.25f * height : 132.f), height - 19},
+                             {255, 242, 194, 255});
     label->enableShadow({8, 19, 43, 255}, {0,-2});
+    if (width >= 490) {
+        auto stars = DrawNode::create();
+        for (float x : {height * .92f, width - height * .92f}) {
+            const Vec2 points[] = {{x - 7, 0}, {x, 10}, {x + 7, 0}, {x, -10}};
+            stars->drawSolidPoly(points, 4, {1, .81f, .39f, .9f});
+        }
+        stars->setPositionY(height / 2);
+        banner->addChild(stars);
+    }
     return banner;
 }
 
@@ -381,6 +431,9 @@ inline Label* addTopbarStat(Node& parent, const char* iconFile, int value,
     auto label = addLabel(*item, std::to_string(value), 40.0f * scale,
                           {68.0f * scale, centerY},
                           health ? Color4B(255,126,113,255) : Color4B(255,219,101,255));
+    label->setDimensions(132.f * scale, centerY * 1.58f);
+    label->setVerticalAlignment(TextVAlignment::CENTER);
+    label->setOverflow(Label::Overflow::SHRINK);
     label->enableShadow();
     return label;
 }

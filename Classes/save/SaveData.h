@@ -1,5 +1,7 @@
 ﻿#pragma once
 
+#include "core/Relic.h"
+
 #include "core/cards/Card.h"
 #include "core/roles/BaseRole.h"
 #include "core/route/EncounterDirector.h"
@@ -17,6 +19,7 @@ struct SaveData {
     int maxHealth = 0;
     int health = 0;
     int credits = 99;
+    RelicBag relics;
     int modules = 0;
     int hotfixes = 0;
     int fragments = 0;
@@ -38,6 +41,9 @@ struct SaveData {
     void complete();
     std::pair<EncounterIdEnum, std::uint32_t> encounter() const;
     std::vector<CardIdEnum> offers() const;
+    std::vector<int> relicOffers() const;
+    int battleGold() const;
+    void rewardVictory();
     bool buy(int slot, int removeIndex = -1);
     bool canRewrite() const {
         constexpr int ALL_CHAPTERS = 0b111;

@@ -4,6 +4,7 @@
 #include "components/CardButton.h"
 #include "components/RouteTopbar.h"
 #include "components/ToolKits.h"
+#include "view/Wiki.h"
 #include "contents/RouteMapContent.h"
 #include "storage/SaveStore.h"
 #include "view/SceneSwitch.h"
@@ -21,9 +22,9 @@ using Kind = RoomKindEnum;
 using Position = SavePositionEnum;
 constexpr int LANES = RouteMap::LANES;
 constexpr std::array HINTS = {
-    "", "击败敌人，获得金币并挑选一张牌。", "强敌守卫着模块和进阶卡牌。",
+    "", "击败敌人，获得金币并挑选一张牌。", "击败精英，挑选进阶卡牌与遗物。",
     "进入后揭示事件、战斗、商店或宝藏。", "用金币购入补给，或移除指定卡牌。",
-    "恢复额度，或永久升级一张牌。", "领取缓存模块或热修复补给。",
+    "恢复额度，或永久升级一张牌。", "选取补给，再挑选一件遗物。",
     "击败章节首领，解锁下一步。", "回顾伙伴故事，领取根权限碎片。"};
 
 const RoomIcon& roomIcon(Kind kind) { return ROOM_ICONS[static_cast<int>(kind)]; }
@@ -87,8 +88,6 @@ float markerSize(Kind kind) {
     return kind == Kind::BOSS ? 136.f : kind == Kind::ELITE ? 98.f : 86.f;
 }
 
-int prize(Kind kind) { return kind == Kind::BOSS ? 75 : kind == Kind::ELITE ? 32 : 17; }
-
 void addCard(Node& parent, CardIdEnum id, Vec2 point, float scale,
              std::function<void()> action) {
     auto button = CardButton::create(getCard(id), true, 0,
@@ -125,7 +124,7 @@ Scene* RouteMapScene::createFromSave() {
 bool RouteMapScene::init() {
     if (!Scene::init()) return false;
     if (run.deck.empty()) run = SaveData::start(RoleIdEnum::DEEP_SEEK, std::random_device{}());
-    addBackground(*this, Color4B(255,248,226,255));
+    addBackground(*this, "route/map-background.png");
 
     topbar = RouteTopbar::create(run.health, run.credits, preview ? "返回战斗" : "返回标题",
         [this] { focusCurrentFloor(true); }, [this] {
@@ -463,10 +462,10 @@ void RouteMapScene::showPending() {
         case Kind::REST: openRest(); break;
         case Kind::UNKNOWN: openEvent(); break;
         case Kind::TREASURE:
-            showRoom("补给缓存", "选择一件补给带走。缓存模块在每场战斗开始时生效。", "events/data-cache.png",
-                {{"缓存模块   ·   开局获得 3 缓存", [this] { ++run.modules; completeRoom(); }},
-                 {"热修复 × 2   ·   每瓶恢复 12 额度", [this] { run.hotfixes += 2; completeRoom(); }},
-                 {"领取 45 金币", [this] { run.credits += 45; completeRoom(); }}});
+            showRoom("补给缓存", "先选一件补给，再从剩余遗物中任选一件。", "events/data-cache.png",
+                {{"缓存模块   ·   开局获得 3 缓存", [this] { ++run.modules; chooseRelic(); }},
+                 {"热修复 × 2   ·   每瓶恢复 12 额度", [this] { run.hotfixes += 2; chooseRelic(); }},
+                 {"领取 45 金币", [this] { run.credits += 45; chooseRelic(); }}});
             break;
         case Kind::REWARD: chapterReward(); break;
         default: break;
@@ -480,26 +479,16 @@ void RouteMapScene::openBattle() {
             if (run.position != Position::BATTLE || finished) return;
             Director::getInstance()->popScene();
             run.health = health;
-            run.battleState.clear();
             paintMap();
             if (!won) {
                 finish("运行中断", "周额度已耗尽。这次留下的足迹，或许能为下一次选择指路。",
                        "events/last-request.png");
                 return;
             }
-            const auto kind = run.visited.back();
-            if (run.chapter == 3 && kind == Kind::BOSS) {
-                run.position = Position::ENDING;
-                saveGame();
-                ending();
-                return;
-            }
-            run.credits += prize(kind);
-            if (kind != Kind::COMBAT) ++run.modules;
-            if (kind != Kind::ELITE) ++run.hotfixes;
-            run.position = Position::REWARD;
+            run.rewardVictory();
             saveGame();
-            showBattleReward();
+            if (run.position == Position::ENDING) ending();
+            else showBattleReward();
         }, [this](int currentHealth) {
             auto copy = run;
             copy.health = currentHealth;
@@ -509,7 +498,7 @@ void RouteMapScene::openBattle() {
             if (finished || run.position != Position::BATTLE) return;
             run.battleState = state;
             saveGame();
-        }, run.modules, run.hotfixes, [this] { --run.hotfixes; });
+        }, run.modules, run.hotfixes, [this] { --run.hotfixes; }, run.relics);
     if (scene) {
         Director::getInstance()->pushScene(scene);
     } else {
@@ -635,7 +624,16 @@ void RouteMapScene::openShop() {
         if (!sold) addArt(*button, "hud/money.png", {48, 37}, {44, 44});
         if (!enabled) disableButton(button);
     }
-    addButton(*panel, "离开商店", {960, 175}, {415, 76},
+    const auto pool = run.relicOffers();
+    const bool sold = run.purchases & 32;
+    if (!pool.empty() || sold) {
+        const auto caption = sold ? std::string("遗物已售出") :
+            std::to_string(SHOP_PRICES[5]) + " 金币  ·  " + RELICS[pool.front()].name +
+            "  /  " + RELICS[pool.front()].effect;
+        auto button = addButton(*panel, caption, {730, 175}, {1110, 76}, [purchase] { purchase(5); }, 28);
+        if (sold || run.credits < SHOP_PRICES[5]) disableButton(button);
+    }
+    addButton(*panel, "离开商店", {1510, 175}, {415, 76},
               [this] { closeModal(); completeRoom(); }, 32, ButtonStyleEnum::BACK);
 }
 
@@ -664,6 +662,8 @@ void RouteMapScene::openDeck(DeckActionEnum action, int page) {
         if (run.fragments & (1 << i)) details += std::string("  ") + CHAPTERS[i].fragment;
     auto panel = openModal(view ? "牌组与行囊" : remove ? "移除指令" : "升级指令", view ? details :
         remove ? "选择一张牌，确认后支付 55 金币。" : "选择未升级的牌，确认后消耗本次休整机会。");
+    if (view) addButton(*panel, "遗物 · " + std::to_string(run.relics.owned.count()),
+        {1430, 956}, {275, 68}, [this, panel] { wiki::open(*panel, run.relics, true); }, 28);
     constexpr int PER_PAGE = 12;
     const int count = static_cast<int>(run.deck.size());
     for (int i = 0; i < PER_PAGE && page * PER_PAGE + i < count; ++i) {
@@ -715,14 +715,39 @@ void RouteMapScene::openDeck(DeckActionEnum action, int page) {
     onEscape(*panel, back);
 }
 
+void RouteMapScene::chooseRelic() {
+    const auto pool = run.relicOffers();
+    if (pool.empty() || run.visited.back() == Kind::COMBAT) {
+        completeRoom();
+        return;
+    }
+    auto panel = openModal("挑选遗物", "任选一件，自动生效并保留到本局结束。", 1460, "ui/shard.png");
+    for (int i = 0; i < static_cast<int>(pool.size()); ++i) {
+        const int id = pool[i];
+        const float y = 700 - i * 182;
+        if (i) divider(*panel, {960, y + 91}, 1180);
+        addArt(*panel, wiki::relicIcon(id), {315, y}, {76, 76});
+        addLabel(*panel, RELICS[id].effect, 30, {747, y}, TEXT_COLOR);
+        addButton(*panel, RELICS[id].name, {533, y}, {336, 92}, [this, panel, id] {
+            if (modal != panel) return;
+            run.relics.owned.set(id);
+            sound::play(sound::EffectEnum::REWARD);
+            closeModal();
+            completeRoom();
+        });
+    }
+    addButton(*panel, "跳过遗物", {960, 163}, {350, 72},
+              [this] { closeModal(); completeRoom(); }, 29, ButtonStyleEnum::BACK);
+}
+
 void RouteMapScene::showBattleReward() {
     paintMap();
     const auto kind = run.visited.back();
     const auto cards = run.offers();
     const auto loot = kind == Kind::BOSS ? "缓存模块、热修复和升级牌候选" :
         kind == Kind::ELITE ? "缓存模块和进阶牌候选" : "热修复";
-    auto panel = openModal("战斗胜利", "已获得 " + std::to_string(prize(kind)) + " 金币、" +
-        loot + "。选择一张指令加入牌组，或跳过。", 1430, "ui/cup.png");
+    auto panel = openModal("战斗胜利", "已获得 " + std::to_string(run.battleGold()) + " 金币、" +
+        loot + (kind != Kind::COMBAT && !run.relics.owned.all() ? "。选牌或跳过后挑选遗物。" : "。选择一张指令加入牌组，或跳过。"), 1430, "ui/cup.png");
     for (int i = 0; i < static_cast<int>(cards.size()); ++i) {
         const float x = 960 + (i - (static_cast<int>(cards.size()) - 1) * .5f) * 392;
         auto take = [this, id = cards[i]] {
@@ -730,13 +755,13 @@ void RouteMapScene::showBattleReward() {
             run.deck.push_back(id);
             sound::play(sound::EffectEnum::REWARD);
             closeModal();
-            completeRoom();
+            chooseRelic();
         };
         addCard(*panel, cards[i], {x, 560}, 1.46f, take);
         addButton(*panel, "选取", {x, 285}, {272, 66}, take, 28);
     }
     addButton(*panel, "跳过选牌", {960, 160}, {380, 68},
-              [this] { closeModal(); completeRoom(); }, 30, ButtonStyleEnum::BACK);
+              [this] { closeModal(); chooseRelic(); }, 30, ButtonStyleEnum::BACK);
 }
 
 void RouteMapScene::chapterReward() {
@@ -837,10 +862,7 @@ Node* RouteMapScene::openModal(const std::string& title, const std::string& desc
     addPanel(*modal, {960, 524}, {width, 914});
     auto heading = addHeading(*modal, title, {960, 970});
     if (icon) addArt(*heading, icon, {133, 47}, {81, 81});
-    auto body = addLabel(*modal, description, 29, {960, 861}, TEXT_COLOR, true);
-    body->setDimensions(width - 118, 90);
-    body->setAlignment(TextHAlignment::CENTER, TextVAlignment::CENTER);
-    body->setOverflow(Label::Overflow::SHRINK);
+    fittedLabel(*modal, description, 29, {960, 861}, {width - 156, 86});
     animatePanel(*heading);
     return modal;
 }
@@ -865,10 +887,7 @@ void RouteMapScene::showRoom(const std::string& title, const std::string& descri
         page->addChild(frame);
     }
     addHeading(*page, title, {1350, 599}, 664, 90);
-    auto body = addLabel(*page, description, 31, {1350, 450}, TEXT_COLOR, true);
-    body->setDimensions(610, 172);
-    body->setAlignment(TextHAlignment::CENTER, TextVAlignment::CENTER);
-    body->setOverflow(Label::Overflow::SHRINK);
+    fittedLabel(*page, description, 31, {1350, 450}, {610, 172});
     auto overlay = modal;
     for (int i = 0; i < static_cast<int>(options.size()); ++i) {
         auto [label, action] = std::move(options[i]);
@@ -909,10 +928,7 @@ void RouteMapScene::showStory(const std::string& title, const char* art,
     addLabel(*overlay, title, 45, {960, 1000}, {255, 233, 175, 255}, true);
     addLabel(*overlay, std::to_string(page + 1) + " / " + std::to_string(beats.size()),
              25, {960, 940}, {230, 230, 230, 255}, true);
-    auto text = addLabel(*overlay, beats[page], 36, {960, 205}, {248, 241, 220, 255}, true);
-    text->setDimensions(1510, 140);
-    text->setAlignment(TextHAlignment::CENTER, TextVAlignment::CENTER);
-    text->setOverflow(Label::Overflow::SHRINK);
+    auto text = fittedLabel(*overlay, beats[page], 36, {960, 205}, {1510, 140}, {248, 241, 220, 255});
     if (!reduced) { text->setOpacity(0); text->runAction(FadeIn::create(.35f)); }
     auto skip = [this, overlay, done] {
         if (modal != overlay) return;

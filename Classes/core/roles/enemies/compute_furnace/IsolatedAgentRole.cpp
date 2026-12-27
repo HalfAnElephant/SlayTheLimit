@@ -10,7 +10,7 @@ void IsolatedAgentRole::rollIntent(BattleField& field, int slot) {
 }
 
 void IsolatedAgentRole::onDeath(BattleField& field) {
-    if (field.getDiscardPile()) field.getDiscardPile()->push_back(CardIdEnum::DIZZY);
+    field.discardStatus(CardIdEnum::DIZZY, 1);
 }
 
 std::string IsolatedAgentRole::getSpritePath() const {

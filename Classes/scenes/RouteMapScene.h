@@ -42,6 +42,7 @@ class RouteMapScene : public cocos2d::Scene {
     void openDeck(DeckActionEnum action, int page = 0);
     void openRest();
     void showBattleReward();
+    void chooseRelic();
     void chapterReward();
     void showPendingGate();
     void ending();

@@ -95,9 +95,9 @@ Scene* BattleScene::createScene(BattleChapterEnum chapter,
                                 const std::string& snapshot,
                                 std::function<void(const std::string&)> onStateChanged,
                                 int modules, int hotfixes,
-                                std::function<void()> onHotfix) {
+                                std::function<void()> onHotfix, RelicBag relics) {
     std::unique_ptr<BattleScene> scene(
-        new BattleScene(chapter, encounter, seed, deck, health, credits, role));
+        new BattleScene(chapter, encounter, seed, deck, health, credits, role, relics));
     scene->restoredSnapshot = snapshot;
     scene->onStateChanged = std::move(onStateChanged);
     scene->modules = modules;

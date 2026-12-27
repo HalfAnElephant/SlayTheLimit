@@ -139,6 +139,8 @@ list(APPEND GAME_SOURCE
      Classes/view/Opening.cpp
      Classes/view/MirrorChallenge.cpp
      Classes/view/SceneSwitch.cpp
+     Classes/view/DuoScene.cpp
+     Classes/view/Wiki.cpp
      Classes/save/SaveData.cpp
      Classes/storage/SaveStore.cpp
      )
@@ -226,6 +228,8 @@ list(APPEND GAME_HEADER
      Classes/components/HpBar.h
      Classes/components/ToolKits.h
      Classes/components/ConfirmDialog.h
+     Classes/core/Relic.h
+     Classes/view/Wiki.h
      Classes/save/SaveData.h
      Classes/storage/SaveStore.h
      Classes/contents/RouteMapContent.h

@@ -2,8 +2,7 @@
 
 #include "components/ToolKits.h"
 #include "network/Discovery.h"
-#include "scenes/BattleScene.h"
-#include "scenes/RouteMapScene.h"
+#include "view/SceneSwitch.h"
 #include "view/SharedGame.h"
 
 namespace {
@@ -21,8 +20,7 @@ int page = 0;
 constexpr int ROWS = 4;
 
 bool gameplay(Scene& scene) {
-    return dynamic_cast<RouteMapScene*>(&scene) || dynamic_cast<BattleScene*>(&scene) ||
-           scene.getName() == "mirrorChallenge";
+    return scene.getName() == "duo";
 }
 
 void syncDiscovery() {
@@ -47,7 +45,7 @@ void leave(Scene& scene) {
     room.leave();
     page = 0;
     if (auto badge = scene.getChildByName("lanStatus")) badge->removeFromParent();
-    if (gameplay(scene)) hide(scene);
+    if (gameplay(scene)) Director::getInstance()->replaceScene(SceneSwitch::createScene());
     else render(scene);
 }
 
@@ -57,7 +55,7 @@ void confirmLeave(Scene& scene, Node& layer) {
     overlay->setName("confirmLeave");
     auto panel = addPanel(*overlay, {960, 540}, {1060, 440});
     addHeading(*panel, room.isHost() ? "解散房间？" : "离开房间？", {530, 365});
-    addLabel(*panel, room.isHost() ? "队友将断开，你可以继续当前游戏。" : "本局进度由房主保存，你的单人存档不受影响。",
+    addLabel(*panel, room.isHost() ? "双人局将结束，单人存档不受影响。" : "退出后将腾出席位，单人存档不受影响。",
              32, {530, 231}, TEXT_COLOR, true);
     addButton(*panel, "确定", {738, 105}, {345, 94}, [&scene] { leave(scene); }, 34);
     auto cancel = [overlay] { overlay->removeFromParent(); };
@@ -104,7 +102,7 @@ void roomList(Scene& scene, Node& layer) {
         }, 34);
     }
     auto message = room.getMessage();
-    addLabel(*panel, message.empty() ? "只在可信网络合作。两人共同操作房主的旅程。" : message,
+    addLabel(*panel, message.empty() ? "同一局域网内合作。两人各自选角、持牌、出牌。" : message,
              28, {795, 153}, message.empty() ? SUBTLE : Color4B(157, 63, 31, 255), true);
     auto close = [&scene] { hide(scene); };
     addButton(*panel, "返回标题", {263, 78}, {330, 88}, close, 32, Style::BACK);
@@ -132,6 +130,7 @@ void hostPanel(Scene& scene, Node& layer) {
     seat(1040, connected || pending ? "ui/shard.png" : "ui/compass.png",
          pending ? "待确认  ·  " + room.getPeer() : connected ? "队友  ·  已连接" :
          phase == Phase::RECONNECTING ? "保留席位  ·  15 秒" : "等待队友  ·  1 / 2");
+    divider(*panel, {725, 384}, 1160);
     if (pending) {
         addLabel(*panel, "请和队友核对申请编号  " + std::to_string(room.getPairNumber()), 40,
                  {725, 329}, TEXT_COLOR, true);
@@ -147,25 +146,30 @@ void hostPanel(Scene& scene, Node& layer) {
         return;
     }
     const bool playing = gameplay(scene);
-    auto text = connected ? (playing ? "房间管理期间暂停共享，返回游戏后继续。" :
-        "选择旅程后，可以新开或继续存档，也可进入镜像回廊。") :
+    auto text = connected ? (playing ? "点击「返回游戏」，队友将自动回到当前画面。" :
+        "选择双人训练或远征，双方选角并准备后自动开战。") :
         directory.failed ? "房间发布失败，请检查本地网络权限后重新建房。" :
         "请队友在同一 Wi-Fi 下打开双人合作，按上方房间号加入。";
-    addLabel(*panel, text, 34, {725, 326}, TEXT_COLOR, true);
-    addLabel(*panel, room.getMessage().empty() ? "只有房主保存进度。请只同意认识的队友加入。" :
-             room.getMessage(), 29, {725, 243}, SUBTLE, true);
+    fittedLabel(*panel, text, 34, {725, 326}, {1280, 79});
+    fittedLabel(*panel, connected ? "房主操作左侧，队友操作右侧。各自出牌，双方结束回合后敌人行动。" :
+             room.getMessage().empty() ? "请只同意认识的队友加入。双人局不覆盖单人存档。" :
+             room.getMessage(), 29, {725, 243}, {1280, 80}, SUBTLE);
     auto back = [&scene] { hide(scene); };
     addButton(*panel, "解散房间", {285, 110}, {343, 98}, [&scene, &layer] { confirmLeave(scene, layer); },
               33, Style::BACK);
-    if (!playing) {
-        addButton(*panel, "双人训练", {725, 110}, {343, 98}, [&scene] {
-            if (auto training = BattleScene::createTraining()) {
+    if (connected && !playing) {
+        auto start = [&scene](bool training) {
+            if (room.getPhase() != Phase::PLAYING) return;
+            if (auto next = createDuoScene(training)) {
                 hide(scene);
-                Director::getInstance()->replaceScene(training);
+                Director::getInstance()->replaceScene(next);
             }
-        }, 33);
+        };
+        addButton(*panel, "双人训练", {725, 110}, {343, 98}, [start] { start(true); }, 33);
+        addButton(*panel, "双人远征", {1165, 110}, {343, 98}, [start] { start(false); }, 33, Style::PRIMARY);
+    } else {
+        addButton(*panel, playing ? "返回游戏" : "收起房间", {1165, 110}, {343, 98}, back, 33, Style::PRIMARY);
     }
-    addButton(*panel, playing ? "返回游戏" : "选择旅程", {1165, 110}, {343, 98}, back, 33, Style::PRIMARY);
     onEscape(layer, back);
 }
 
@@ -177,6 +181,10 @@ void render(Scene& scene) {
     directory = getDirectory();
     if (auto old = scene.getChildByName("lanLobby")) old->removeFromParent();
     auto layer = addOverlay(scene, shown == Phase::PLAYING && !room.isHost() ? 255 : 184);
+    if (!gameplay(scene) && (room.isHost() || shown != Phase::PLAYING)) {
+        addBackground(*layer, "cg/approaching-the-limit-tower.png");
+        layer->addChild(LayerGradient::create({8, 21, 48, 95}, {9, 22, 47, 154}));
+    }
     blockGameShortcuts(*layer);
     layer->setName("lanLobby");
     layer->setLocalZOrder(1000);
@@ -196,7 +204,7 @@ void render(Scene& scene) {
         addLabel(*panel, shown == Phase::PENDING ?
                  "等待房主确认  ·  申请编号  " + std::to_string(room.getPairNumber()) :
                  room.getMessage().empty() ? "正在连接房主" : room.getMessage(), 39, {645, 280}, ACCENT, true);
-        addLabel(*panel, "共享房主的游戏画面和进度，不会覆盖你的单人存档。", 30, {645, 199}, SUBTLE, true);
+        addLabel(*panel, "加入后等待房主选择训练或远征，你在右侧选角并准备。", 30, {645, 199}, SUBTLE, true);
         auto cancel = [&scene] { leave(scene); };
         addButton(*panel, "取消连接", {645, 90}, {396, 98}, cancel, 34, Style::BACK);
         onEscape(*layer, cancel);
@@ -239,15 +247,25 @@ void update(float) {
     const bool playing = gameplay(*scene);
     if (!room.isHost()) {
         if (badge) badge->removeFromParent();
+        if (auto guide = scene->getChildByName("lanGuide")) guide->removeFromParent();
         if (title) title->setTitleText("双人合作");
         return;
     }
     const std::string status = phase == Phase::PENDING ? "入房申请" :
         phase == Phase::PLAYING ? "房间 2/2" : phase == Phase::RECONNECTING ? "重连中" : "房间 1/2";
-    if (title) title->setTitleText(status);
+    if (title) title->setTitleText(phase == Phase::PLAYING ? "双人已连接 · 房间" : status);
+    auto guide = scene->getChildByName("lanGuide");
+    if (title && !visible && phase == Phase::PLAYING) {
+        if (!guide) {
+            guide = addPanel(*scene, {1450, 868}, {850, 104});
+            guide->setName("lanGuide");
+            addLabel(*guide, "点右上角房间，选择双人训练或双人远征", 29, {425, 52}, TEXT_COLOR, true);
+        }
+    } else if (guide) guide->removeFromParent();
     if (playing) {
+        if (!visible && phase != Phase::PLAYING) openLanLobby(*scene);
         if (!badge) {
-            badge = addButton(*scene, status, {575, 1042}, {210, 72}, [scene] {
+            badge = addButton(*scene, status, {170, 1028}, {210, 72}, [scene] {
                 if (!isPartnerInput()) openLanLobby(*scene);
             }, 28, Style::BACK);
             badge->setName("lanStatus");

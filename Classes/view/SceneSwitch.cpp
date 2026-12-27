@@ -6,6 +6,7 @@
 #include "components/AnimatedRoleSprite.h"
 #include "components/ConfirmDialog.h"
 #include "components/ToolKits.h"
+#include "view/Wiki.h"
 #include "scenes/RouteMapScene.h"
 #include "scenes/BattleScene.h"
 #include "storage/SaveStore.h"
@@ -249,14 +250,16 @@ void settings(Scene& scene) {
         addArt(*overlay, icons[i], {480, y}, {59, 59});
         addLabel(*overlay, tips[i], 30, {551, y}, TEXT_COLOR);
     }
+    divider(*overlay, {960, 598}, 985);
     sound::addControls(*overlay, 500);
+    wiki::addIntentToggle(*overlay, {1246, 336});
     auto defaults = UserDefault::getInstance();
     if (defaults) {
         const auto caption = [defaults] {
             return defaults->getBoolForKey("reduceMotion", false)
                 ? "减弱动态效果    开" : "减弱动态效果    关";
         };
-        auto toggle = addButton(*overlay, caption(), {960, 336}, {530, 82}, [] {});
+        auto toggle = addButton(*overlay, caption(), {699, 336}, {530, 82}, [] {});
         toggle->addClickEventListener([defaults, caption, toggle](Ref*) {
             defaults->setBoolForKey("reduceMotion", !defaults->getBoolForKey("reduceMotion", false));
             defaults->flush();
@@ -338,7 +341,7 @@ Scene* SceneSwitch::createScene(bool firstLaunch) {
             hint = "存档损坏，已保留原档，可新开旅程";
         }
         addPanel(*scene, {x, 566}, {610, 73});
-        addLabel(*scene, hint, 26, {x, 566}, saved ? TEXT_COLOR : Color4B(169,68,25,255), true);
+        fittedLabel(*scene, hint, 26, {x, 566}, {558, 52}, saved ? TEXT_COLOR : Color4B(169,68,25,255));
     }
     auto start = addButton(*scene, "新开旅程", {x, 361}, size, [scene] {
         if (!SaveStore::isSaved()) {
@@ -364,6 +367,9 @@ Scene* SceneSwitch::createScene(bool firstLaunch) {
     decorate(addButton(*scene, "退出游戏", {x, 139}, size, [] { Director::getInstance()->end(); },
                        32, ButtonStyleEnum::BACK), "ui/exit.png");
 #endif
+    auto book = addButton(*scene, "限界百科", {1340, 984}, {320, 96},
+              [scene, bag = data.relics] { wiki::open(*scene, bag); }, 34, ButtonStyleEnum::BACK);
+    addArt(*book, "ui/book.png", {44, 48}, {48, 48});
     auto prefs = UserDefault::getInstance();
     bool firstVisit = firstLaunch && !hosting && prefs && !prefs->getBoolForKey("openingSeen", false);
     if (firstVisit && status == SaveStatusEnum::MISSING) {

@@ -1,5 +1,7 @@
 ﻿#pragma once
 
+#include "core/Relic.h"
+
 #include "core/battle/BattleField.h"
 #include "core/roles/enemies/Enemy.h"
 #include "core/cards/Card.h"
@@ -69,8 +71,9 @@ class Battle {
      */
     Battle(EncounterIdEnum encounter, const std::vector<CardIdEnum>& deck,
            int startingHealth, std::uint32_t seed,
-           RoleIdEnum role = RoleIdEnum::CLAUDE);
+           RoleIdEnum role = RoleIdEnum::CLAUDE, RelicBag bag = {});
 
+    const RelicBag& getRelics() const { return relics; }
     Battle(Battle&&) = delete;  // field 指向本对象的弃牌堆和随机源。
     static std::vector<CardIdEnum> createStarterDeck();
     static std::vector<CardIdEnum> createStarterDeck(RoleIdEnum role);
@@ -155,7 +158,7 @@ class Battle {
         return static_cast<int>(discardPile.size());
     }
     bool isOver() const {
-        if (!getPlayer().isAlive()) {
+        if (isDefeated()) {
             return true;  // 玩家倒下，战斗立刻结束
         }
         // 胜负判定交给战场：爪牙不构成胜利条件，
@@ -184,6 +187,10 @@ class Battle {
      */
     bool tryPlayCard(std::size_t handIndex, int target = 0, int choice = -1);
     void endTurn();
+    Battle& addPartner(RoleIdEnum role, const std::vector<CardIdEnum>& deck,
+                       int health, std::uint32_t seed, RelicBag bag = {});
+    bool isReady() const { return ready; }
+    bool isDefeated() const;
     bool cardNeedsTarget(std::size_t index) const;
     std::string describeHandCard(std::size_t index, int target = 0) const;
     void applyModule(int count) {
@@ -229,6 +236,11 @@ class Battle {
     int getCardCost(std::size_t handIndex) const;
 
    private:
+    Battle(Battle& host, RoleIdEnum role, const std::vector<CardIdEnum>& deck,
+           int health, std::uint32_t seed, RelicBag bag);
+    void finishHand();
+    void resolveRound();
+    void rollEnemies();
     bool readSnapshot(const std::string& data);
     void startTurn();
     std::vector<std::string> log;
@@ -276,6 +288,7 @@ class Battle {
     std::unique_ptr<BaseRole> player = createRole(RoleIdEnum::CLAUDE);
     BasePlayerRole& playerRole = *player->asPlayer();
 
+    RelicBag relics;
     std::mt19937 randomEngine;
     const std::vector<CardIdEnum> runDeck;
     std::vector<CardIdEnum> drawPile;
@@ -291,5 +304,10 @@ class Battle {
     // 战场：敌人容器、站位、召唤都归它管。
     // 声明必须排在 randomEngine / discardPile 之后——它要拿这两者的引用。
     // 牌堆本身仍然归 Battle 所有，战场只借引用，不拥有。
-    BattleField field{playerRole, randomEngine, discardPile};
+    BattleField localField{playerRole, randomEngine, discardPile};
+    BattleField& field = localField;
+    // 房主拥有战场和队友。各自保留牌堆、职业资源、随机源和角色。
+    std::unique_ptr<Battle> partner;
+    Battle* host = nullptr;
+    bool ready = false;
 };

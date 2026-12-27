@@ -180,6 +180,7 @@ bool Battle::readSnapshot(const std::string& data) {
 }
 
 bool Battle::restore(const std::string& data) {
+    if (host || partner) return false;
     try {
         Battle candidate(RoleIdEnum::BIT_NIBBLER, {CardIdEnum::TOKEN_THROW}, 1, 0,
                          playerRole.getId());

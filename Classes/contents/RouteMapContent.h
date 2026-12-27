@@ -64,4 +64,4 @@ constexpr std::array EVENTS = {
     EventInfo{"余温", "熔炉即将停机。DeepSeek 想让最后一组实例继续计算，Claude 指了指快见底的额度表。",
               "backgrounds/compute-furnace.png", 2}};
 
-constexpr std::array SHOP_PRICES = {45, 60, 90, 30, 55};
+constexpr std::array SHOP_PRICES = {45, 60, 90, 30, 55, 80};
