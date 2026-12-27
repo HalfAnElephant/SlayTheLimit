@@ -94,7 +94,9 @@ jobs:
           test -x "$app/MacOS/SlayTheLimit"
           test -f "$app/Resources/hud/heart.png"
           test -f "$app/Resources/characters/DeepSeek/sheets/animations.plist"
-          test -s "$app/Resources/opening/letter.png"
+          test -s "$app/Resources/opening/page-0.webp"
+          test -s "$app/Resources/opening/reel-0.zip"
+          test -s "$app/Resources/opening/reel-17.zip"
           test -s "$app/Resources/audio/opening.mp3"
           test -s "$app/Resources/audio/hit.mp3"
 
@@ -120,7 +122,9 @@ jobs:
           test -d "$app/LaunchScreen.storyboardc"
           test -s "$app/ui/title.png"
           test -s "$app/opening/orrery.png"
-          test -s "$app/opening/letter.png"
+          test -s "$app/opening/page-0.webp"
+          test -s "$app/opening/reel-0.zip"
+          test -s "$app/opening/reel-17.zip"
           test -s "$app/audio/opening.mp3"
           test -s "$app/audio/hit.mp3"
 
@@ -142,7 +146,7 @@ jobs:
       - name: Verify ARM libraries and game assets
         run: |
           unzip -Z1 proj.android/app/build/outputs/apk/debug/*.apk > "$RUNNER_TEMP/assets.txt"
-          for file in lib/arm64-v8a/libMyGame.so lib/armeabi-v7a/libMyGame.so assets/opening/letter.png assets/audio/opening.mp3 assets/audio/hit.mp3; do
+          for file in lib/arm64-v8a/libMyGame.so lib/armeabi-v7a/libMyGame.so assets/opening/page-0.webp assets/opening/reel-0.zip assets/opening/reel-17.zip assets/audio/opening.mp3 assets/audio/hit.mp3; do
             grep -Fx "$file" "$RUNNER_TEMP/assets.txt"
           done
 

@@ -3,6 +3,7 @@ from pathlib import Path
 import re
 import subprocess
 from urllib.parse import unquote, urlsplit
+from zipfile import ZipFile
 
 
 # Match literals alongside comments so a URL or quoted delimiter stays intact.
@@ -56,6 +57,12 @@ for path in sorted(changed & tracked):
             destination = Path(path).parent / unquote(url.path)
             if not destination.exists():
                 errors.append(f"{path}: missing local Markdown link: {target}")
+
+for index in range(18):
+    path = f"Resources/opening/reel-{index}.zip"
+    with ZipFile(path) as reel:
+        if reel.namelist() != [f"{frame}.webp" for frame in range(72)] or reel.testzip():
+            errors.append(f"{path}: missing or corrupt film frames")
 
 if errors:
     raise SystemExit("\n".join(errors))
