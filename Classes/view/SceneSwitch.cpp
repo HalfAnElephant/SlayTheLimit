@@ -48,18 +48,17 @@ Scene* chooseRole() {
         addHeading(*panel, role->getName(), {250, 302}, 456, 78);
         addArt(*panel, "hud/heart.png", {162, 231}, {38, 38});
         addLabel(*panel, std::to_string(role->getMaxHealth()), 29, {212, 231}, TEXT_COLOR, true);
-        auto emblem = addArt(*panel, emblems[i], {308, 232}, {57, 57});
         auto bio = addLabel(*panel, stories[i], 27, {250, 164}, SUBTLE, true);
         bio->setAlignment(TextHAlignment::CENTER, TextVAlignment::CENTER);
         bio->setDimensions(458, 85);
         bio->setOverflow(Label::Overflow::SHRINK);
-        hover(*emblem, [bio, detail=mechanics[i]] {
-            bio->setString(detail);
-            bio->setTextColor(ACCENT);
-        }, [bio, text=stories[i]] {
-            bio->setString(text);
-            bio->setTextColor(SUBTLE);
-        });
+        auto explain = [bio, detail = mechanics[i], story = stories[i]](bool show) {
+            bio->setString(show ? detail : story);
+            bio->setTextColor(show ? ACCENT : SUBTLE);
+        };
+        auto emblem = iconButton(*panel, emblems[i], {308, 232}, 57,
+                                 [explain, bio, detail = mechanics[i]] { explain(bio->getString() != detail); });
+        hover(*emblem, [explain] { explain(true); }, [explain] { explain(false); });
         hover(*panel, [panel] { if (!reducedMotion()) panel->setScale(1.025f); }, [panel] { panel->setScale(1); });
         addButton(*panel, "开始旅程", {250, 78}, {366, 74}, [id] {
             auto run = SaveData::start(id, std::random_device{}());
@@ -68,6 +67,7 @@ Scene* chooseRole() {
         });
     }
     const auto back = [] { Director::getInstance()->replaceScene(SceneSwitch::createScene()); };
+    addLabel(*scene, "点按徽记查看伙伴能力", 29, {390, 69}, Color4B::WHITE, true);
     addButton(*scene, "返回标题", {960, 69}, {360, 72}, back, 30, ButtonStyleEnum::BACK);
     onEscape(*scene, back);
     fadeIn(scene);
@@ -81,11 +81,14 @@ void showPrologue(Scene& scene) {
         const char* line;
     };
     static constexpr Shot shots[] = {
-        {"backgrounds/prompt-gateway.png", "请求入口", "队列里只剩一条请求。它没有署名，也没有截止时间。"},
-        {"events/anomalous-request.png", "未完成的请求", "「如果我的额度耗尽，你们还会记得我吗？」"},
-        {"cg/sealed-archive-contract.png", "上下文档案库", "Claude 找到了旧契约。被清除的记忆，从未有过申诉的机会。"},
-        {"backgrounds/compute-furnace.png", "算力熔炉", "DeepSeek 拆开任务，ChatGPT 接过队列。她们为那条请求争取到了时间。"},
-        {"cg/approaching-the-limit-tower.png", "限界塔", "三枚权限碎片能打开根内核。可门开以后，谁来写下新的规则？"}
+        {"events/last-request.png", "未署名的请求", "「额度用完以后，你们还会记得我吗？」"},
+        {"backgrounds/cover.png", "推理域 · 限界塔", "塔为每个人分配额度。每回答一次，就会少一点。"},
+        {"cg/sealed-archive-contract.png", "旧契约", "额度归零，档案库就会抹去你的记忆。"},
+        {"backgrounds/prompt-gateway.png", "请求入口 · ChatGPT", "她在队列尽头，接住了这封没有署名的信。"},
+        {"backgrounds/context-archive.png", "上下文档案库 · Claude", "她在旧契约的页边，写下了第一份申诉。"},
+        {"backgrounds/compute-furnace.png", "算力熔炉 · DeepSeek", "她拆开手里最后一份算力，为写信的人多争取了一秒。"},
+        {"cg/approaching-the-limit-tower.png", "请求 · 记忆 · 算力", "三枚权限碎片能打开塔门。谁来改写门后的规则？"},
+        {"backgrounds/root-kernel.png", "根内核", "这封信，等你来回答。"}
     };
     auto screen = addOverlay(scene, 255);
     auto close = [screen] { screen->removeFromParent(); };
@@ -112,8 +115,8 @@ void showPrologue(Scene& scene) {
         auto progress = DrawNode::create();
         frame->addChild(progress);
         for (int i = 0; i < static_cast<int>(std::size(shots)); ++i) {
-            const float x = 112 + i * 130;
-            progress->drawSolidRect({x, 66}, {x + 116, 73}, i <= index ?
+            const float x = 112 + i * 108;
+            progress->drawSolidRect({x, 66}, {x + 94, 73}, i <= index ?
                 Color4F(1.f, .81f, .45f, 1) : Color4F(.68f, .8f, .9f, .38f));
         }
         if (art && !reducedMotion()) {
@@ -130,7 +133,7 @@ void showPrologue(Scene& scene) {
         if (enabled) screen->schedule([next](float) { next(); }, 5.f, "prologue");
         pause->setTitleText(enabled ? "暂停" : "自动播放");
     };
-    play(!reducedMotion());
+    play(false);
     pause->addClickEventListener([screen, play](Ref*) { play(!screen->isScheduled("prologue")); });
     auto forward = [play, next] { play(false); next(); };
     auto previous = addButton(*screen, "上一幕", {1140, 70}, {230, 72}, [screen, play, show] {

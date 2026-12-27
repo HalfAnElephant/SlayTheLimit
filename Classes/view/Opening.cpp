@@ -151,6 +151,8 @@ private:
             prefs->flush();
         }
         sound::playMusic(sound::MusicEnum::TITLE);
+        stage->removeAllChildren();
+        Director::getInstance()->getTextureCache()->removeUnusedTextures();
         removeFromParent();
     }
 
@@ -192,6 +194,14 @@ private:
         }
         caption = addArt(*stage, shot.caption, {}, {1920, 1080});
         if (caption) caption->setScale(CC_CONTENT_SCALE_FACTOR());
+        // 只预读下一幕，避免把整段影片的高清背景都留在手机显存中。
+        auto cache = Director::getInstance()->getTextureCache();
+        if (index) cache->removeUnusedTextures();
+        if (index + 1 < static_cast<int>(std::size(SHOTS))) {
+            const auto& next = SHOTS[index + 1];
+            cache->addImageAsync(next.image, nullptr);
+            if (next.caption) cache->addImageAsync(next.caption, nullptr);
+        }
     }
 
     void drawShot() {

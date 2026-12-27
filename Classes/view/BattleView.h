@@ -271,9 +271,18 @@ class BattleView : public cocos2d::Node {
         tooltip->setAlignment(TextHAlignment::CENTER,TextVAlignment::CENTER);
         dismissHint();
 
+        auto explainStat = [this](ui::Button* icon, const std::string& text, Vec2 center) {
+            describe(icon, [text] { return text; }, center);
+            icon->addClickEventListener([this, icon, text, center](Ref*) {
+                if (!idle() || pendingCard >= 0) return;
+                sound::play(sound::EffectEnum::TAP);
+                hint(icon, text, center);
+                hideTouchHint();
+            });
+        };
         auto orb=TOOLKITS::iconButton(*this,"hud/battle/energy.png",{174,281},176,{});
         energy=BATTLE_HUD::number(*orb,"",38,{88,89},{236,255,255,255});
-        describe(orb, []{return "算力\n用于打出指令，每回合重新补充。";}, {302,535});
+        explainStat(orb, "算力\n用于打出指令，每回合重新补充。", {302,535});
 
         endTurnButton=EndTurnButton::create([this,&battle] {
             if (pendingCard >= 0) cancelSelection(battle);
@@ -318,8 +327,8 @@ class BattleView : public cocos2d::Node {
         if (modules>0) {
             auto module=TOOLKITS::iconButton(*this,"hud/module.png",{60,height-127},86,{});
             BATTLE_HUD::number(*module,std::to_string(modules),21,{70,16});
-            describe(module,[modules] { return "缓存模块\n每场战斗开始时获得 "+
-                std::to_string(3*modules)+" 缓存。"; },{340,height-190});
+            explainStat(module, "缓存模块\n每场战斗开始时获得 " +
+                        std::to_string(3 * modules) + " 缓存。", {340,height-190});
         }
         auto deck=TOOLKITS::iconButton(*this,"hud/battle/draw.png",{width-163,height-36},62,
             [this,&battle]{showPile(battle,battle.getRunDeck(),"旅程牌组",false);});

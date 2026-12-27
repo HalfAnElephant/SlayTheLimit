@@ -196,7 +196,11 @@ bool RouteMapScene::init() {
     bag->setContentSize(badge->getContentSize());
     bag->setPosition({144, 66});
     badge->addChild(bag);
-    bag->addClickEventListener([this](Ref*) { if (!modal) openDeck(DeckActionEnum::VIEW); });
+    bag->addClickEventListener([this](Ref*) {
+        if (modal) return;
+        sound::play(sound::EffectEnum::PAPER);
+        openDeck(DeckActionEnum::VIEW);
+    });
     auto bagHint = addPanel(*badge, {237, 187}, {472, 92});
     addLabel(*bagHint, "缓存模块  ·  热修复  ·  权限碎片", 25, {236, 46}, TEXT_COLOR, true);
     bagHint->setVisible(false);
@@ -923,7 +927,9 @@ void RouteMapScene::showStory(const std::string& title, const char* art,
     onAdvance(*overlay, advance);
     addButton(*overlay, page + 1 == static_cast<int>(beats.size()) ? "继续" : "下一幕",
               {1320, 66}, {430, 74}, advance, 30);
+#ifndef CC_PLATFORM_MOBILE
     addLabel(*overlay, "空格继续", 25, {960, 66}, {206, 219, 230, 255}, true);
+#endif
     addButton(*overlay, "跳过演出", {600, 66}, {430, 74}, skip, 28, ButtonStyleEnum::BACK);
     onEscape(*overlay, skip);
 }
