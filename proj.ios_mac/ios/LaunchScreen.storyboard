@@ -21,16 +21,23 @@
                         <rect key="frame" x="0.0" y="0.0" width="812" height="375"/>
                         <autoresizingMask key="autoresizingMask" widthSizable="YES" heightSizable="YES"/>
                         <subviews>
-                            <imageView opaque="NO" clipsSubviews="YES" multipleTouchEnabled="YES" contentMode="scaleAspectFill" insetsLayoutMarginsFromSafeArea="NO" image="LaunchScreenBackground.png" translatesAutoresizingMaskIntoConstraints="NO" id="YCC-wj-Gww" userLabel="Background">
+                            <imageView opaque="NO" userInteractionEnabled="NO" alpha="0.36" contentMode="scaleAspectFit" image="opening/orrery.png" translatesAutoresizingMaskIntoConstraints="NO" id="YCC-wj-Gww" userLabel="Orrery">
                                 <rect key="frame" x="0.0" y="0.0" width="812" height="375"/>
                             </imageView>
+                            <imageView opaque="NO" userInteractionEnabled="NO" contentMode="scaleAspectFit" image="ui/title.png" translatesAutoresizingMaskIntoConstraints="NO" id="XxS-YQ-Knt" userLabel="Slay The Limit">
+                                <rect key="frame" x="0.0" y="82.5" width="812" height="210"/>
+                            </imageView>
                         </subviews>
-                        <color key="backgroundColor" red="1" green="1" blue="1" alpha="1" colorSpace="custom" customColorSpace="sRGB"/>
+                        <color key="backgroundColor" red="0.024" green="0.043" blue="0.102" alpha="1" colorSpace="custom" customColorSpace="sRGB"/>
                         <constraints>
                             <constraint firstAttribute="bottom" secondItem="YCC-wj-Gww" secondAttribute="bottom" id="Naz-ae-jWI"/>
                             <constraint firstAttribute="trailing" secondItem="YCC-wj-Gww" secondAttribute="trailing" id="myj-85-hk9"/>
                             <constraint firstItem="YCC-wj-Gww" firstAttribute="leading" secondItem="Ze5-6b-2t3" secondAttribute="leading" id="qOq-Cg-doS"/>
                             <constraint firstItem="YCC-wj-Gww" firstAttribute="top" secondItem="Ze5-6b-2t3" secondAttribute="top" id="xL7-Fo-4bl"/>
+                            <constraint firstItem="XxS-YQ-Knt" firstAttribute="centerX" secondItem="Ze5-6b-2t3" secondAttribute="centerX" id="YYj-8u-ndF"/>
+                            <constraint firstItem="XxS-YQ-Knt" firstAttribute="centerY" secondItem="Ze5-6b-2t3" secondAttribute="centerY" id="ezs-yJ-L2j"/>
+                            <constraint firstItem="XxS-YQ-Knt" firstAttribute="width" secondItem="Ze5-6b-2t3" secondAttribute="width" id="b6R-vb-va1"/>
+                            <constraint firstItem="XxS-YQ-Knt" firstAttribute="height" secondItem="Ze5-6b-2t3" secondAttribute="height" multiplier="0.56" id="WNf-9S-jvB"/>
                         </constraints>
                     </view>
                 </viewController>
@@ -40,6 +47,7 @@
         </scene>
     </scenes>
     <resources>
-        <image name="LaunchScreenBackground.png" width="2208" height="1242"/>
+        <image name="opening/orrery.png" width="1152" height="1152"/>
+        <image name="ui/title.png" width="960" height="640"/>
     </resources>
 </document>
