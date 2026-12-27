@@ -47,7 +47,7 @@ const BuffInfo BUFF_TABLE[] = {
      BuffTimingEnum::TURN_END, false, false},
     // 人工制品：不是负面状态，也不按回合衰减，只在「被上 debuff」时消耗一层。
     // 拦截逻辑写在 BaseRole::addBuff 里，所以这里没有 trigger。
-    {BuffTypeEnum::ARTIFACT, "人工制品", "抵消下一次施加在自己身上的负面状态",
+    {BuffTypeEnum::ARTIFACT, "人工制品", "抵消下一次负面状态",
      BuffTimingEnum::PASSIVE, false, false},
     // 紧缠：和缩小一样绑定施加者，但它是「每回合结束时掉血」，
     // 所以 timing 是 TURN_END、decays 为 false——它不随时间掉层，只跟施加者死活走。

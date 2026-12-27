@@ -30,6 +30,10 @@ inline void runBattleCases() {
         const auto combo = construct.intentHint(0);
         battleCheck(combo.find("攻击 13 点") != std::string::npos && combo.find("力量 2 层") != std::string::npos,
                     "attack and buff include strength and incoming vulnerability");
+        Battle vine(RoleIdEnum::THROTTLE_VINE);
+        vine.endTurn();
+        battleCheck(vine.intentHint(0).starts_with("攻击 8 点  ·  施加缠结 1 层\n"),
+                    "attack and debuff share a headline above the explanation");
         Battle guard(RoleIdEnum::THROTTLE_ENFORCER);
         guard.getPlayer().addBuff(BuffTypeEnum::ARTIFACT, 1);
         const auto debuff = guard.intentHint(0);
@@ -39,7 +43,7 @@ inline void runBattleCases() {
         Battle raptor(RoleIdEnum::PATROL_RAPTOR);
         raptor.endTurn();
         const auto multi = raptor.intentHint(0);
-        battleCheck(multi.find("4×3") != std::string::npos && multi.find("共 12 点") != std::string::npos,
+        battleCheck(multi.find("4×3") != std::string::npos && multi.find("\n共 12 点") != std::string::npos,
                     "show each hit and the damage total");
     }
     runCardCases();

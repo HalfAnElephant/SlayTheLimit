@@ -126,8 +126,14 @@ std::string Battle::intentHint(int index) const {
     const auto intent = previewIntent(index);
     const auto kind = intent.getKind();
     auto text = describeIntent(index);
+    if (kind == Kind::ATTACK_AND_BUFF || kind == Kind::ATTACK_AND_DEBUFF) {
+        const auto& info = getBuffInfo(intent.getBuffType());
+        text = "攻击 " + std::to_string(intent.getValue()) + " 点  ·  " +
+            (kind == Kind::ATTACK_AND_BUFF ? "获得" : "施加") + info.name + " " +
+            std::to_string(intent.getStatusStacks()) + " 层";
+    }
     if (intent.getHits() > 1)
-        text += "（共 " + std::to_string(intent.getHits() * intent.getValue()) + " 点，逐段结算）";
+        text += "\n共 " + std::to_string(intent.getHits() * intent.getValue()) + " 点，逐段结算";
     if (kind == Kind::BUFF || kind == Kind::ATTACK_AND_BUFF ||
         kind == Kind::ATTACK_AND_DEBUFF || kind == Kind::ADD_CARD_AND_BUFF) {
         const auto& info = getBuffInfo(intent.getBuffType());
