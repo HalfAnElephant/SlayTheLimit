@@ -6,6 +6,7 @@
 MemoryJudgeRole::MemoryJudgeRole(int maxHealth)
     : Enemy(RoleIdEnum::MEMORY_JUDGE, "记忆审判官", maxHealth) {}
 
+// 先用 baseCard 归一化编号，再与上次记录比较。若先覆盖 previousCard，每张牌都会被误判为重复。
 void MemoryJudgeRole::rollIntent(BattleField& field, int slot) {
     ++phaseTurn;
     const int beat = (phaseTurn - 1) % 3;

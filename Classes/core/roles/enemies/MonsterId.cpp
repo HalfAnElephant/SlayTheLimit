@@ -1,4 +1,5 @@
 ﻿// Classes/core/roles/enemies/MonsterId.cpp
+// 编号与显示资料集中映射。改名只涉及描述内容，改变编号则还要检查遭遇表和旧存档中的引用。
 #include "core/roles/enemies/MonsterId.h"
 
 #include <stdexcept>

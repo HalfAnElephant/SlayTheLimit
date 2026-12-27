@@ -4,6 +4,7 @@
 ScraperCrossbowRole::ScraperCrossbowRole(int maxHealth)
     : Enemy(RoleIdEnum::SCRAPER_CROSSBOW, "抓取弩手", maxHealth) {}
 
+// defend 需要真实 slot。写死第一个位置会在单敌测试中看似正确，却可能在多敌遭遇中替别的单位加格挡。
 void ScraperCrossbowRole::rollIntent(BattleField& field, int slot) {
     // 装填 ↔ 射击！ 交替，第 1 回合是装填。
     if ((field.turn - 1) % 2 == 0) {

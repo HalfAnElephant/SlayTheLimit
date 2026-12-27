@@ -6,6 +6,7 @@ KinPriestRole::KinPriestRole(int maxHealth)
     // 没有常驻被动：它的强度全在四回合循环和两个信徒身上。
 }
 
+// 攻击附带的状态用 BuffTypeEnum 区分，避免按伤害数值猜测附加效果。调整伤害时状态种类仍保持不变。
 void KinPriestRole::rollIntent(BattleField& field, int) {
     // 站位对它没影响，第二个参数直接丢掉。
     // 四回合循环，turn 从 1 开始，所以先减 1 再取模。

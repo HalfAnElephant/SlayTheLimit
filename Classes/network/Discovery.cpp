@@ -1,4 +1,5 @@
 ﻿#include "network/Discovery.h"
+// 互斥锁保护共享目录，轮次号过滤上一轮迟到的回调。即使回调按顺序拿到锁，旧请求也可能比新请求更晚完成，所以两种检查各有作用。
 
 #include <algorithm>
 #include <mutex>

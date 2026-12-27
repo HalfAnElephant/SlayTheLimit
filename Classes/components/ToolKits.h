@@ -1,4 +1,5 @@
 ﻿#pragma once
+// 通用控件创建函数用命名空间分组，调用者无需构造工具对象。传入父节点可以明确节点挂到何处，资源路径的大小写要与打包文件一致。
 
 #include "cocos2d.h"
 #include "HoverListener.h"
@@ -31,6 +32,7 @@ inline const Color4B ACCENT(8, 106, 105, 255);
 inline constexpr float TOPBAR_INSET = 32.0f;
 inline constexpr float TOPBAR_STAT_GAP = 40.0f;
 
+// 按用途选择外观，统一调整主题时可保留各场景的点击行为。
 enum class ButtonStyleEnum { ACTION, BACK, PRIMARY };
 
 // 素材切片以像素标注，Cocos 的纹理坐标使用点。先还原像素比例，再按目标尺寸缩放边框。

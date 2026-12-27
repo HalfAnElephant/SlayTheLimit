@@ -1,4 +1,5 @@
 ﻿#include "core/route/RouteMap.h"
+// 读路线时要区分房间存在与两个房间相连。前者看房间种类，后者还需检查上一层的出口位，不能仅凭相邻列判断可走。
 
 #include <algorithm>
 #include <cassert>

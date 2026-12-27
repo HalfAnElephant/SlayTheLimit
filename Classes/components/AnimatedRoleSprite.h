@@ -6,8 +6,11 @@
 
 class HpBar;
 
+// 角色动画需要直接更换精灵帧并参与位置、缩放和层级计算，所以公有派生自 Sprite。角色规则仍由 BaseRole 管理。
+// 播放模式区分持续循环和一次性动作。攻击结束回待机属于表现层，动画回调不应再次结算已经发生的伤害。
 class AnimatedRoleSprite : public cocos2d::Sprite {
    public:
+    // 播放完停住和播放完回待机都是单次播放，仅用一个循环开关无法表达差别。
     enum class PlaybackModeEnum { ONCE, LOOP, ONCE_THEN_IDLE };
 
     // 优先循环播放待机动画，其次尝试静态立绘。两者均不可用时返回 nullptr。

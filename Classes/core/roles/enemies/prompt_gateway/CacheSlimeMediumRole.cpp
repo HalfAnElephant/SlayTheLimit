@@ -4,6 +4,7 @@
 CacheSlimeMediumRole::CacheSlimeMediumRole(int maxHealth)
     : Enemy(RoleIdEnum::CACHE_SLIME_M, "缓存黏体·中", maxHealth) {}
 
+// 把首回合映射到余数 0，可以直接判断本轮是否塞牌。没有独立历史时无需为每只怪再存一份奇偶标记。
 void CacheSlimeMediumRole::rollIntent(BattleField& field, int) {
     // 「黏糊射击 → 团块射击」交替，第 1 回合是黏糊射击。
     // turn 从 1 开始，所以减 1 之后偶数回合（turn 1、3、5…）都是黏糊射击。

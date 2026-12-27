@@ -10,14 +10,18 @@
 #include <memory>
 #include <string>
 
+// 一张手牌需要按钮的触摸、禁用和点击行为，公有继承 ui::Button 使通用控件逻辑可以直接使用它。
+// 牌面内容属于显示，是否有足够费用仍需战斗层判断。即使按钮暂时可点，结算前状态也可能改变。
 class CardButton : public cocos2d::ui::Button {
    public:
+    // static 让所有牌共用尺寸，const 禁止改写，inline 允许多个翻译单元包含这份类内定义。
     inline static const cocos2d::Size CARD_SIZE{196.0f, 282.0f};
 
     static CardButton* create(
         const Card& card, bool playable, std::size_t handIndex,
         const std::function<void(std::size_t, CardTypeEnum)>& onCardClicked,
         int currentCost = -999, const std::string& description = {}) {
+        // 初始化成功前由局部智能指针负责释放，init 失败直接返回也不会遗失对象。
         std::unique_ptr<CardButton> button(new CardButton);
         if (!button->init()) return nullptr;
         button->ignoreContentAdaptWithSize(false);
@@ -36,6 +40,7 @@ class CardButton : public cocos2d::ui::Button {
                 sound::play(sound::EffectEnum::PAPER);
                 onCardClicked(handIndex, type);
             }
+        // 预览回调会晚于 create 执行。按引用捕获的 card 必须比回调活得久，const 引用本身无法保证这一点。
         }, [owner, &card, currentCost, description] {
             auto scene = owner->getScene();
             if (!scene || scene->getChildByName("cardPreview")) return;
@@ -54,6 +59,7 @@ class CardButton : public cocos2d::ui::Button {
             TOOLKITS::blockGameShortcuts(*layer);
             TOOLKITS::onEscape(*layer, close);
         });
+        // 登记到自动释放池后用 release 交出所有权。若只返回 get()，局部智能指针析构时就会提前删除按钮。
         button->autorelease();
         return button.release();
     }

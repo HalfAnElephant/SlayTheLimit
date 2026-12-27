@@ -1,4 +1,5 @@
 ﻿#include "storage/SaveStore.h"
+// isSaved 检查键里有没有内容，status 还会调用解析器。读取失败时区分存储不可用和数据损坏，避免误删本来仍能恢复的进度。
 
 #include "cocos2d.h"
 

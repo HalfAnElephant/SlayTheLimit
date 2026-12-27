@@ -28,10 +28,12 @@
 
 @class RootViewController;
 
+// NSObject 提供对象基础行为，UIApplicationDelegate 协议声明应用级回调。应用启动与单个窗口的连接分开处理，避免把窗口重建当成进程重启。
 @interface AppController : NSObject <UIApplicationDelegate>
 @property(nonatomic, strong) RootViewController* viewController;
 @end
 
+// 采用 UIWindowSceneDelegate 协议接收窗口场景事件。这里的 scene 属于 iOS 窗口系统，窗口内仍可切换多个 Cocos 游戏场景。
 @interface GameSceneDelegate : NSObject <UIWindowSceneDelegate>
 @property(nonatomic, strong) UIWindow* window;
 @end

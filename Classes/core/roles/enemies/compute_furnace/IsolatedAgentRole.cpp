@@ -4,6 +4,7 @@
 IsolatedAgentRole::IsolatedAgentRole(int maxHealth)
     : Enemy(RoleIdEnum::ISOLATED_AGENT, "孤立代理", maxHealth) {}
 
+// getDiscardPile 返回可空指针。先检查再写入，战场没有绑定弃牌堆时也能处理死亡。
 void IsolatedAgentRole::rollIntent(BattleField& field, int slot) {
     ++phaseTurn;
     setIntent(Intent::attack(ATTACK));

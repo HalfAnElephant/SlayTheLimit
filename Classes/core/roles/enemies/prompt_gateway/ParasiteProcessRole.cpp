@@ -11,6 +11,7 @@ ParasiteProcessRole::ParasiteProcessRole(int maxHealth)
     setDeathSummon(MonsterIdEnum::WRIGGLER_PROCESS);
 }
 
+// 奇偶判断只管当前行动。亡语交给战场处理，避免在遍历敌人执行攻击的中途直接扩充站位列表。
 void ParasiteProcessRole::rollIntent(BattleField& field, int) {
     // 参数 slot 用不上：它是单挑精英，不看站位。
 

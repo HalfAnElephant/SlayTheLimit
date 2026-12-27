@@ -4,6 +4,7 @@
 ContextDevourerRole::ContextDevourerRole(int maxHealth)
     : Enemy(RoleIdEnum::CONTEXT_DEVOURER, "上下文吞噬者", maxHealth) {}
 
+// DISCARD_TOP 表示计划影响的张数。等意图执行时才知道实际剩余多少牌，预告阶段无需持有牌堆迭代器。
 void ContextDevourerRole::rollIntent(BattleField& field, int slot) {
     ++phaseTurn;
     const int beat = (phaseTurn - 1) % 3;

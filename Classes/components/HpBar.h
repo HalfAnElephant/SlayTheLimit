@@ -5,6 +5,8 @@
 #include <memory>
 #include <string>
 
+// 血条由多个可视部分组成，继承 Node 后能统一移动和挂接。它接收显示值，实际扣血仍由角色规则处理。
+// 把显示更新和扣血分开，可以按动画进度逐次改变血条，同时保留战斗已经算出的最终结果。
 class HpBar : public cocos2d::Node {
    public:
     static HpBar* create(int maxHealth, int currentHealth) {

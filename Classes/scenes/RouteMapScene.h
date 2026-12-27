@@ -14,6 +14,8 @@ class ScrollView;
 }
 class RouteTopbar;
 
+// 一次旅程要跨越多个房间，Scene 提供节点树与事件生命周期。地图拓扑和遭遇抽取交给独立规则对象，场景负责把结果显示出来。
+// 查看、删除、升级都涉及选牌，用枚举区分模式可以避免多个布尔标记同时为真。只有确认具体操作后才应更新旅程数据。
 class RouteMapScene : public cocos2d::Scene {
    public:
     CREATE_FUNC(RouteMapScene);
@@ -25,6 +27,7 @@ class RouteMapScene : public cocos2d::Scene {
    private:
     using RoomOption = std::pair<std::string, std::function<void()>>;
     using Kind = RoomKindEnum;
+    // 查看模式不会消费卡牌，删除和升级要走各自的确认路径。一个模式值即可明确本次选择的含义。
     enum class DeckActionEnum { VIEW, REMOVE, UPGRADE };
 
     void buildMap();

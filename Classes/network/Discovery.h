@@ -5,8 +5,10 @@
 #include <vector>
 
 namespace lan {
+// 浏览、发布和停止共用一个模式参数，调用时必须明确选择当前操作。
 enum class DiscoveryEnum { STOP, BROWSE, PUBLISH };
 
+// 同时返回房间列表与失败标记，区分附近无人开房和发现服务不可用。按值交给界面，平台下一次回调不会直接改写这一份列表。
 struct Directory {
     std::vector<RoomInfo> rooms;
     bool failed = false;

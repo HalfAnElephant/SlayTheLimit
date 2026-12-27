@@ -33,6 +33,7 @@ import android.window.OnBackInvokedDispatcher;
 
 import org.cocos2dx.lib.Cocos2dxActivity;
 
+// 继承 Cocos2dxActivity 复用引擎已经实现的窗口与渲染生命周期。重写回调时保留父类初始化，平台功能才能依托有效的 Activity 工作。
 public class AppActivity extends Cocos2dxActivity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {

@@ -10,6 +10,7 @@ LegacyColossusRole::LegacyColossusRole(int maxHealth)
     // 构造时挂一个 0 层的 buff 没有意义——0 层的 buff 会被 decayBuffs 回收。
 }
 
+// 沉睡也是明确的 Intent，界面可以预告敌人本轮不攻击。若直接跳过设置，可能保留旧意图或缺少说明。
 void LegacyColossusRole::rollIntent(BattleField& field, int) {
     // 新回合，缓慢从 0 重新累计。
     //

@@ -9,6 +9,7 @@ PatrolRaptorRole::PatrolRaptorRole(int maxHealth)
     addBuff(BuffTypeEnum::TERRITORIAL, TERRITORIAL_STACKS);
 }
 
+// 用 attackMulti 保留每段伤害和段数。测试应同时核对这两个值，光看总伤害无法区分单击和连击。
 void PatrolRaptorRole::rollIntent(BattleField& field, int) {
     // 飞扑 ↔ 啄击 交替，第 1 回合是飞扑。
     if ((field.turn - 1) % 2 == 0) {

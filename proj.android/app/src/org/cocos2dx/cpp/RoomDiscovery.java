@@ -14,6 +14,8 @@ import java.net.InetAddress;
 import java.util.ArrayDeque;
 import java.util.HashMap;
 
+// Android 允许同一对象实现发现与注册两个监听接口，让系统在不同操作完成时回调对应方法。final 限制继续派生，接口分派仍然有效。
+// 平台对象负责把服务变更传回共享层，异步结果需要与发起操作时的发现轮次对应。
 public final class RoomDiscovery implements NsdManager.DiscoveryListener, NsdManager.RegistrationListener {
     private static final String TYPE = "_slaylimit._tcp";
     private static final Handler MAIN = new Handler(Looper.getMainLooper());

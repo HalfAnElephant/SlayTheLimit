@@ -1,4 +1,5 @@
 ﻿#pragma once
+// 章节用例把怪物编号和实际行为联系起来。固定输入后再比较意图与阶段，有助于区分工厂选错类型和具体招式实现错误。
 
 #include "core/battle/Battle.h"
 

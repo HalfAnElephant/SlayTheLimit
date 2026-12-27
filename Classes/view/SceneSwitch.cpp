@@ -75,6 +75,7 @@ Scene* chooseRole() {
 }
 
 void showPrologue(Scene& scene) {
+    // 图像、标题与台词属于同一幕，合并成一条记录能避免多组数组下标错位。const char* 可借用字符串字面量，禁止经该指针改写文字。
     struct Shot {
         const char* image;
         const char* title;
@@ -153,6 +154,7 @@ void showPrologue(Scene& scene) {
 }
 
 void showTutorial(Scene& scene, int step = 0) {
+    // 把问题、选项和提示放进一条记录，切换题目时整组读取。局部类型仅描述这段教学，无需暴露给战斗规则。
     struct Lesson {
         const char* icon;
         const char* question;

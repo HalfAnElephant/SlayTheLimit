@@ -4,6 +4,7 @@
 MiniAgentRole::MiniAgentRole(int maxHealth)
     : Enemy(RoleIdEnum::MINI_AGENT, "小型代理", maxHealth) {}
 
+// 出招固定仍递增 phaseTurn。这个值参与存档往返，不能仅凭当前招式没有分支就认为计数无用。
 void MiniAgentRole::rollIntent(BattleField& field, int slot) {
     ++phaseTurn;
     setIntent(Intent::attack(ATTACK));

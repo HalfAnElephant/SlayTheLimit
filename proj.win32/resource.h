@@ -21,6 +21,7 @@
  OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
  THE SOFTWARE.
  ****************************************************************************/
+// 资源编译器和程序通过同一批整数编号引用资源。编号是二者之间的约定，调整时需要一起核对资源脚本。
 
 //{{NO_DEPENDENCIES}}
 // 由 Microsoft Visual C++ 生成的头文件。

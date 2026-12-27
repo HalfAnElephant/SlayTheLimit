@@ -18,6 +18,7 @@ class BaseRole;
  *    3. 如果它有主动效果，在 Buff::trigger 的 switch 里加一个 case。
  *  查询式的 buff（易伤、力量这种）不需要第 3 步，BaseRole 会直接读层数。
  */
+// 状态种类决定具体规则，层数另存于实例。强类型枚举防止误把层数作为状态编号。
 enum class BuffTypeEnum {
     VULNERABLE,  // 易伤：受到伤害 +50%，层数只延长持续时间
     WEAK,        // 虚弱：造成伤害 -25%，层数只延长持续时间
@@ -46,12 +47,14 @@ enum class BuffTypeEnum {
  *    - TURN_START 轮到我了要主动做点什么（扣血），必须有人来调它；
  *    - TURN_END   我的回合结束时做点什么（涨力量），同样得有人来调。
  */
+// 触发时机与状态种类分开，同一时机可以处理多种状态，无需让回合调度逐个认识它们。
 enum class BuffTimingEnum {
     PASSIVE,     // 持续有效，靠查询生效：易伤、虚弱、力量、敏捷、荆棘、缩小
     TURN_START,  // 自己回合开始时主动结算：中毒
     TURN_END,    // 自己回合结束时主动结算：领地意识
 };
 
+// 同种状态共用的说明数据独立于每个角色的层数。查表可以复用名称等信息，新增实例无需复制整份说明。
 /** @brief 一种 buff 的静态描述，运行时只读。
  *
  *  和 Buff 分开存放的原因：Buff 是「挂在某个角色身上的一份状态」，
@@ -88,6 +91,9 @@ const BuffInfo& getBuffInfo(BuffTypeEnum type);
  */
 bool isDebuffBuff(BuffTypeEnum type);
 
+// 同一状态在不同角色身上有各自的层数和时机，角色因此持有一组 Buff。按类型选择效果，增加简单状态无需新增派生类。
+// source 允许为空，用来追溯施加者。它不拥有角色，使用前要保证来源仍然有效。快照恢复还需重新建立这种关系。
+// 把内部状态留在 private，普通调用者按规则触发或调整层数，友元 Battle 可读取恢复所需的细节。
 /** @brief 挂在角色身上的一份 buff：种类 + 剩余层数。
  *
  *  层数同时承担两个含义，这是本系统最重要的约定：

@@ -2,6 +2,8 @@
 
 #include "components/ToolKits.h"
 
+// 结束回合是一项按钮操作，复用 ui::Button 的事件分发与可用状态。按钮只表达请求，回合推进与敌人行动由 Battle 管理。
+// 这样播放动画时能单独限制交互，无需把控件状态写进战斗存档。
 class EndTurnButton : public cocos2d::ui::Button {
    public:
     static EndTurnButton* create(const std::function<void()>& onClick) {

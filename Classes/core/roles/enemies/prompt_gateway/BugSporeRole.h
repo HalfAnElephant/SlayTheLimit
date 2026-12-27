@@ -6,6 +6,9 @@
 
 #include "core/roles/enemies/Enemy.h"
 
+// 首回合有随机分支，后续选招还参考历史，单靠回合号不能复原。
+// 公有继承 Enemy，战场通过 Enemy& 调用 rollIntent 就能选择本类策略。final 限制继续派生，仍保留虚函数分派。
+// getAIState() const 只导出决策所需的历史。restoreAIState 接收只读数据，校验后写回本体，因此恢复函数不能加尾部 const。
 /** @brief 1161 缺陷孢子（Bug Spore）。
  *
  *  三招的随机池，每招都有使用限制：
@@ -30,8 +33,10 @@ class BugSporeRole final : public Enemy {
     static constexpr int FRAIL_COOLDOWN = 2;           // 脆弱孢子冷却
     static constexpr int VULNERABLE_COOLDOWN = 3;      // 易伤孢子冷却
 
+    // explicit 防止生命值整数被隐式当成一只怪物。直接构造仍可使用工厂掷出的生命值。
     explicit BugSporeRole(int maxHealth = MIN_MAX_HEALTH);
 
+    // override 检查参数和限定符。即使某招用不到站位，也要保留 int 参数，才能经基类接口调用。
     void rollIntent(BattleField& field, int slot) override;
 
     std::string getSpritePath() const override;
@@ -46,8 +51,10 @@ class BugSporeRole final : public Enemy {
         return true;
     }
 
+   // lastVulnerableTurn、lastFrailTurn、lastWasSmash 随个体变化。放在 private 中，外部不能绕过选招和读档逻辑直接改写历史。
    private:
     // 三个招式的编号，用来在「当前可用」的列表里挑一个。
+    // 招式记录只在该怪物内部解释，限制作用域可避免其他敌人的同名动作被误用。
     enum class MoveEnum { VULNERABLE_SPORES, FRAIL_SPORES, SMASH };
 
     // 出招，并顺手记下冷却所需的回合数。

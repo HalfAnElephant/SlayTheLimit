@@ -17,6 +17,7 @@ enum class RoleIdEnum;
  * @note 这不是「效果」，而是「这张牌怎么被处理」的规则。
  *       打出去造成多少伤害仍然由 CardEffectEnum 描述。
  */
+// 标签可叠加，用无符号位表示各项。enum class 限制隐式整数转换，具体组合由 CardKeywords 处理。
 enum class CardKeywordEnum : unsigned {
     EXHAUST = 1u << 0,     // 消耗：打出后进入消耗堆，本场战斗不再回到任何牌堆
     INNATE = 1u << 1,      // 固有：战斗开始时保证进入起始手牌
@@ -25,6 +26,9 @@ enum class CardKeywordEnum : unsigned {
     UNPLAYABLE = 1u << 4,  // 不可打出：无法主动打出，只能占着手牌
 };
 
+// 一个标签占一个位，多种标签可以同时成立。封装位运算后，调用者使用有类型的枚举，无需记住每个位的编号。
+// operator
+//  末尾的 const 表示组合时保留原集合，constexpr 让常量卡表也能使用同一段逻辑。
 /**
  * @brief 一组卡牌标签。
  * @details 内部只存一个位掩码，默认构造出来是「没有任何标签」。
@@ -72,6 +76,7 @@ class CardKeywords {
     unsigned bits = 0;
 };
 
+// 编号标识牌的定义，手牌下标标识当前这一份。同名牌出现两次时，出牌仍要指定位置。
 enum class CardIdEnum {
     // ---- 通用 / 状态牌：0-99 ----
     SLIME = 0,      // 「黏液」：敌人洗入弃牌堆的状态牌
@@ -199,6 +204,7 @@ enum class CardIdEnum {
  *  @details 只对 DAMAGE / APPLY_BUFF / LOSE_HEALTH 有意义。
  *           缓存、抽牌、能量、回复这四种效果永远作用于自己，写 target 也没用。
  */
+// 目标规则在定义卡牌时确定，具体打哪一个对象到出牌时才知道。
 enum class CardTargetEnum {
     SELF,          // 自己
     ENEMY,         // 玩家选中的那只敌人（默认）
@@ -206,6 +212,7 @@ enum class CardTargetEnum {
     RANDOM_ENEMY,  // 随机一只活着的敌人（多段时每段单独重摇）
 };
 
+// 描述结算步骤，和牌的分类分开。一张攻击牌也可以包含抽牌、格挡等其他效果。
 enum class CardEffectEnum {
     DAMAGE,       // 造成伤害：走 dealDamage，力量/虚弱/易伤/缓存都参与结算
     BLOCK,        // 获得缓存
@@ -220,6 +227,8 @@ enum class CardEffectEnum {
     NOTHING,      // 没有效果。状态牌用它表示「真的什么都不做」
 };
 
+// 一条效果只记录参数。多段伤害要保留 hits，因为每段单独结算时，格挡或受击触发可能使结果不同于一次总伤害。
+// 公开字段便于构造卡表，具体目标在打牌时才确定，定义里保存目标类别即可。
 /** @brief 卡牌的一条效果。
  *
  *  一张牌由「效果数组」组成，按书写顺序逐条执行。
@@ -236,6 +245,8 @@ struct CardEffect {
     BuffTypeEnum buff = BuffTypeEnum::VULNERABLE;   // APPLY_BUFF 专用：哪种 buff
 };
 
+// 工厂函数按语义命名，把默认目标、段数等约定集中起来。static 表示不依赖实例，constexpr 允许用常量参数在编译期生成效果。
+// 返回值是小型描述对象，调用 damage 本身不会伤害敌人，真正的状态变化由 Battle 负责。
 /** @brief 卡牌效果的工厂函数。
  *  @details 卡表里用它们构造 CardEffect，只写语义、不用记字段顺序：
  *  @code
@@ -312,6 +323,7 @@ struct Effects {
  *       CardEffectEnum 说「打出去做什么」，CardTypeEnum 说「它属于哪一类」。
  *       例如「裁定」是攻击牌，效果是「伤害 + 易伤」。
  */
+// 触发条件可能关心整张牌的类别，因此不能简单用第一条效果代替牌型。
 enum class CardTypeEnum {
     ATTACK,  // 攻击
     SKILL,   // 技能
@@ -327,6 +339,7 @@ enum class CardTypeEnum {
  * @note SPECIAL 是状态牌和诅咒牌专用：它们不进任何奖励池，
  *       用 BASIC 会混淆「起手牌组」和「敌人塞给你的垃圾」。
  */
+// 稀有度参与候选牌筛选，和费用分别建模可以表达低费稀有牌等组合。
 enum class CardRarityEnum {
     BASIC,     // 基础：起手牌组里的牌
     COMMON,    // 普通
@@ -336,6 +349,9 @@ enum class CardRarityEnum {
     SPECIAL,   // 特殊：状态牌 / 诅咒牌专用，不参与掉落
 };
 
+// 卡牌定义描述费用、类型和一组效果，同一张牌可以在牌堆中以多个编号副本出现。战斗按编号查定义，共享静态信息。
+// 固定容量让卡表可以直接内嵌效果。构造时记录实际条数，遍历应以有效数量为准，扩展复杂卡时要检查容量上限。
+// 多数差异用数据表达，依赖出牌历史等上下文的效果交给战斗处理，避免每张卡都派生一个只改数值的类。
 class Card {
    public:
     // 一张牌最多几条效果。

@@ -1,4 +1,6 @@
 ﻿#include "core/battle/Battle.h"
+// 牌表记录意图，结算读取当前战场。const CardEffect& 保护共享的效果描述，Enemy& 允许把计算结果施加到实际目标。
+// 多段攻击要区分每段和整张牌的触发时机，尤其要留意目标在中途阵亡的情况。
 
 #include <algorithm>
 #include <array>

@@ -32,6 +32,9 @@
 
 这里使用私有继承，对 Director 隐藏基类的部分接口。
 */
+// 私有继承 Application，用于接入引擎的启动、暂停与恢复回调。外部不能随意把 AppDelegate 隐式转换成 Application&。
+// 继承可见性和虚函数分派是两件事。引擎经自己的基类接口调用虚函数时，仍能执行这里的覆盖版本。
+// 生命周期入口只负责协调初始化和切换，具体战斗策略放在核心层，独立测试无需构造整个应用。
 class AppDelegate : private cocos2d::Application {
    public:
     AppDelegate();

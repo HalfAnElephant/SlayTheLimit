@@ -1,4 +1,5 @@
 ﻿#include "RouteMapScene.h"
+// 地图把选路、进入房间和返回结果串起来。回调执行时场景可能已发生切换，保存进度时应确认记录的是进入前还是结算后的阶段。
 
 #include "BattleScene.h"
 #include "components/CardButton.h"

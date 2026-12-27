@@ -19,6 +19,9 @@
 #include <utility>
 #include <vector>
 
+// 继承 Node 便于把手牌、角色和提示作为整体挂到战斗场景。create 接收 Battle&，点击需要调用改变战斗的操作，因此这里不能只接收 const Battle&。
+// 视图借用战斗对象，持有者应让它活到交互结束。回调把结束与状态变化交给外层，视图不用了解地图存档位置。
+// 规则可以一次结算多次攻击，动画却要分步播放。下面几个嵌套类把节点、数值变化和播放进度分别保存。
 class BattleView : public cocos2d::Node {
    public:
     static BattleView* create(
@@ -41,6 +44,7 @@ class BattleView : public cocos2d::Node {
 
    private:
     using Playback = AnimatedRoleSprite::PlaybackModeEnum;
+    // 将一个敌人的精灵、意图、血条和命中区成组索引。它是节点的索引表，节点仍由场景树管理，替换敌人时要同步更新这些指针。
     class EnemyWidget {
        public:
         AnimatedRoleSprite* sprite = nullptr;
@@ -53,6 +57,7 @@ class BattleView : public cocos2d::Node {
         float groundY = 0;
         bool died = false;
     };
+    // 一次受击既要显示损失又要更新剩余量，分开保存生命和格挡可表达伤害完全被挡住的情况。target 只负责定位画面中的对象。
     class Reaction {
        public:
         AnimatedRoleSprite* target = nullptr;
@@ -61,6 +66,7 @@ class BattleView : public cocos2d::Node {
         int healthLost = 0;
         int blockLost = 0;
     };
+    // 一名行动者可能同时影响多个目标，因此一次动作组合多条 Reaction。impactStarted 记录命中阶段，避免把起手和命中当成两次结算。
     class BattleAnimation {
        public:
         AnimatedRoleSprite* actor = nullptr;
@@ -686,6 +692,7 @@ class BattleView : public cocos2d::Node {
         const auto& card=getCard(id);
         const bool attack=card.type==CardTypeEnum::ATTACK ||
             (baseCard(id)==CardIdEnum::AGENT_EXECUTE && choice==0);
+        // const Enemy* 只用于辨认和读取同一个敌人，无法保留过去的生命值。把 health 与 block 单独复制，结算后才能计算差值。
         class BeforeHit {
            public:
             const Enemy* enemy;

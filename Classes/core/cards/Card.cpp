@@ -1,4 +1,5 @@
 ﻿#include "core/cards/Card.h"
+// 按编号查表让手牌只需存编号。查表时先确定编号所属区间，跨职业编号不能直接拿来当某一张局部表的下标。
 
 #include <algorithm>
 #include <array>

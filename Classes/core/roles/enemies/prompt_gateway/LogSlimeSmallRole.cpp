@@ -4,6 +4,7 @@
 LogSlimeSmallRole::LogSlimeSmallRole(int maxHealth)
     : Enemy(RoleIdEnum::LOG_SLIME_S, "日志黏体·小", maxHealth) {}
 
+// 实现省略两个形参名，保留参数类型即可覆盖虚函数。删除参数会改变函数签名，无法实现基类约定。
 void LogSlimeSmallRole::rollIntent(BattleField&, int) {
     // 每回合都冲撞，没有变化，也不看回合数。
     setIntent(Intent::attack(TACKLE_DAMAGE));

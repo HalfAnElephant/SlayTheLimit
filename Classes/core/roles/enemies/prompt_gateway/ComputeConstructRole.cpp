@@ -10,6 +10,7 @@ ComputeConstructRole::ComputeConstructRole(int maxHealth)
     addBuff(BuffTypeEnum::ARTIFACT, START_ARTIFACT);
 }
 
+// 先处理首回合，再将第二回合映射为循环起点。这样蓄力只发生在开局，后续取模不会再次进入初始化分支。
 void ComputeConstructRole::rollIntent(BattleField& field, int) {
     if (field.turn == 1) {
         setIntent(Intent::buffSelf(BuffTypeEnum::STRENGTH, CHARGE_STRENGTH));

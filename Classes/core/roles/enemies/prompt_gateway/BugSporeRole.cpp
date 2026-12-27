@@ -4,6 +4,7 @@
 BugSporeRole::BugSporeRole(int maxHealth)
     : Enemy(RoleIdEnum::BUG_SPORE, "缺陷孢子", maxHealth) {}
 
+// nextRandom 消耗战场的随机序列，刷新意图提示应读已有结果。再次调用 rollIntent 可能改变本回合乃至后续抽样。
 void BugSporeRole::rollIntent(BattleField& field, int) {
     // 首回合只在「脆弱孢子 / 猛砸」里二选一。
     // 易伤孢子要第 2 次行动才解锁，所以首回合不会出现。

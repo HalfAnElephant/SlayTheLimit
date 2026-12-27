@@ -4,6 +4,7 @@
 CuratorRole::CuratorRole(int maxHealth)
     : Enemy(RoleIdEnum::CURATOR, "档案馆主", maxHealth) {}
 
+// 同一节拍在两个阶段有不同含义。保存状态时只记全局回合不足以还原阶段切换的位置。
 void CuratorRole::rollIntent(BattleField& field, int slot) {
     ++phaseTurn;
     const int beat = (phaseTurn - 1) % 3;

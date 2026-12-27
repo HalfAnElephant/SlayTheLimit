@@ -1,4 +1,5 @@
 ﻿#include "network/LanRoom.h"
+// 收发以连接阶段和缓冲区进度为依据。一次网络读取可能只包含部分消息，也可能带来后续数据，消息边界要由协议判断。
 
 #ifdef _WIN32
 #define NOMINMAX

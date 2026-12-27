@@ -4,6 +4,7 @@
 ConcurrentSchedulerRole::ConcurrentSchedulerRole(int maxHealth)
     : Enemy(RoleIdEnum::CONCURRENT_SCHEDULER, "并发调度器", maxHealth) {}
 
+// MULTI_DAMAGE 与 MULTI_HITS 分开传递，才能逐段应用受击规则。直接相乘会丢失命中次数。
 void ConcurrentSchedulerRole::rollIntent(BattleField& field, int slot) {
     ++phaseTurn;
     const int beat = (phaseTurn - 1) % 3;

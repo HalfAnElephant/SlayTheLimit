@@ -1,4 +1,5 @@
 ﻿#pragma once
+// 主机提供画面并处理输入，客机显示收到的画面。房间和节点按可写引用传入，更新一次就作用在现有连接和场景上。
 
 namespace cocos2d { class Scene; class Node; }
 

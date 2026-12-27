@@ -1,4 +1,5 @@
 ﻿// Classes/core/battle/BattleField.cpp
+// 战场同时管理对象的所有权与行动顺序。召唤可能导致指针数组重新分配，原对象地址与数组迭代器的有效期要分别判断。
 #include "core/battle/BattleField.h"
 
 #include <stdexcept>

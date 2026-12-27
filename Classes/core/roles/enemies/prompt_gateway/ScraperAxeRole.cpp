@@ -4,6 +4,7 @@
 ScraperAxeRole::ScraperAxeRole(int maxHealth)
     : Enemy(RoleIdEnum::SCRAPER_AXE, "抓取斧手", maxHealth) {}
 
+// attackAndBlock 的两个数字分别作用于目标和自己。用一种组合意图表达，预告与结算都能保留两部分信息。
 void ScraperAxeRole::rollIntent(BattleField& field, int) {
     // 两招交替，第 1 回合是挥击。
     // turn 从 1 开始，先减 1 再取模，奇偶才和「第几回合」对得上。

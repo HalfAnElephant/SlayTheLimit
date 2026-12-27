@@ -4,6 +4,7 @@
 ScraperBruteRole::ScraperBruteRole(int maxHealth)
     : Enemy(RoleIdEnum::SCRAPER_BRUTE, "抓取暴徒", maxHealth) {}
 
+// buffSelf 明确施加对象，避免把力量交给玩家。强化回合没有直接攻击，实际威胁会体现在下一次伤害结算。
 void ScraperBruteRole::rollIntent(BattleField& field, int) {
     // 殴打 ↔ 怒吼 交替，第 1 回合是殴打。
     if ((field.turn - 1) % 2 == 0) {

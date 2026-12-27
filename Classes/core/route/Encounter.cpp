@@ -1,4 +1,5 @@
 ﻿// Classes/core/route/Encounter.cpp
+// 固定编队可重复借用静态数组，随机编队要在生成时消费随机数。两条路径都应给出明确站位，避免界面顺序与行动目标不一致。
 #include "core/route/Encounter.h"
 
 #include <algorithm>

@@ -4,6 +4,7 @@
 RogueAgentRole::RogueAgentRole(int maxHealth)
     : Enemy(RoleIdEnum::ROGUE_AGENT, "代理叛乱者", maxHealth) {}
 
+// 在 Enemy::takeTurn 前记录随从数，让本轮新增的单位不能追溯影响本轮加成。显式限定基类调用也避免递归进入自己。
 void RogueAgentRole::rollIntent(BattleField& field, int slot) {
     ++phaseTurn;
     // 场上只剩自己时先召一只小型代理，之后每轮攻击。

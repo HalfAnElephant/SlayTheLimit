@@ -101,6 +101,8 @@ bool Battle::readSnapshot(const std::string& data) {
         !integer(total, thisTurn, 1000000) || !integer(enemyCount, 1, 32)) return false;
     field.cardCounts[0] = {thisTurn, total};
     field.storage.clear(); field.byPosition.clear();
+    // 恢复时先暂存来源编号，待相关角色都构造好再建立引用。直接保存旧进程的地址在下次启动时无效。
+    // 局部类型限制在解析流程内，role 借用当前正在恢复的对象，不承担释放责任。
     struct PendingBuff { BaseRole* role; int type, stacks, fresh, source; };
     std::vector<PendingBuff> pending;
     const auto readRole = [&](BaseRole& unit, int id, int maximum) {
@@ -179,6 +181,7 @@ bool Battle::readSnapshot(const std::string& data) {
     return in.eof();
 }
 
+// 先把外部数据读入临时战斗，再序列化核对。解析或比对失败时尚未改动当前战斗，避免一份坏档只恢复了一半。
 bool Battle::restore(const std::string& data) {
     try {
         Battle candidate(RoleIdEnum::BIT_NIBBLER, {CardIdEnum::TOKEN_THROW}, 1, 0,
@@ -199,6 +202,7 @@ bool Battle::restore(const std::string& data) {
         field.hasLastCard = candidate.field.hasLastCard;
         field.lastCard = candidate.field.lastCard;
         ++field.generation;
+        // 移动 unique_ptr 保留堆上敌人的地址，玩家却仍是原战斗中的对象。指向临时玩家的来源指针必须改绑，否则函数退出后会悬空。
         const auto rebind = [&](BaseRole& unit) {
             for (Buff& buff : unit.buffs)
                 if (buff.source == &candidate.playerRole) buff.source = &playerRole;

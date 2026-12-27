@@ -17,6 +17,7 @@ PAGE = Path(__file__).with_suffix('.html').read_bytes()
 INPUT = re.compile(r'input/([1-9][0-9]{0,19})/(click/([0-9]{1,5})/([0-9]{1,5})|up|down|cancel|deck|map|focus|log|draw|discard|exhaust|end)')
 
 
+# 继承 HTTPServer 复用连接接收与请求调度。房间路径和访问前缀保存在服务器实例上，多个请求才能共享同一局的配置。
 class GameServer(HTTPServer):
     def __init__(self, address, room):
         super().__init__(address, Room)
@@ -35,6 +36,7 @@ class GameServer(HTTPServer):
             frame.unlink(missing_ok=True)
 
 
+# 继承 BaseHTTPRequestHandler 复用 HTTP 报文解析。请求处理器只负责当前请求，跨请求的房间状态从关联的服务器取得。
 class Room(BaseHTTPRequestHandler):
     timeout = 3
 

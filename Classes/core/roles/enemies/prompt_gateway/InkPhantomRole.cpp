@@ -9,6 +9,7 @@ InkPhantomRole::InkPhantomRole(int maxHealth)
     addBuff(BuffTypeEnum::SLIPPERY, SLIPPERY_STACKS);
 }
 
+// 取模选择本拍，再构造对应意图。段数和附带牌种属于本次行动，统一战斗调度无需按怪物编号分支。
 void InkPhantomRole::rollIntent(BattleField& field, int) {
     // 四回合固定循环，第 1 回合是墨迹。
     // 用 field.turn 而不是自己记一个计数器：回合数只有战场一份真相，

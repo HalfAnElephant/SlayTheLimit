@@ -21,6 +21,7 @@
  OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
  THE SOFTWARE.
  ****************************************************************************/
+// Windows 入口单独包含系统声明，避免其他平台的规则类依赖 Windows 类型。裁剪头文件的宏必须在包含系统头之前定义。
 
 #ifndef SLAY_THE_LIMIT_WIN32_MAIN_H
 #define SLAY_THE_LIMIT_WIN32_MAIN_H

@@ -8,6 +8,7 @@
 
 using RouteBattleResult = std::function<void(bool, int)>;
 
+// 章节描述场景环境，敌人编号描述参战对象。类型不同可防止工厂参数错位。
 enum class BattleChapterEnum {
     PROMPT_GATEWAY,   // 第一章：请求入口
     CONTEXT_ARCHIVE,  // 第二章：上下文档案库
@@ -15,6 +16,9 @@ enum class BattleChapterEnum {
     ROOT_KERNEL       // 第四章：根内核
 };
 
+// 战斗是可独立进入和退出的一屏，公有派生 Scene，便于交给引擎切换。场景组装规则对象和视图，规则层不依赖场景。
+// createScene 的重载分别接受单个敌人或整场遭遇。牌组按 const 引用输入，场景不能通过它改地图的牌组，也不能据此假设引用永久有效。
+// RouteBattleResult 把胜负与数值带回调用方。回调隔开了战斗和地图，训练入口可以选择不同的后续流程。
 class BattleScene : public cocos2d::Scene {
    public:
     BattleScene() = default;

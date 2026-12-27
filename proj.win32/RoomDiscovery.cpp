@@ -13,6 +13,7 @@ DNS_SERVICE_REGISTER_REQUEST registration{};
 bool browsing = false;
 std::atomic_int resolving = 0;
 
+// 异步解析期间需要保留服务名、取消信息和发现轮次。回调晚到时轮次用于识别旧请求，不能借用早已退出的栈帧里的临时字符串。
 struct Query {
     int generation;
     std::wstring name;

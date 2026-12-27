@@ -4,6 +4,7 @@
 BitNibblerRole::BitNibblerRole(int maxHealth)
     : Enemy(RoleIdEnum::BIT_NIBBLER, "比特啃咬虫", maxHealth) {}
 
+// turn 从 1 开始，先减 1 使首回合偏移为零。startMove 只确定起点，后续无需维护另一个可变计数器。
 void BitNibblerRole::rollIntent(BattleField& field, int slot) {
     // 单只从第 0 招（顶撞）起手。
     // 两只以上按站位往后错开，避免第一回合全砸输出：

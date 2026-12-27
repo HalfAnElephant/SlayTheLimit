@@ -1,4 +1,5 @@
 ﻿#include "network/Discovery.h"
+// JNI 在平台发现服务和共享 C++ 目录之间传递结果。Java 字符串的临时访问地址有使用期限，跨回调保存时要有自己的副本。
 #include "platform/android/jni/JniHelper.h"
 
 using cocos2d::JniHelper;

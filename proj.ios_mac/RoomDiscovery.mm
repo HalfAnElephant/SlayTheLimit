@@ -4,6 +4,7 @@
 
 static NSString *const serviceType = @"_slaylimit._tcp.";
 
+// 通过两个委托协议分别接收服务浏览和单个服务解析的结果。strong 在异步操作期间保留对象，generation 用于区分前后两轮搜索。
 @interface RoomDiscovery : NSObject <NSNetServiceBrowserDelegate, NSNetServiceDelegate>
 @property(nonatomic) int generation;
 @property(nonatomic, strong) NSNetServiceBrowser *browser;

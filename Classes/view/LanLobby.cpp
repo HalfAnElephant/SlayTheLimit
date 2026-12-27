@@ -1,4 +1,5 @@
 ﻿#include "view/Coop.h"
+// 大厅负责把房间发现结果变成可选项。列表刷新和实际连接发生在不同时间，看到房间并不保证连接时服务仍在线。
 
 #include "components/ToolKits.h"
 #include "network/Discovery.h"

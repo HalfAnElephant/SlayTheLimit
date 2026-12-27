@@ -8,6 +8,7 @@ ProtocolBeastRole::ProtocolBeastRole(int maxHealth)
     // 否则玩家在第一回合就把它打到 0 额度以下会立刻触发阶段二。
 }
 
+// 第一回合公布闸门意图与实际获得闸门有时间差。构造时提前附加状态会改变玩家先手攻击造成的结果。
 void ProtocolBeastRole::rollIntent(BattleField& field, int) {
     // 参数 slot 用不上：它是单挑 Boss，不看站位。
 

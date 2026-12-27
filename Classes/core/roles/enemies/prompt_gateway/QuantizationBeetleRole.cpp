@@ -4,6 +4,7 @@
 QuantizationBeetleRole::QuantizationBeetleRole(int maxHealth)
     : Enemy(RoleIdEnum::QUANTIZATION_BEETLE, "量化甲虫", maxHealth) {}
 
+// 先单独处理开场，再从第二回合判断奇偶。若把开场也放进双招循环，缩小就会周期性重复出现。
 void QuantizationBeetleRole::rollIntent(BattleField& field, int) {
     // 第 1 回合先缩小，之后才进入攻击循环。
     if (field.turn == 1) {

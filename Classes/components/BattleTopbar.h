@@ -6,6 +6,8 @@
 #include <memory>
 #include <string>
 
+// 公有继承 BaseTopbar，战斗界面可按普通顶栏设置宽度。战斗专用控件随布局一起更新，地图无需依赖这些控件。
+// 重写尺寸响应时使用 override，让编译器检查是否真的接上了基类的虚函数。
 /**
  * @brief BattleTopBar 类，继承自 BaseTopbar，用于显示战斗界面的顶部状态栏。
  * 该类提供了一个静态创建方法 create()，用于创建 BattleTopBar

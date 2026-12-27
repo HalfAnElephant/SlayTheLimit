@@ -4,6 +4,7 @@
 FeralParserRole::FeralParserRole(int maxHealth)
     : Enemy(RoleIdEnum::FERAL_PARSER, "原始解析兽", maxHealth) {}
 
+// lastMove 用招式枚举表达，能直接区分 CLAW 与 RIP。仅记上次伤害会把平衡性调值和选招规则耦合起来。
 void FeralParserRole::rollIntent(BattleField& field, int) {
     // 站位对这只怪没有影响，第二个参数直接丢掉。
     if (field.turn == 1) {

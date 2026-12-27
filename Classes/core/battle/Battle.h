@@ -21,12 +21,15 @@
  * @note 故意没有「消耗堆」。消耗堆只接收玩家原本就有的牌（打出的消耗牌、
  *       回合末的虚无牌），属于「移动」而不是「生成」，塞进 addCard 会模糊语义。
  */
+// 同一张牌可以进入不同牌区，把目的地与卡牌编号分开传递，避免用多个布尔参数组合去向。
 enum class CardZoneEnum {
     DRAW_PILE_TOP,  // 抽牌堆顶：下一张就抽到它
     HAND,           // 手牌：满了会溢出到弃牌堆
     DISCARD_PILE,   // 弃牌堆
 };
 
+// 一次敌方行动对应一份数值记录。动画晚于规则执行，播放第一击时若重新查玩家血量，可能读到最后一击的结果。
+// 同时记录损失和结算后的值，分别用于飘字与血条。按值保存也避免动画长期持有可能已离场的敌人。
 /**
  * @brief Battle 类表示一场战斗的状态和逻辑。
  * @details Battle
@@ -45,6 +48,10 @@ public:
     int blockAfter = 0;
 };
 
+// 战斗对象协调出牌、回合与胜负。它持有 BattleField，二者是整体和部件的关系，战斗本身无需满足战场接口。
+// tryPlayCard 是玩家请求出牌的入口。把目标选择和效果执行放进 private，可以避免界面单独调用伤害步骤而漏掉费用与牌区移动。
+// getHand 的尾部 const 允许只读战斗查询手牌，返回类型的 const 则限制调用者通过该引用改牌。引用避免复制，无法冻结后续回合。
+// runDeck 保留本场输入，抽牌堆和弃牌堆各自变化。固定初始牌组与实时牌区分开，便于解释为何抽牌不会永久删牌。
 class Battle {
    public:
     static constexpr int CARDS_PER_TURN = 5;   // 每回合初获得的卡牌数
@@ -273,6 +280,8 @@ class Battle {
     void finishSetup(int startingHealth);
 
     // 引用由下方战场借用；restore 必须保留这个玩家对象的地址。
+    // 成员按声明顺序初始化。先创建拥有者 player 再绑定 playerRole，引用不会延长对象寿命。
+    // field 在借用的成员之后构造，析构时反过来先释放 field。调整声明顺序时必须保留这些依赖。
     std::unique_ptr<BaseRole> player = createRole(RoleIdEnum::CLAUDE);
     BasePlayerRole& playerRole = *player->asPlayer();
 

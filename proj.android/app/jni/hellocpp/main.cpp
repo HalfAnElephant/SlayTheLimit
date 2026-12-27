@@ -21,6 +21,7 @@
  OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
  THE SOFTWARE.
  ****************************************************************************/
+// JNI 初始化函数返回后游戏仍要继续运行，命名空间内的 unique_ptr 让应用委托跨越本次调用并负责释放。
 
 #include <memory>
 

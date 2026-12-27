@@ -1,4 +1,5 @@
 ﻿// Classes/core/buffs/Buff.cpp
+// 静态表回答状态叫什么、何时触发，实例回答还有几层、来源是谁。把触发条件和层数变化分开看，可以解释同类状态在不同角色上的独立表现。
 #include "core/buffs/Buff.h"
 
 #include <algorithm>
