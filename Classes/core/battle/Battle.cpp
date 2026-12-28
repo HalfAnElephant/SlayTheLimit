@@ -1,4 +1,5 @@
-﻿#include "core/battle/Battle.h"
+﻿#include "core/DuoRandom.h"
+#include "core/battle/Battle.h"
 // 追踪一次出牌可以从 tryPlayCard 开始，先看哪些条件会提前返回，再看费用、手牌与效果如何变化。
 // 验证失败路径时应比较前后的费用和牌区，单看返回值无法证明没有发生部分结算。
 
@@ -104,7 +105,7 @@ void Battle::finishSetup(int startingHealth) {
     }
 
     playerRole.takeDamage(playerRole.getMaxHealth() - startingHealth);
-    std::shuffle(drawPile.begin(), drawPile.end(), randomEngine);
+    DuoRandom::shuffle(drawPile, randomEngine);
 
     // 固有牌必须进入起始手牌。
     // 这里不直接把牌塞进 hand，而是挪到抽牌堆末尾：
@@ -178,8 +179,7 @@ std::vector<BaseRole*> Battle::resolveTargets(CardTargetEnum target, Enemy& prim
             if (alive.empty()) {
                 return {};
             }
-            std::uniform_int_distribution<std::size_t> dist(0, alive.size() - 1);
-            return {alive[dist(randomEngine)]};
+            return {alive[DuoRandom::pick<std::size_t>(randomEngine, 0, alive.size() - 1)]};
         }
     }
     return {};
@@ -611,7 +611,7 @@ void Battle::drawCards(int count) {
         if (drawPile.empty()) {
             if (!discardPile.empty()) logEvent("洗牌：弃牌堆返回抽牌堆");
             drawPile.swap(discardPile);
-            std::shuffle(drawPile.begin(), drawPile.end(), randomEngine);
+            DuoRandom::shuffle(drawPile, randomEngine);
         }
         if (drawPile.empty()) {
             return;  // 两堆都空，抽不出来了

@@ -1,4 +1,5 @@
-﻿// Classes/core/route/Encounter.cpp
+﻿#include "core/DuoRandom.h"
+// Classes/core/route/Encounter.cpp
 // 固定编队可重复借用静态数组，随机编队要在生成时消费随机数。两条路径都应给出明确站位，避免界面顺序与行动目标不一致。
 #include "core/route/Encounter.h"
 
@@ -101,8 +102,7 @@ constexpr EnemySlot OVERGROWTH_CRAWLERS_SLOTS[] = {
 
 /** @brief 随机中型史莱姆：缓存黏体·中 或 日志黏体·中，五五开。 */
 MonsterIdEnum pickMediumSlime(std::mt19937& random) {
-    std::uniform_int_distribution<int> dist(0, 1);
-    return dist(random) == 0 ? MonsterIdEnum::CACHE_SLIME_M
+    return DuoRandom::pick(random, 0, 1) == 0 ? MonsterIdEnum::CACHE_SLIME_M
                              : MonsterIdEnum::LOG_SLIME_M;
 }
 
@@ -124,14 +124,13 @@ std::vector<EnemySlot> resolveRubyRaiders(std::mt19937& random) {
         MonsterIdEnum::SCRAPER_AXE, MonsterIdEnum::SCRAPER_ASSASSIN,
         MonsterIdEnum::SCRAPER_BRUTE, MonsterIdEnum::SCRAPER_CROSSBOW,
         MonsterIdEnum::SCRAPER_TRACKER};
-    std::shuffle(raiders.begin(), raiders.end(), random);
+    DuoRandom::shuffle(raiders, random);
     return {{raiders[0], 0}, {raiders[1], 1}, {raiders[2], 2}};
 }
 
 // 2111 扼杀者与朋友：吸血虫 + 三选一。
 std::vector<EnemySlot> resolveStranglerAndFriend(std::mt19937& random) {
-    std::uniform_int_distribution<int> dist(0, 2);
-    switch (dist(random)) {
+    switch (DuoRandom::pick(random, 0, 2)) {
         case 0:
             // 朋友是闪光贾克斯果。
             return {{MonsterIdEnum::TOKEN_LEECH, 0},

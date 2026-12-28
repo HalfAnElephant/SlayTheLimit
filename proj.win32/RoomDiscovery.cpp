@@ -42,7 +42,7 @@ void WINAPI found(DWORD status, void* context, PDNS_RECORD records) {
         if (record->wType != DNS_TYPE_PTR || !record->Data.PTR.pNameHost) continue;
         std::wstring name = record->Data.PTR.pNameHost;
         if (name.ends_with(L'.')) name.pop_back();
-        if (!name.starts_with(L"SLT1-") || name.size() < 12 || name[11] != L'.' ||
+        if (!name.starts_with(L"SLT2-") || name.size() < 12 || name[11] != L'.' ||
             _wcsicmp(name.c_str() + 12, TYPE) != 0) continue;
         if (!record->dwTtl) {
             lan::serviceChanged(generation, shortName(name), "", 0);

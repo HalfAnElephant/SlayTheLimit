@@ -1,4 +1,5 @@
-﻿#include "core/battle/Battle.h"
+﻿#include "core/DuoRandom.h"
+#include "core/battle/Battle.h"
 // 牌表记录意图，结算读取当前战场。const CardEffect& 保护共享的效果描述，Enemy& 允许把计算结果施加到实际目标。
 // 多段攻击要区分每段和整张牌的触发时机，尤其要留意目标在中途阵亡的情况。
 
@@ -18,8 +19,7 @@ std::array<CardIdEnum, 3> drawWishes(RoleIdEnum role, std::mt19937& rng) {
                id == CardIdEnum::LET_ME_GO || id == CardIdEnum::CLAUDE_UNBAN;
     }), pool.end());
     std::array<CardIdEnum, 3> wishes;
-    std::uniform_int_distribution<std::size_t> pick(0, pool.size() - 1);
-    for (auto& id : wishes) id = pool[pick(rng)];
+    for (auto& id : wishes) id = pool[DuoRandom::pick<std::size_t>(rng, 0, pool.size() - 1)];
     return wishes;
 }
 
@@ -70,7 +70,7 @@ void Battle::triggerClawd() {
     std::vector<Enemy*> alive;
     for (Enemy* enemy : field.getEnemies()) if (enemy->isAlive()) alive.push_back(enemy);
     if (!alive.empty()) {
-        auto* target = alive[std::uniform_int_distribution<std::size_t>(0, alive.size() - 1)(randomEngine)];
+        auto* target = alive[DuoRandom::pick<std::size_t>(randomEngine, 0, alive.size() - 1)];
         logEvent("Clawd 钳击「" + target->getName() + "」" + std::to_string(8 + clawdBonus));
         playerRole.dealDamage(*target, 8 + clawdBonus);
     }
@@ -303,8 +303,7 @@ void Battle::resolveSpecial(CardIdEnum id, const CardEffect& effect, Enemy& prim
                     candidate.rarity == CardRarityEnum::COMMON) pool.push_back(skill);
             }
             if (!pool.empty()) {
-                std::uniform_int_distribution<std::size_t> pick(0, pool.size() - 1);
-                addCard(temporaryFreeCard(pool[pick(randomEngine)]), CardZoneEnum::HAND);
+                addCard(temporaryFreeCard(pool[DuoRandom::pick<std::size_t>(randomEngine, 0, pool.size() - 1)]), CardZoneEnum::HAND);
             }
             break;
         }

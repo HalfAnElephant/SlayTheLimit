@@ -2,7 +2,6 @@
 // 音乐和短音效使用不同枚举，编译器能发现传错类别的调用。上层按语义选声音，资源路径和播放实例留在实现中。
 
 namespace cocos2d { class Node; }
-namespace lan { struct FrameSound; }
 
 namespace sound {
 // 背景音乐跟随场景持续播放，单独使用一种枚举可防止误传短音效编号。
@@ -23,6 +22,4 @@ void toggleMusic();
 void suspend();
 void resume();
 void addControls(cocos2d::Node& parent, float centerY);
-lan::FrameSound takeFrameSound();
-void playFrameSound(lan::FrameSound cues);
 }  // namespace sound
