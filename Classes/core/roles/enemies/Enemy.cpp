@@ -1,4 +1,5 @@
-﻿// Classes/core/roles/enemies/Enemy.cpp
+﻿#include "core/DuoRandom.h"
+// Classes/core/roles/enemies/Enemy.cpp
 // 从意图工厂到 describe 和 execute 可以追踪一招的完整过程。描述与执行读取同一份参数，刷新提示时无需重新消耗随机数。
 #include "core/roles/enemies/Enemy.h"
 
@@ -13,8 +14,7 @@ int nextRandom(BattleField& field, int bound) {
     if (bound <= 1 || field.getRandomEngine() == nullptr) {
         return 0;
     }
-    std::uniform_int_distribution<int> dist(0, bound - 1);
-    return dist(*field.getRandomEngine());
+    return DuoRandom::pick(*field.getRandomEngine(), 0, bound - 1);
 }
 
 // ---------- Intent ----------

@@ -16,7 +16,7 @@ static NSString *const serviceType = @"_slaylimit._tcp.";
 
 - (void)netServiceBrowser:(NSNetServiceBrowser *)browser didFindService:(NSNetService *)service
                moreComing:(BOOL)more {
-    if (![service.name hasPrefix:@"SLT1-"] || self.services.count >= 64) return;
+    if (![service.name hasPrefix:@"SLT2-"] || self.services.count >= 64) return;
     self.services[service.name] = service;
     service.delegate = self;
     [service resolveWithTimeout:5.0];

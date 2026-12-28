@@ -4,7 +4,7 @@
 #include "components/ToolKits.h"
 #include "network/Discovery.h"
 #include "view/SceneSwitch.h"
-#include "view/SharedGame.h"
+#include "network/LanRoom.h"
 
 namespace {
 using namespace TOOLKITS;
@@ -42,7 +42,6 @@ void hide(Scene& scene) {
 void render(Scene& scene);
 
 void leave(Scene& scene) {
-    resetStream();
     room.leave();
     page = 0;
     if (auto badge = scene.getChildByName("lanStatus")) badge->removeFromParent();
@@ -130,12 +129,12 @@ void hostPanel(Scene& scene, Node& layer) {
     seat(410, "ui/tower.png", "房主  ·  你");
     seat(1040, connected || pending ? "ui/shard.png" : "ui/compass.png",
          pending ? "待确认  ·  " + room.getPeer() : connected ? "队友  ·  已连接" :
-         phase == Phase::RECONNECTING ? "保留席位  ·  15 秒" : "等待队友  ·  1 / 2");
+         phase == Phase::RECONNECTING ? "保留席位  ·  " + std::to_string(LanRoom::RESERVE_TIME.count()) + " 秒" : "等待队友  ·  1 / 2");
     divider(*panel, {725, 384}, 1160);
     if (pending) {
         addLabel(*panel, "请和队友核对申请编号  " + std::to_string(room.getPairNumber()), 40,
                  {725, 329}, TEXT_COLOR, true);
-        addLabel(*panel, "同意后，队友能查看游戏画面并操作本局。申请将在 30 秒后过期。",
+        addLabel(*panel, "同意后，队友能加入双人局并操作右侧角色。申请将在 30 秒后过期。",
                  30, {725, 241}, SUBTLE, true);
         auto decide = [&scene](bool allow) {
             room.decide(allow);
@@ -147,7 +146,7 @@ void hostPanel(Scene& scene, Node& layer) {
         return;
     }
     const bool playing = gameplay(scene);
-    auto text = connected ? (playing ? "点击「返回游戏」，队友将自动回到当前画面。" :
+    auto text = connected ? (playing ? "双方独立操作，房间菜单仅在本机显示。" :
         "选择双人训练或远征，双方选角并准备后自动开战。") :
         directory.failed ? "房间发布失败，请检查本地网络权限后重新建房。" :
         "请队友在同一 Wi-Fi 下打开双人合作，按上方房间号加入。";
@@ -161,7 +160,7 @@ void hostPanel(Scene& scene, Node& layer) {
     if (connected && !playing) {
         auto start = [&scene](bool training) {
             if (room.getPhase() != Phase::PLAYING) return;
-            if (auto next = createDuoScene(training)) {
+            if (auto next = createDuoScene(room, training)) {
                 hide(scene);
                 Director::getInstance()->replaceScene(next);
             }
@@ -176,8 +175,6 @@ void hostPanel(Scene& scene, Node& layer) {
 
 void render(Scene& scene) {
     syncDiscovery();
-    if (shown == Phase::PLAYING && !room.isHost() && room.getPhase() != Phase::PLAYING)
-        sound::playMusic(sound::MusicEnum::TITLE);
     shown = room.getPhase();
     directory = getDirectory();
     if (auto old = scene.getChildByName("lanLobby")) old->removeFromParent();
@@ -194,10 +191,19 @@ void render(Scene& scene) {
     } else if (room.isHost()) {
         hostPanel(scene, *layer);
     } else if (shown == Phase::PLAYING) {
-        showGuestScreen(room, *layer);
+        auto panel = addPanel(*layer, {960, 540}, {1280, 760});
+        addHeading(*panel, "房间  " + std::to_string(room.getRoom().id), {640, 690});
+        addLabel(*panel, gameplay(scene) ? "你操作右侧角色，左侧是房主。" : "已连接，等待房主选择训练或远征。",
+                 36, {640, 555}, ACCENT, true);
+        sound::addControls(*panel, 370);
+        if (gameplay(scene)) {
+            auto back = [&scene] { hide(scene); };
+            addButton(*panel, "返回游戏", {640, 105}, {340, 86}, back);
+            onEscape(*layer, back);
+        }
         auto confirm = [&scene, layer] { confirmLeave(scene, *layer); };
         addButton(*layer, "离开房间", {1663, 1030}, {320, 84}, confirm, 31, Style::BACK);
-        onEscape(*layer, confirm);
+        if (!gameplay(scene)) onEscape(*layer, confirm);
     } else {
         auto panel = addPanel(*layer, {960, 540}, {1290, 620});
         addHeading(*panel, "房间  " + std::to_string(room.getRoom().id), {645, 555}, 760, 102);
@@ -215,38 +221,74 @@ void render(Scene& scene) {
 void update(float) {
     auto scene = Director::getInstance()->getRunningScene();
     if (!scene) return;
-    static bool streaming = false;
+    static bool sentIdle = false;
+    static bool resumeGame = false;
     static Scene* lastScene = nullptr;
-    if (!visible && !streaming && room.getPhase() == Phase::IDLE && lastScene == scene) return;
+    if (!visible && !gameplay(*scene) && room.getPhase() == Phase::IDLE && lastScene == scene) return;
     lastScene = scene;
     room.poll();
     auto phase = room.getPhase();
     static Phase lastPhase = Phase::IDLE;
+    const bool connected = phase == Phase::PLAYING && phase != lastPhase;
+    // 给轻触和长按预览留出时间。持续按住时仍要处理另一端的操作。
+    static auto lastReleased = LanRoom::Clock::now();
+    const auto now = LanRoom::Clock::now();
+    const bool released = Director::getInstance()->getOpenGLView()->getAllTouches().empty();
+    if (released) lastReleased = now;
+    const bool acceptInput = released || now - lastReleased >= std::chrono::milliseconds(600);
     if (phase != lastPhase) {
         if (phase == Phase::PENDING && room.isHost()) sound::play(sound::EffectEnum::REQUEST);
         if (phase == Phase::PLAYING) sound::play(sound::EffectEnum::REWARD);
         if (phase == Phase::RECONNECTING && lastPhase == Phase::PLAYING) sound::play(sound::EffectEnum::DENY);
         lastPhase = phase;
     }
-    if (streaming != (phase == Phase::PLAYING)) {
-        resetStream();
-        streaming = !streaming;
-    }
-    auto layer = scene->getChildByName("lanLobby");
-    if (!layer && visible) visible = false;
+    if (visible && !scene->getChildByName("lanLobby")) visible = false;
     syncDiscovery();
+    const bool playing = gameplay(*scene);
+    if (phase == Phase::OPEN || !playing) resumeGame = false;
+    if (playing && phase == Phase::IDLE) {
+        hide(*scene);
+        Director::getInstance()->replaceScene(SceneSwitch::createScene());
+        return;
+    }
+    if (playing && !visible && phase != Phase::PLAYING) {
+        resumeGame = true;
+        openLanLobby(*scene);
+    }
+    if (resumeGame && phase == Phase::PLAYING) {
+        resumeGame = false;
+        hide(*scene);
+    }
     if (visible) {
         auto latest = getDirectory();
         if (shown != phase || latest.failed != directory.failed || latest.rooms != directory.rooms) {
             render(*scene);
-            layer = scene->getChildByName("lanLobby");
         }
-        if (phase == Phase::PLAYING && !room.isHost()) updateGuest(room, *layer);
     }
     auto title = static_cast<ui::Button*>(scene->getChildByName("coopEntry"));
     auto badge = static_cast<ui::Button*>(scene->getChildByName("lanStatus"));
-    const bool playing = gameplay(*scene);
     if (!room.isHost()) {
+        unsigned version;
+        std::string data;
+        if (phase == Phase::PLAYING && acceptInput && room.takeState(version, data)) {
+            if (version) {
+                auto game = playing ? scene : createDuoScene(room, false);
+                if (!game || !receiveDuo(*game, version, data)) {
+                    room.leave();
+                    sound::play(sound::EffectEnum::DENY);
+                    return;
+                }
+                if (!playing) {
+                    hide(*scene);
+                    Director::getInstance()->replaceScene(game);
+                }
+            } else if (playing) {
+                hide(*scene);
+                auto next = SceneSwitch::createScene();
+                Director::getInstance()->replaceScene(next);
+                openLanLobby(*next);
+            }
+        }
         if (badge) badge->removeFromParent();
         if (auto guide = scene->getChildByName("lanGuide")) guide->removeFromParent();
         if (title) title->setTitleText("双人合作");
@@ -264,22 +306,27 @@ void update(float) {
         }
     } else if (guide) guide->removeFromParent();
     if (playing) {
-        if (!visible && phase != Phase::PLAYING) openLanLobby(*scene);
         if (!badge) {
             badge = addButton(*scene, status, {170, 1028}, {210, 72}, [scene] {
-                if (!isPartnerInput()) openLanLobby(*scene);
+                openLanLobby(*scene);
             }, 28, Style::BACK);
             badge->setName("lanStatus");
             badge->setLocalZOrder(90);
         }
         badge->setTitleText(status);
     }
-    if (phase == Phase::PLAYING) updateHost(room, *scene, playing && !visible);
+    if (connected || playing) sentIdle = false;
+    if (phase == Phase::PLAYING) {
+        if (playing) publishDuo(*scene, connected, acceptInput);
+        else if (!sentIdle && room.canSendState()) {
+            room.sendState(0, {});
+            sentIdle = true;
+        }
+    }
 }
 }  // namespace
 
 void startLanLobby() {
-    watchLocalInput();
     auto director = Director::getInstance();
     director->getScheduler()->schedule(update, director, 0, false, "lanLobby");
 }
@@ -295,6 +342,5 @@ void suspendLanLobby() {
         discovery = DiscoveryEnum::STOP;
         setDiscovery(discovery);
     }
-    resetStream();
     room.suspend();
 }

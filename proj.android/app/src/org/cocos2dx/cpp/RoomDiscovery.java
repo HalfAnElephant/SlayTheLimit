@@ -78,7 +78,7 @@ public final class RoomDiscovery implements NsdManager.DiscoveryListener, NsdMan
     @Override public void onServiceFound(NsdServiceInfo info) {
         MAIN.post(() -> {
             String name = info.getServiceName();
-            if (active != this || name == null || !name.matches("SLT1-[1-9][0-9]{5}") ||
+            if (active != this || name == null || !name.matches("SLT2-[1-9][0-9]{5}") ||
                     known.containsKey(name) || known.size() >= 64) return;
             known.put(name, info);
             pending.add(info);
@@ -144,7 +144,7 @@ public final class RoomDiscovery implements NsdManager.DiscoveryListener, NsdMan
     @Override public void onStartDiscoveryFailed(String type, int code) { failed(generation); }
     @Override public void onRegistrationFailed(NsdServiceInfo info, int code) { failed(generation); }
     @Override public void onServiceRegistered(NsdServiceInfo info) {
-        if (!info.getServiceName().matches("SLT1-[1-9][0-9]{5}")) failed(generation);
+        if (!info.getServiceName().matches("SLT2-[1-9][0-9]{5}")) failed(generation);
     }
     @Override public void onDiscoveryStarted(String type) {}
     @Override public void onDiscoveryStopped(String type) {}

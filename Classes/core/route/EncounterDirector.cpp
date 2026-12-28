@@ -1,4 +1,5 @@
-﻿// Classes/core/route/EncounterDirector.cpp
+﻿#include "core/DuoRandom.h"
+// Classes/core/route/EncounterDirector.cpp
 #include "core/route/EncounterDirector.h"
 
 #include <algorithm>
@@ -11,7 +12,7 @@ EncounterBag::EncounterBag(std::span<const EncounterIdEnum> pool,
     if (this->pool.empty()) {
         throw std::invalid_argument("encounter bag requires a non-empty pool");
     }
-    std::shuffle(remaining.begin(), remaining.end(), *this->random);
+    DuoRandom::shuffle(remaining, *this->random);
 }
 
 EncounterIdEnum EncounterBag::draw() {
@@ -26,7 +27,7 @@ EncounterIdEnum EncounterBag::draw() {
 
 void EncounterBag::refill() {
     remaining.assign(pool.begin(), pool.end());
-    std::shuffle(remaining.begin(), remaining.end(), *random);
+    DuoRandom::shuffle(remaining, *random);
 
     // 池子刚重置时，避免和上一只撞车。
     // draw() 取的是 back()，所以只要把撞上的那只挪到别处就够了。

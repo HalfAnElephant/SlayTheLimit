@@ -83,7 +83,8 @@ bool isLocalAddress(const std::string& address) {
     in_addr ip{};
     if (address.find('\0') != std::string::npos || inet_pton(AF_INET, address.c_str(), &ip) != 1) return false;
     const auto v = ntohl(ip.s_addr);
-    return (v >> 24) == 10 || (v >> 20) == 0xac1 || (v >> 16) == 0xc0a8 ||
+    // 校园网也会为 Wi-Fi 分配 100.64.0.0/10 共享地址。
+    return (v & 0xffc00000u) == 0x64400000u || (v >> 24) == 10 || (v >> 20) == 0xac1 || (v >> 16) == 0xc0a8 ||
            (v >> 16) == 0xa9fe || v == 0x7f000001;
 }
 
@@ -100,10 +101,9 @@ void LanRoom::disconnect() {
     incoming.clear();
     outgoing.clear();
     sent = 0;
-    frame.clear();
-    frameSound = {};
-    hasFrame = awaitingFrameAck = false;
-    touch = {};
+    state.clear();
+    hasState = awaitingStateAck = false;
+    command = {};
     peer.clear();
 }
 
@@ -182,7 +182,7 @@ void LanRoom::acceptPeer(Clock::time_point now) {
     if (!configure(candidate) || !inet_ntop(AF_INET, &address.sin_addr, ip, sizeof(ip)) || !isLocalAddress(ip)) {
         closeSocket(candidate);
     } else if (connection != INVALID) {
-        writeSocket(candidate, "SL1B\0\0\0\0\0\0\0\0", HEADER);
+        writeSocket(candidate, "SL2B\0\0\0\0\0\0\0\0", HEADER);
         closeSocket(candidate);
     } else {
         connection = candidate;
@@ -213,7 +213,7 @@ void LanRoom::lost(Clock::time_point now) {
     disconnect();
     if (phase == PhaseEnum::PLAYING) {
         reserved = true;
-        reserveUntil = now + 15s;
+        reserveUntil = now + RESERVE_TIME;
     }
     if (reserved && now < reserveUntil) {
         phase = PhaseEnum::RECONNECTING;
@@ -233,11 +233,11 @@ void LanRoom::suspend() {
     if (connection != INVALID) lost(Clock::now());
 }
 
-// 固定报头为版本、消息类型和两个网络序整数。只有加入请求和画面携带正文。
+// 固定报头为版本、消息类型和两个网络序整数。只有加入请求和对局状态携带正文。
 void LanRoom::send(char type, unsigned revision, unsigned value, std::string_view data) {
     if (connection == INVALID) return;
     if (type) {
-        outgoing.append("SL1");
+        outgoing.append("SL2");
         outgoing.push_back(type);
         appendInt(outgoing, revision);
         appendInt(outgoing, value);
@@ -255,40 +255,34 @@ void LanRoom::send(char type, unsigned revision, unsigned value, std::string_vie
     }
 }
 
-bool LanRoom::canSendFrame() const {
-    return isHost() && phase == PhaseEnum::PLAYING && outgoing.empty() && !awaitingFrameAck;
+bool LanRoom::canSendState() const {
+    return isHost() && phase == PhaseEnum::PLAYING && outgoing.empty() && !awaitingStateAck;
 }
 
-void LanRoom::sendFrame(unsigned revision, std::string_view jpeg, FrameSound sound) {
-    if (!canSendFrame() || jpeg.size() > MAX_FRAME || (revision == 0) != jpeg.empty()) return;
-    if (revision) send('S', sound.music, sound.effects);
-    if (connection == INVALID) return;
-    awaitingFrameAck = true;
-    frameDeadline = Clock::now() + 7s;
-    send('F', revision, static_cast<unsigned>(jpeg.size()), jpeg);
+void LanRoom::sendState(unsigned revision, std::string_view data) {
+    if (!canSendState() || data.size() > MAX_STATE || (revision == 0) != data.empty()) return;
+    awaitingStateAck = true;
+    stateDeadline = Clock::now() + 20s;
+    send('S', revision, static_cast<unsigned>(data.size()), data);
 }
 
-bool LanRoom::takeFrame(unsigned& revision, std::string& jpeg, FrameSound& sound) {
-    if (!hasFrame) return false;
-    revision = frameRevision;
-    jpeg = std::move(frame);
-    sound = std::exchange(frameSound, FrameSound{});
-    hasFrame = false;
-    send('A');
+bool LanRoom::takeState(unsigned& revision, std::string& data) {
+    if (!hasState) return false;
+    revision = stateRevision;
+    data = std::move(state);
+    hasState = false;
     return phase == PhaseEnum::PLAYING;
 }
 
-void LanRoom::sendTouch(TouchInput input) {
+void LanRoom::sendCommand(GameCommand input) {
     if (isHost() || phase != PhaseEnum::PLAYING || outgoing.size() > 4096 ||
-        !input.revision || input.x < 0 || input.x >= 1920 || input.y < 0 || input.y >= 1080 ||
-        std::string_view("DMUC").find(input.action) == std::string_view::npos) return;
-    send(input.action, input.revision, (static_cast<unsigned>(input.x) << 16) | input.y);
+        !input.revision || !input.value || input.value >> 31) return;
+    send('G', input.revision, input.value);
 }
 
-bool LanRoom::takeTouch(TouchInput& input) {
-    if (!touch.action) return false;
-    input = touch;
-    touch = {};
+bool LanRoom::takeCommand(GameCommand& input) {
+    if (!command.revision) return false;
+    input = std::exchange(command, GameCommand{});
     return true;
 }
 
@@ -297,9 +291,9 @@ bool LanRoom::readMessage(Clock::time_point now) {
     const char type = incoming[3];
     const auto revision = readInt(incoming.data() + 4);
     const auto value = readInt(incoming.data() + 8);
-    const auto size = type == 'F' || type == 'J' ? value : 0;
-    if (!incoming.starts_with("SL1") || (type == 'J' && (!isHost() || size != TOKEN_SIZE)) ||
-        (type == 'F' && (isHost() || phase != PhaseEnum::PLAYING || size > MAX_FRAME ||
+    const auto size = type == 'S' || type == 'J' ? value : 0;
+    if (!incoming.starts_with("SL2") || (type == 'J' && (!isHost() || size != TOKEN_SIZE)) ||
+        (type == 'S' && (isHost() || phase != PhaseEnum::PLAYING || size > MAX_STATE ||
                          (revision == 0) != (size == 0)))) {
         lost(now);
         return false;
@@ -341,18 +335,16 @@ bool LanRoom::readMessage(Clock::time_point now) {
         reserved = false;
         phase = PhaseEnum::PLAYING;
         message.clear();
-    } else if (type == 'S' && !isHost() && phase == PhaseEnum::PLAYING) {
-        frameSound = {revision, value};
-    } else if (type == 'F' && !hasFrame) {
-        frame.assign(incoming, HEADER, size);
-        frameRevision = revision;
-        hasFrame = true;
-    } else if (type == 'A' && isHost() && awaitingFrameAck) {
-        awaitingFrameAck = false;
-    } else if (isHost() && phase == PhaseEnum::PLAYING && revision &&
-               std::string_view("DMUC").find(type) != std::string_view::npos &&
-               (value >> 16) < 1920 && (value & 65535) < 1080) {
-        touch = {type, revision, static_cast<int>(value >> 16), static_cast<int>(value & 65535)};
+    } else if (type == 'S') {
+        // 每份记录包含完整历史，立即确认并保留最新一份，长按看牌不阻塞心跳。
+        state.assign(incoming, HEADER, size);
+        stateRevision = revision;
+        hasState = true;
+        send('A');
+    } else if (type == 'A' && isHost() && awaitingStateAck) {
+        awaitingStateAck = false;
+    } else if (type == 'G' && isHost() && phase == PhaseEnum::PLAYING && revision && value && !(value >> 31)) {
+        if (!command.revision) command = {revision, value};
     } else if (type != 'P') {
         lost(now);
         return false;
@@ -393,8 +385,7 @@ void LanRoom::poll(Clock::time_point now) {
         send('J', room.id, TOKEN_SIZE, token);
     }
     if (connection == INVALID) return;
-    if (((phase == PhaseEnum::PENDING || phase == PhaseEnum::HANDSHAKE) && now >= deadline) ||
-        now - lastRead > 7s || (awaitingFrameAck && now >= frameDeadline)) {
+    if ((phase == PhaseEnum::PENDING || phase == PhaseEnum::HANDSHAKE) && now >= deadline) {
         if (phase == PhaseEnum::PENDING && isHost()) decide(false);
         else lost(now);
         return;
@@ -411,12 +402,16 @@ void LanRoom::poll(Clock::time_point now) {
             lost(now);
             return;
         }
+        lastRead = now;
         incoming.append(bytes, n);
-        if (incoming.size() > (isHost() ? 8192 : MAX_FRAME + sizeof(bytes))) { lost(now); return; }
+        if (incoming.size() > (isHost() ? 8192 : MAX_STATE + sizeof(bytes))) { lost(now); return; }
         if (isHost()) break;
     }
-    for (int i = 0; i < 32 && !touch.action && !hasFrame; ++i) {
+    for (int i = 0; i < 32; ++i) {
         if (!readMessage(now)) break;
     }
+    // 主线程恢复时先处理已经到达的心跳和确认。分段对局状态也算连接进展。
+    if (connection != INVALID && (now - lastRead > 12s ||
+        (awaitingStateAck && now >= stateDeadline))) lost(now);
 }
 }  // namespace lan

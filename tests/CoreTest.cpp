@@ -10,6 +10,7 @@
 #include <vector>
 
 #include "core/battle/Battle.h"
+#include "core/DuoGame.h"
 #include "core/roles/enemies/prompt_gateway/KinFollowerRole.h"
 #include "core/roles/enemies/prompt_gateway/KinPriestRole.h"
 #include "core/route/EncounterDirector.h"
@@ -27,7 +28,60 @@ void require(bool condition, std::string_view message) {
 #include "RouteCases.h"
 #include "ChapterCases.h"
 
+void testDuo() {
+    using Action = DuoGame::ActionEnum;
+    using Phase = DuoGame::PhaseEnum;
+    DuoGame host, guest;
+    host.start(false, 42);
+    auto move = [&](int seat, Action action, int index = 0, int target = 0) {
+        require(host.apply(seat, DuoGame::command(action, index, target)), "valid duo command");
+        require(guest.sync(host.state()) && guest.sync(host.state()), "idempotent duo sync");
+        require(guest.phase == host.phase && guest.stage == host.stage, "matching phase");
+        if (host.leader) for (int i : {0, 1}) {
+            require(guest.players[i]->snapshot() == host.players[i]->snapshot() &&
+                    guest.players[i]->isReady() == host.players[i]->isReady(), "matching duo players");
+        }
+    };
+    require(!guest.sync("bad") && !host.apply(1, 0x81000000u) &&
+            !host.apply(1, DuoGame::command(Action::ROLE, 3)), "reject invalid seat and role");
+    move(1, Action::ROLE, 2);
+    move(1, Action::READY);
+    require(!host.locked[0] && host.roles[0] == 0 && host.roles[1] == 2 &&
+            !host.apply(1, DuoGame::command(Action::ROLE, 0)), "independent role locks");
+    move(0, Action::READY);
+    move(1, Action::END_TURN);
+    require(!host.players[0]->isReady() && !host.apply(1, DuoGame::command(Action::PLAY)),
+            "ending guest turn does not end host turn");
+    move(1, Action::END_TURN);
+    for (int turn = 0; turn < 20 && host.phase == Phase::FIGHT; ++turn) {
+        for (int seat : {0, 1}) {
+            auto& battle = *host.players[seat];
+            while (host.phase == Phase::FIGHT) {
+                int i = 0;
+                while (i < static_cast<int>(battle.getHand().size()) &&
+                       (!battle.canPlayCard(i) || !battle.cardNeedsTarget(i) || battle.getCardChoiceCount(i))) ++i;
+                if (i == static_cast<int>(battle.getHand().size())) break;
+                int enemy = 0;
+                while (!battle.getEnemyAt(enemy).isAlive()) ++enemy;
+                move(seat, Action::PLAY, i, enemy);
+            }
+            if (host.phase != Phase::FIGHT) break;
+            move(seat, Action::END_TURN);
+        }
+    }
+    require(host.phase == Phase::REWARD, "expedition reaches reward");
+    move(1, Action::REWARD, 1);
+    require(!host.locked[0] && !host.apply(1, DuoGame::command(Action::REWARD)), "no double reward");
+    move(0, Action::REWARD);
+    DuoGame reconnect;
+    require(host.stage == 1 && reconnect.sync(host.state()) &&
+            reconnect.runs[1].deck == host.runs[1].deck &&
+            reconnect.players[1]->snapshot() == host.players[1]->snapshot(), "resume expedition");
+    require(!reconnect.sync(host.state() + "x"), "reject truncated command");
+}
+
 int main() {
+    testDuo();
     runBattleCases();
     runRouteCases();
     runChapterCases();

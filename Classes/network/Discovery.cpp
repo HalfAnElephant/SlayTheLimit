@@ -18,7 +18,7 @@ void setDiscovery(DiscoveryEnum mode, const RoomInfo& room) {
         current = ++generation;
         directory = {};
     }
-    changeService(mode, current, "SLT1-" + std::to_string(room.id), room.port);
+    changeService(mode, current, "SLT2-" + std::to_string(room.id), room.port);
 }
 
 Directory getDirectory() {
@@ -32,7 +32,7 @@ void serviceFailed(int current) {
 }
 
 void serviceChanged(int current, const std::string& name, const std::string& address, int port) {
-    if (!name.starts_with("SLT1-") || name.size() != 11 || name.find_first_not_of("0123456789", 5) != std::string::npos)
+    if (!name.starts_with("SLT2-") || name.size() != 11 || name.find_first_not_of("0123456789", 5) != std::string::npos)
         return;
     RoomInfo room{static_cast<unsigned>(std::stoi(name.substr(5))), address, port};
     if (port && !isValidRoom(room)) return;

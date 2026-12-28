@@ -1,4 +1,5 @@
-﻿#include "save/SaveData.h"
+﻿#include "core/DuoRandom.h"
+#include "save/SaveData.h"
 // 解析外部文本时要分别检查格式、版本与字段范围。能读成整数只说明语法有效，还要确认它是本版本支持的编号或进度。
 
 #include "contents/RouteMapContent.h"
@@ -130,7 +131,7 @@ std::vector<CardIdEnum> SaveData::offers() const {
         });
     }
     auto random = roomRandom(*this);
-    std::shuffle(pool.begin(), pool.end(), random);
+    DuoRandom::shuffle(pool, random);
     const auto kind = visited.back();
     const bool elite = kind == Kind::ELITE || kind == Kind::BOSS;
     const auto rare = std::find_if(pool.begin(), pool.end(), [elite](CardIdEnum id) {
@@ -147,7 +148,7 @@ std::vector<int> SaveData::relicOffers() const {
     for (int i = 0; i < static_cast<int>(std::size(RELICS)); ++i)
         if (!relics.owned[i]) pool.push_back(i);
     auto random = roomRandom(*this);
-    std::shuffle(pool.begin(), pool.end(), random);
+    DuoRandom::shuffle(pool, random);
     if (pool.size() > 3) pool.resize(3);
     return pool;
 }

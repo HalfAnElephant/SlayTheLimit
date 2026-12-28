@@ -2,7 +2,6 @@
 
 #include "audio/include/AudioEngine.h"
 #include "components/ToolKits.h"
-#include "network/LanRoom.h"
 #include "view/Coop.h"
 
 #include <algorithm>
@@ -44,7 +43,6 @@ std::array<Voice, EFFECTS.size()> voices;
 MusicEnum track = MusicEnum::TITLE;
 int current = -1, previous = -1;
 float mix = 1;
-unsigned pending = 0;
 bool paused = false;
 bool available = false;
 
@@ -157,7 +155,6 @@ void playMusic(MusicEnum next) {
 
 void play(EffectEnum effect) {
     auto index = static_cast<unsigned>(effect);
-    pending |= 1u << index;
     emit(index);
 }
 
@@ -185,7 +182,6 @@ void toggleMusic() {
 
 void suspend() {
     for (auto& voice : voices) AudioEngine::stop(std::exchange(voice.id, -1));
-    pending = 0;
     AudioEngine::pauseAll();
 }
 
@@ -199,19 +195,4 @@ void addControls(cocos2d::Node& parent, float centerY) {
     addLevel(parent, centerY - 50, effects, "操作音效");
 }
 
-lan::FrameSound takeFrameSound() {
-    return {static_cast<unsigned>(track), std::exchange(pending, 0u)};
-}
-
-void playFrameSound(lan::FrameSound cues) {
-    if (cues.music >= static_cast<unsigned>(MusicEnum::OPENING)) return;
-    playMusic(static_cast<MusicEnum>(cues.music));
-    // 对端只能选择本地音色，每帧至多同时响三声。
-    int left = 3;
-    for (unsigned i = 0; i < EFFECTS.size() && left; ++i) {
-        if (!(cues.effects & (1u << i))) continue;
-        emit(i);
-        --left;
-    }
-}
 }  // namespace sound

@@ -130,11 +130,10 @@ list(APPEND GAME_SOURCE
      Classes/core/roles/playerroles/ClaudeRole.cpp
      Classes/components/AnimatedRoleSprite.cpp
      Classes/network/Discovery.cpp
-     Classes/network/FrameCodec.cpp
+     Classes/core/DuoGame.cpp
      Classes/network/LanRoom.cpp
      Classes/view/Coop.cpp
      Classes/view/LanLobby.cpp
-     Classes/view/SharedGame.cpp
      Classes/view/Sound.cpp
      Classes/view/Opening.cpp
      Classes/view/MirrorChallenge.cpp
@@ -209,10 +208,10 @@ list(APPEND GAME_HEADER
      Classes/components/AnimatedRoleSprite.h
      Classes/view/BattleView.h
      Classes/network/Discovery.h
-     Classes/network/FrameCodec.h
+     Classes/core/DuoGame.h
+     Classes/core/DuoRandom.h
      Classes/network/LanRoom.h
      Classes/view/Coop.h
-     Classes/view/SharedGame.h
      Classes/view/Sound.h
      Classes/view/Opening.h
      Classes/view/MirrorChallenge.h
